@@ -9,7 +9,7 @@ import sys
 
 import click
 
-from .. import envvars, exitcodes, health, project, runtime, ui
+from .. import envvars, exitcodes, project, ui
 from ..context import Ctx, handle_errors, pass_ctx, proxy_option
 from ..paths import ACCOUNT_ID, InstanceFiles
 
@@ -82,6 +82,8 @@ def exec_cmd(c: Ctx, command: tuple[str, ...], extras, use_proxy: bool | None):
       awsemu exec --sdk node -- npm test
       awsemu exec --proxy -- pytest       # through the proxy (calls log, faults)
     """
+    from .. import health, runtime
+
     health.require_healthy(c.port)
     child = envvars.child_env(c.port, extras=_sdk(extras))
     child.update(_proxy_env(c.port, use_proxy, _sdk(extras)))
@@ -105,6 +107,8 @@ def exec_cmd(c: Ctx, command: tuple[str, ...], extras, use_proxy: bool | None):
 @handle_errors
 def shell(c: Ctx, extras, use_proxy: bool | None):
     """Open a sub-shell already pointed at the emulator ('exit' to leave)."""
+    from .. import health
+
     health.require_healthy(c.port)
     if os.name == "nt":  # pragma: no cover
         program = [os.environ.get("COMSPEC", "powershell.exe")]
@@ -137,6 +141,8 @@ def aws_cmd(c: Ctx, args: tuple[str, ...]):
 
     Goes through the proxy when awsemu.toml has proxy = true and it's running.
     """
+    from .. import health, runtime
+
     if not shutil.which("aws"):
         raise runtime.RuntimeErrorWithHint(
             "The AWS CLI ('aws') is not installed.",
@@ -150,9 +156,7 @@ def aws_cmd(c: Ctx, args: tuple[str, ...]):
 
 def _proxy_env(port: int, use_proxy: bool | None, extras) -> dict[str, str]:
     """Variables that send the SDKs to the proxy, when asked (or set up in the project)."""
-    from .. import proxy as px
-
-    env, warnings = px.sdk_env(port, use_proxy, extras)
+    env, warnings = envvars.sdk_env(port, use_proxy, extras)
     for warning in warnings:
         ui.warn(warning)
     return env

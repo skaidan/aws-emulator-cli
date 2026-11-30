@@ -187,7 +187,7 @@ Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,16
 
 **Performance**
 
-- ✅ **Lazy commands**: a command's module loads only when it runs (`LAZY_COMMANDS` in `cli.py`), and the root group imports Rich, the runtime and the project file only when a command runs: `awsemu --version` went from about 170 ms to 40 ms. ⬜ Still to do: keep boto3, cryptography and YAML out of `env` and completion, so they feel instant too.
+- ✅ **Lazy commands**: a command's module loads only when it runs (`LAZY_COMMANDS` in `cli.py`), and the root group imports Rich, the runtime and the project file only when a command runs: `awsemu --version` went from about 170 ms to 40 ms. ✅ `awsemu env` went from about 215 ms to 120 ms (median of 10 runs, on a noisy machine): no Rich, TLS/HTTP or proxy modules unless the command needs them (`ui` imports Rich on first print, `health` and `runtime` load inside `exec`, `shell` and `aws`, `envvars.sdk_env` loads the proxy only when one is asked for); boto3, cryptography and YAML were already out. Completing command names went from about 230 ms to about 120 ms with no command imported at all (bash only).
 - ⬜ **Proxy throughput**: reuse upstream connections (a pool per thread), stream large bodies instead of reading them into memory, and write the call log in batches; measure calls per second and added latency with `awsemu bench` (moved here from the ideas list) before and after.
 - ✅ **One wait helper**: the 18 `time.sleep` loops (health checks, waiting for resources, `--follow`) become one helper with a deadline, backoff and a clear timeout message.
 - ⬜ **Caching**: botocore's service models and the fidelity scores loaded once per process; `check` and `scan` reuse one parsed index.

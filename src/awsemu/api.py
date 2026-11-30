@@ -114,7 +114,7 @@ def env(port: int | None = None, *, proxy: bool = False) -> dict[str, str]:
     port = _port(port)
     extras = project.sdk_extras()
     variables = envvars.emulator_env(port, extras)
-    variables.update(px.sdk_env(port, proxy, extras)[0])
+    variables.update(envvars.sdk_env(port, proxy, extras)[0])
     return variables
 
 

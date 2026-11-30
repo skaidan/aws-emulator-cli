@@ -625,41 +625,6 @@ def running(emulator_port: int) -> dict | None:
     return state
 
 
-def sdk_env(port: int, use_proxy: bool | None, extras) -> tuple[dict[str, str], list[str]]:
-    """Variables that send the SDKs to the proxy, when asked (or set up in the project), and warnings to show."""
-    from . import envvars, project
-
-    if use_proxy is False:
-        return {}, []
-    state = running(port)
-    if use_proxy is None:
-        proj = project.load()
-        if not (proj and proj.proxy and state):
-            return {}, []
-    if not state:
-        raise errors.RuntimeErrorWithHint(
-            f"no proxy is running in front of port {port}", "Start one with: awsemu proxy start -d"
-        )
-    env = client_env(state)
-    warnings: list[str] = []
-    if state.get("ca") and "node" in extras:
-        env["NODE_EXTRA_CA_CERTS"] = state["ca"]
-    if state.get("ca") and "java" in extras:
-        from .javatrust import combined
-
-        current = os.environ.get("JAVA_TOOL_OPTIONS", "")
-        store, password = combined(port, current, also=Path(state["ca"]))
-        if password:
-            env["JAVA_TOOL_OPTIONS"] = envvars.java_tool_options(current, store, password)
-        else:
-            warnings.append(
-                "Java ignores AWS_CA_BUNDLE, and without keytool awsemu can't add the proxy's certificate "
-                f"to a truststore: import it yourself (keytool -importcert -file {state['ca']}) "
-                "or start the proxy with --no-tls"
-            )
-    return env, warnings
-
-
 def need_running(emulator_port: int) -> dict:
     """The state of the running proxy in front of ``emulator_port``; a RuntimeErrorWithHint if none."""
     from .errors import RuntimeErrorWithHint
