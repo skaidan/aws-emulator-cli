@@ -121,6 +121,8 @@ def local_suite(root: Path, ref: str | None = None) -> Suite:
     if not manifest.exists():
         raise RunError(f"{root} isn't the evaluation suite (no manifest.jsonl)")
     rows = [json.loads(line) for line in manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
+    # drop wire fixtures (suite 1.0.2+; fixture_id, no check_id); not used yet
+    rows = [r for r in rows if "check_id" in r or "fixture_id" not in r]
     return Suite(root, ref or root.name, rows)
 
 
