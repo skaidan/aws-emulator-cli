@@ -99,6 +99,8 @@ def parse_manifest(data: bytes) -> list[dict]:
             row = json.loads(line)
         except ValueError as exc:
             raise fid.FidelityError(f"manifest.jsonl line {n} isn't JSON: {exc}") from exc
+        if "check_id" not in row and "fixture_id" in row:
+            continue  # a wire fixture (suite 1.0.2+); not used yet
         if "check_id" not in row or "operations" not in row:
             raise fid.FidelityError(f"manifest.jsonl line {n} has no check_id/operations")
         rows.append(row)
