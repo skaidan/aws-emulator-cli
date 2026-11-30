@@ -10,6 +10,29 @@ Everything on this page is a stable interface: scripts can rely on it.
 - Each format is pinned by `tests/test_json_contract.py`; a change that breaks it fails CI.
 - Renamed options, settings and fields go through a deprecation period with warnings before they stop working: see [deprecations.md](deprecations.md).
 
+## Python API
+
+`awsemu.api` does from Python what the CLI does, as plain functions (`port` defaults to what the CLI uses: `$AWSEMU_PORT`, `awsemu.toml`, 9297; options after it are keyword-only):
+
+```python
+import os
+from awsemu import api
+
+api.start(9310, seed="tests/seed.yaml")        # waits until healthy, then seeds
+os.environ.update(api.env(9310))               # or pass it as env= to subprocess
+api.start_proxy(9310)
+api.add_faults("dynamodb=throttle@10%", port=9310)
+# ... run the code under test ...
+print(api.calls(9310, last=5))
+api.stop(9310)                                 # also stops the proxy
+```
+
+- `start`, `stop`, `restart`, `env` (`proxy=True` for the proxy's endpoint and CA), `seed`
+- `save_snapshot`, `restore_snapshot`, `snapshots`
+- `start_proxy`, `stop_proxy`, `faults`, `add_faults`, `set_faults`, `clear_faults`, `calls`
+
+Failures raise `awsemu.errors.AwsemuError` subclasses (`.hint` has the next step); `seed` and `restore_snapshot` return a report and don't raise when a resource fails; `start(seed=...)` raises, and the emulator stays running (call `stop()`). Options you leave out come from the environment and `awsemu.toml`, as in the CLI. The names and signatures in `awsemu.api` are covered by the stability promise above: a breaking change needs a CHANGELOG **Breaking** entry. Every other module is internal and may change at any time.
+
 ## Exit codes
 
 | Code | Name | Meaning |

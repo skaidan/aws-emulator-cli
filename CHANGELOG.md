@@ -13,6 +13,7 @@
 
 ### Added
 
+- **A public Python API**, `awsemu.api`: `start`, `stop`, `restart`, `env`, `seed`, `save_snapshot`, `restore_snapshot`, `snapshots`, `start_proxy`, `stop_proxy`, `faults`, `add_faults`, `set_faults`, `clear_faults` and `calls` as plain functions, covered by the stability promise (docs/scripting.md). `awsemu snapshot save` and the API share `seeding.save_snapshot`.
 - **`awsemu config explain`** (`--json`): every awsemu setting here, its value, and where it comes from: the command line, an environment variable, the project file with its line, or the default (`port 9310  awsemu.toml, line 3`). It reads `awsemu.config.resolve`, which `start`, `up` and the default port use too, so what it says is what they do.
 
 ## 0.14.2 — 2026-11-28

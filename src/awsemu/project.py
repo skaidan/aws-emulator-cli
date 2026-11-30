@@ -243,6 +243,14 @@ def set_value(key: str, value: str, path: Path | None = None) -> Path:
     return path
 
 
+def sdk_extras(extras=()) -> list[str]:
+    """The ``--sdk`` values given, or the project's ``sdk`` list when none were."""
+    if extras:
+        return list(extras)
+    proj = load()
+    return list(proj.sdk) if proj else []
+
+
 def default_port() -> int:
     """``$AWSEMU_PORT``, else the project's ``port`` (awsemu.toml), else 9297.
 

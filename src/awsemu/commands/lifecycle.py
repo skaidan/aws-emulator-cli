@@ -15,17 +15,15 @@ from ..paths import InstanceFiles, known_ports
 def _start_options(port, docker, native, auth, telemetry, idle_timeout, image, memory, extra):
     """Command-line flag > environment > project file > default (``awsemu.config``)."""
     mode = "docker" if docker else "native" if native else None
-    flags = {"mode": mode, "auth": auth, "telemetry": telemetry, "idle_timeout": idle_timeout, "image": image}
-    v = {name: value.value for name, value in config.resolve({**flags, "memory": memory}).items()}
-    return runtime.StartOptions(
-        port=port,
-        mode=v["mode"],
-        auth=v["auth"],
-        telemetry=v["telemetry"],
-        idle_timeout=v["idle_timeout"],
-        image=v["image"],
-        memory=v["memory"],
-        extra_args=list(extra),
+    return config.start_options(
+        port,
+        mode=mode,
+        auth=auth,
+        telemetry=telemetry,
+        idle_timeout=idle_timeout,
+        image=image,
+        memory=memory,
+        extra_args=extra,
     )
 
 

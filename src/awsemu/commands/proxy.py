@@ -30,15 +30,6 @@ def _parse_rules(specs) -> list[faults.Fault]:
         raise click.BadParameter(str(exc), param_hint="'--fault'") from exc
 
 
-def _need(port: int) -> dict:
-    state = px.running(port)
-    if not state:
-        raise RuntimeErrorWithHint(
-            f"no proxy is running in front of the emulator on port {port}", "Start one with: awsemu proxy start -d"
-        )
-    return state
-
-
 def format_call(call: dict) -> str:
     """One line per call: time, service, operation, resource, result, latency, fault."""
     when = call["time"][11:23]
@@ -304,7 +295,7 @@ def faults_(ctx, c: Ctx, as_json):
     """
     if ctx.invoked_subcommand:
         return
-    _show_rules(px.admin(_need(c.port), "GET", "faults")["rules"], as_json)
+    _show_rules(px.admin(px.need_running(c.port), "GET", "faults")["rules"], as_json)
 
 
 def _rule_state(r: dict) -> str:
@@ -343,7 +334,7 @@ def _show_rules(rules: list[dict], as_json: bool) -> None:
 def faults_add(c: Ctx, rules):
     """Add fault rules (they apply to the next calls)."""
     _parse_rules(rules)
-    data = px.admin(_need(c.port), "POST", "faults", {"rules": list(rules)})
+    data = px.admin(px.need_running(c.port), "POST", "faults", {"rules": list(rules)})
     _show_rules(data["rules"], False)
 
 
@@ -354,7 +345,7 @@ def faults_add(c: Ctx, rules):
 def faults_set(c: Ctx, rules):
     """Replace every fault rule with these."""
     _parse_rules(rules)
-    data = px.admin(_need(c.port), "PUT", "faults", {"rules": list(rules)})
+    data = px.admin(px.need_running(c.port), "PUT", "faults", {"rules": list(rules)})
     _show_rules(data["rules"], False)
 
 
@@ -363,7 +354,7 @@ def faults_set(c: Ctx, rules):
 @handle_errors
 def faults_clear(c: Ctx):
     """Remove every fault rule."""
-    px.admin(_need(c.port), "DELETE", "faults")
+    px.admin(px.need_running(c.port), "DELETE", "faults")
     ui.success("No fault rules: every call goes through unchanged.")
 
 
