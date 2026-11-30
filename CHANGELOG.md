@@ -6,6 +6,8 @@
 
 - **JSON Schemas from the types**: the schemas of `check`, `proxy calls`, `proxy cost`, `fidelity run` and `issues` now come from typed result classes (`awsemu.schemas.from_type`), the ones the commands print, so they can't drift apart. Keys that are sometimes absent (`fails_in_release`, `request`, `response`) are optional fields. The JSON printed is the same.
 
+- **Smaller modules**: `awsemu.seed` is split into `seed_schema` (constants and types), `seed_validate` and `seed`; the process and Docker helpers of `awsemu.runtime` moved to `awsemu.processes` and `awsemu.runtime_docker`. Every public name is still importable from `awsemu.seed` and `awsemu.runtime`. No behaviour changes.
+
 ### Fixed
 
 - The schema of `awsemu issues --json` said `created` is always a string; it is `null` when the issue file's name has no date. The schema now allows it, as the output always did.

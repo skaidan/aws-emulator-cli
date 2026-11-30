@@ -10,39 +10,51 @@ stale files it left in ``~/.aws/emulator/<port>/``.
 from __future__ import annotations
 
 import json
-import atexit
 import os
 import platform
 import shlex
 import shutil
-import signal
 import subprocess
-import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from collections.abc import Callable
 from typing import Literal, Protocol
 from pathlib import Path
 
-from . import errors, health, logs, waiting
+from . import errors, health
 from .paths import CliFiles, InstanceFiles, cli_root, emulator_root
 
-BINARY = "aws-emulator"
-DEFAULT_IMAGE = "aws-emulator"
-CONTAINER_PREFIX = "awsemu-"
-PACKAGE_BASE = "https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/latest"
-IS_WINDOWS = os.name == "nt"
+# Moved to processes.py and runtime_docker.py; imported here so ``awsemu.runtime.X`` keeps working,
+# and so the code below (and tests that patch ``runtime.X``) look these names up on this module.
+from .processes import (  # noqa: F401
+    INSTANCE_FILE_NAMES,
+    IS_WINDOWS,
+    _forget_detached,
+    _popen_detached,
+    _port_from_url,
+    _reap,
+    _send_stop,
+    _wait_for_startup,
+    _wait_gone,
+    cleanup_instance_files,
+    pid_alive,
+    tail,
+)
+from .runtime_docker import (  # noqa: F401
+    CONTAINER_PREFIX,
+    DEFAULT_IMAGE,
+    DOCKERFILE_TEMPLATE,
+    PACKAGE_BASE,
+    build_image,
+    detect_arch,
+    docker_available,
+    docker_container_running,
+    docker_image_exists,
+    dockerfile,
+    list_cli_containers,
+)
 
-DOCKERFILE_TEMPLATE = """\
-FROM public.ecr.aws/amazonlinux/amazonlinux:2023-minimal
-ADD {package_url} /tmp/aws-emulator.rpm
-RUN rpm -i /tmp/aws-emulator.rpm && rm /tmp/aws-emulator.rpm \\
-    && mkdir -p /home/emulator && chown 1000 /home/emulator
-USER 1000
-ENV HOME=/home/emulator
-EXPOSE 9297
-ENTRYPOINT ["aws-emulator", "-b", "0.0.0.0"]
-"""
+BINARY = "aws-emulator"
 
 
 # Defined in errors.py; imported from here by much of the code (and by users' tests).
@@ -121,10 +133,6 @@ def binary_command(binary: str) -> list[str] | None:
     return [exe, *parts[1:]]
 
 
-def docker_available() -> bool:
-    return shutil.which("docker") is not None
-
-
 def native_available(binary: str | None = None) -> bool:
     return binary_command(binary or default_binary()) is not None
 
@@ -198,113 +206,12 @@ def docker_command(opts: StartOptions, detach: bool = True, system: str | None =
     return cmd
 
 
-def docker_image_exists(image: str) -> bool:
-    result = subprocess.run(["docker", "image", "inspect", image], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return result.returncode == 0
-
-
-def docker_container_running(name: str) -> bool:
-    result = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", name], capture_output=True, text=True)
-    return result.returncode == 0 and result.stdout.strip() == "true"
-
-
-def list_cli_containers() -> list[tuple[str, int]]:
-    """Running containers started by this CLI: ``[(name, port), ...]``."""
-    if not docker_available():
-        return []
-    result = subprocess.run(
-        ["docker", "ps", "--filter", f"name=^{CONTAINER_PREFIX}", "--format", "{{.Names}}"],
-        capture_output=True,
-        text=True,
-    )
-    out = []
-    for name in result.stdout.split():
-        suffix = name[len(CONTAINER_PREFIX) :]
-        if suffix.isdigit():
-            out.append((name, int(suffix)))
-    return out
-
-
-def pid_alive(pid: int) -> bool:
-    if pid <= 0:
-        return False
-    if IS_WINDOWS:  # pragma: no cover - windows only
-        result = subprocess.run(
-            ["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True
-        )
-        return f'"{pid}"' in result.stdout
-    _reap(pid)
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    return True
-
-
-def _reap(pid: int) -> None:
-    """Collect a zombie child if we happen to be its parent."""
-    if IS_WINDOWS:  # pragma: no cover
-        return
-    try:
-        os.waitpid(pid, os.WNOHANG)
-    except ChildProcessError:
-        pass
-
-
-def detect_arch(machine: str | None = None) -> str:
-    machine = (machine or platform.machine()).lower()
-    return "aarch64" if machine in ("arm64", "aarch64", "armv8", "armv8l") else "x86_64"
-
-
-def dockerfile(arch: str | None = None, version: str | None = None) -> str:
-    """The official recipe; ``version`` pins the package (default: the latest one)."""
-    arch = arch or detect_arch()
-    if version:
-        url = f"{PACKAGE_BASE.rsplit('/', 1)[0]}/aws-emulator-{version}-1-{arch}.rpm"
-    else:
-        url = f"{PACKAGE_BASE}/aws-emulator-{arch}.rpm"
-    return DOCKERFILE_TEMPLATE.format(package_url=url)
-
-
-def tail(path: Path, lines: int = 20) -> list[str]:
-    if not path.exists():
-        return []
-    with path.open("r", encoding="utf-8", errors="replace") as fh:
-        return fh.readlines()[-lines:]
-
-
 def log_path(port: int) -> Path:
     """Where the log of the instance on ``port`` is (also after it stopped)."""
     state = State.load(port)
     if state and state.log:
         return Path(state.log)
     return CliFiles(port).log
-
-
-INSTANCE_FILE_NAMES = ("config", "emulator_credentials", "ca.pem", "truststore.p12")
-
-
-def cleanup_instance_files(port: int) -> bool:
-    """Remove files a stopped emulator left behind. Returns True if anything was removed.
-
-    Only touches the documented files, and only when nothing listens on the port.
-    """
-    files = InstanceFiles(port)
-    if not files.dir.is_dir() or health.port_open(port):
-        return False
-    removed = False
-    for name in INSTANCE_FILE_NAMES:
-        path = files.dir / name
-        if path.exists():
-            path.unlink()
-            removed = True
-    try:
-        files.dir.rmdir()
-    except OSError:
-        pass  # not empty: something else lives there, leave it alone
-    return removed
 
 
 # --------------------------------------------------------------------------- lifecycle
@@ -317,58 +224,6 @@ def is_running(port: int) -> bool:
     if state and state.mode == "docker" and state.container:
         return docker_container_running(state.container)
     return health.port_open(port)
-
-
-def _popen_detached(
-    cmd: list[str], log_file: Path, append: bool = False, env: dict[str, str] | None = None
-) -> subprocess.Popen:
-    log_file.parent.mkdir(parents=True, exist_ok=True)
-    with log_file.open("a" if append else "w", encoding="utf-8") as fh:
-        kwargs: dict = {"stdout": fh, "stderr": subprocess.STDOUT, "stdin": subprocess.DEVNULL, "env": env}
-        if IS_WINDOWS:  # pragma: no cover
-            # Own process group, so Ctrl+Break can be sent to it (and only to it).
-            kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
-        else:
-            kwargs["start_new_session"] = True
-        proc = subprocess.Popen(cmd, **kwargs)
-    _DETACHED.append(proc)  # outlives this function on purpose: don't warn when the object goes
-    return proc
-
-
-# Background processes awsemu started and left running (the emulator, the proxy). Holding
-# them keeps Python from warning "subprocess is still running" when the Popen is collected.
-_DETACHED: list[subprocess.Popen] = []
-
-
-@atexit.register
-def _forget_detached() -> None:
-    """Reap the ones that ended; the others keep running after awsemu exits, on purpose."""
-    for proc in _DETACHED:
-        if proc.poll() is None:
-            proc.returncode = 0  # detached: not ours to wait for (silences Popen.__del__)
-    _DETACHED.clear()
-
-
-def _wait_for_startup(log_file: Path, proc: subprocess.Popen, timeout: float) -> dict | None:
-    """Wait for the ``emulator server information`` line (used with ``-p 0``)."""
-
-    def started() -> dict | None:
-        if log_file.exists():
-            info = logs.find_startup(tail(log_file, 200))
-            if info:
-                return info
-        if proc.poll() is not None:
-            return {}  # it exited: stop waiting, and report nothing
-        return None
-
-    return waiting.poll(started, timeout=timeout) or None
-
-
-def _port_from_url(url: str) -> int | None:
-    try:
-        return int(url.rsplit(":", 1)[1].split("/", 1)[0])
-    except (IndexError, ValueError):
-        return None
 
 
 Abort = Callable[[], "str | None"]
@@ -523,22 +378,6 @@ def run_foreground(opts: StartOptions) -> int:
         return 130
 
 
-def _send_stop(pid: int, force: bool) -> None:
-    if IS_WINDOWS:  # pragma: no cover - windows only
-        if force:
-            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
-        else:
-            # The process was started in its own group; Ctrl+Break is the closest
-            # thing to SIGTERM that can be delivered to it.
-            os.kill(pid, signal.CTRL_BREAK_EVENT)  # type: ignore[attr-defined]
-        return
-    os.kill(pid, signal.SIGKILL if force else signal.SIGTERM)
-
-
-def _wait_gone(pid: int, timeout: float) -> bool:
-    return waiting.until(lambda: not pid_alive(pid), timeout=timeout)
-
-
 def stop(port: int, timeout: float = 15.0, force: bool = False) -> str:
     """Stop the instance on ``port``. Returns a human description of what happened."""
     state = State.load(port)
@@ -560,12 +399,6 @@ def stop(port: int, timeout: float = 15.0, force: bool = False) -> str:
     if cleaned and state.mode == "native" and not what.startswith("was not running"):
         what += " (removed files it left behind)"
     return what
-
-
-def build_image(image: str = DEFAULT_IMAGE, arch: str | None = None, version: str | None = None) -> int:
-    with tempfile.TemporaryDirectory() as tmp:
-        Path(tmp, "Dockerfile").write_text(dockerfile(arch, version), encoding="utf-8")
-        return subprocess.call(["docker", "build", "-t", image, tmp])
 
 
 @dataclass

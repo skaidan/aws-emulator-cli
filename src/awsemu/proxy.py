@@ -854,7 +854,7 @@ def start_detached(
     shadow: dict | None = None,
 ) -> dict:
     """Start ``awsemu proxy start`` in the background and wait until it answers."""
-    from .runtime import _popen_detached
+    from .processes import _popen_detached
 
     files = ProxyFiles(emulator_port)
     files.dir.mkdir(parents=True, exist_ok=True)
@@ -911,7 +911,7 @@ def start_detached(
 
 def stop(emulator_port: int, timeout: float = 10.0) -> bool:
     """Stop the background proxy. False if none was running."""
-    from .runtime import _send_stop, _wait_gone, pid_alive
+    from .processes import _send_stop, _wait_gone, pid_alive
 
     state = read_state(emulator_port)
     if not state:

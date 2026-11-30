@@ -38,7 +38,9 @@ src/awsemu/
                     commands (LAZY_COMMANDS), each imported only when it runs or --help lists it
   context.py        global --port and error handling (botocore → message + hint)
   runtime.py        start/stop/status: one Runtime per mode (Native, Docker) behind start/stop,
-                    --port 0, cleanup, Dockerfile
+                    --port 0, the emulator's command lines (re-exports the two modules below)
+  processes.py      pid liveness, detached launch, stop and startup wait, log tail, stale-file cleanup
+  runtime_docker.py docker availability checks, running CLI containers, Dockerfile, image build
   diagnosis.py      what awsemu doctor checks, as a Diagnosis (the command prints it)
   health.py         /__admin/health check with the instance's ca.pem; waiting for health or a closed port
   waiting.py        poll(check, timeout=...): the one polling loop with a deadline
@@ -47,7 +49,10 @@ src/awsemu/
                     real accounts; error hints (hint_for)
   logs.py           parsing of the emulator's JSON log
   settings.py       editing config.toml while keeping comments
-  seed.py           seed format: YAML parsing with a line map, and validation (no AWS calls)
+  seed.py           seed format: YAML parsing with a line map, the value helpers and dump (no AWS calls;
+                    re-exports the two modules below)
+  seed_schema.py    the format's constants, types and SeedError (no yaml)
+  seed_validate.py  validation of a parsed seed, with line and field path
   seeding.py        apply and export a seed through the service registry (no printing)
   grants.py         wiring services together: ARNs, service roles, queue policies, Lambda permissions
   project.py        awsemu.toml / [tool.awsemu]: upward lookup, validation, per-file cache
