@@ -74,6 +74,9 @@ src/awsemu/
   faults.py         fault rules (parse, decide) and AWS errors in each protocol's format
   proxy.py          the HTTPS proxy: certificates, forwarding, calls log, admin API, background
                     process (state.json), client environment
+  pipeline.py       what the proxy does with one request: steps (identify, faults, forward) that
+                    can answer it, then observers (record, shadow) before the answer goes out.
+                    A new feature is a function appended to ProxyServer.steps or .observers
   completion.py     resource-name completion (silent and fast when the emulator doesn't answer)
   browse.py         data for awsemu ui (list and describe), with no Textual dependency
   tui.py            the Textual app (optional 'ui' extra)

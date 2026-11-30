@@ -8,6 +8,8 @@
 
 - **Smaller modules**: `awsemu.seed` is split into `seed_schema` (constants and types), `seed_validate` and `seed`; the process and Docker helpers of `awsemu.runtime` moved to `awsemu.processes` and `awsemu.runtime_docker`. Every public name is still importable from `awsemu.seed` and `awsemu.runtime`. No behaviour changes.
 
+- **The proxy as a pipeline**: what the proxy does with a request is now a list of small steps (`identify`, `inject_faults`, `forward`) and observers (`record`, `shadow`) in `awsemu.pipeline`, so a new feature appends one without touching the others. No behaviour changes.
+
 ### Fixed
 
 - The schema of `awsemu issues --json` said `created` is always a string; it is `null` when the issue file's name has no date. The schema now allows it, as the output always did.

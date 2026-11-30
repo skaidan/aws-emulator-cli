@@ -39,7 +39,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
-from . import awscalls, errors, faults, redact, waiting
+from . import awscalls, errors, faults, pipeline, redact, waiting
 from .jsontypes import dump
 from .paths import DEFAULT_HOST, InstanceFiles, cli_root
 
@@ -312,81 +312,12 @@ class _Handler(BaseHTTPRequestHandler):
         body = self._body()
         if self.path.startswith(ADMIN):
             return self._admin(body)
-        headers = {k.lower(): v for k, v in self.headers.items()}
-        try:
-            ident = awscalls.identify(self.command, self.path, headers, body)
-        except Exception:  # never break a call because we can't name it
-            ident = awscalls.Identified()
-        decision = self.server.faults.decide(ident.service, ident.operation, ident.resource)
-        if decision.latency_ms:
-            time.sleep(decision.latency_ms / 1000)
-        rule = decision.error
-        if rule and rule.reset:
-            self.server.record(
-                ident, self, 0, "ConnectionReset", started, None, decision.label, len(body), 0, (body, [], b"")
-            )
+        ex = pipeline.Exchange(self.command, self.path, list(self.headers.items()), body, started)
+        pipeline.run(self.server, ex)
+        if ex.reset:
             self._reset()
-            return
-        if rule:
-            code, status = faults.code_and_status(rule, ident.service, ident.protocol)
-            status, h, data = faults.error_response(
-                code, status, ident.protocol, f"Injected by awsemu proxy ({rule.spec})", headers.get("content-type", "")
-            )
-            # Recorded before answering: once the client has its answer, the call is in the log.
-            self.server.record(
-                ident,
-                self,
-                status,
-                code,
-                started,
-                h.get("x-amzn-RequestId"),
-                decision.label,
-                len(body),
-                len(data),
-                (body, list(h.items()), data),
-            )
-            self._send(status, list(h.items()), data, head=self.command == "HEAD")
-            return
-        try:
-            status, resp_headers, data = self.server.forward(self.command, self.path, self.headers.items(), body)
-        except (OSError, http.client.HTTPException) as exc:
-            status, h, data = faults.error_response(
-                "EmulatorUnreachable",
-                502,
-                ident.protocol,
-                f"awsemu proxy: the emulator on port {self.server.emulator_port} didn't answer ({exc})",
-                headers.get("content-type", ""),
-            )
-            self.server.record(
-                ident,
-                self,
-                502,
-                "EmulatorUnreachable",
-                started,
-                None,
-                decision.label,
-                len(body),
-                len(data),
-                (body, list(h.items()), data),
-            )
-            self._send(status, list(h.items()), data, head=self.command == "HEAD")
-            return
-        lower = {k.lower(): v for k, v in resp_headers}
-        logged = self.server.record(
-            ident,
-            self,
-            status,
-            awscalls.error_code(status, lower, data),
-            started,
-            awscalls.request_id(lower),
-            decision.label,
-            len(body),
-            len(data),
-            (body, resp_headers, data),
-        )
-        if self.server.shadow is not None:
-            self.server.shadow.offer(logged, self.command, self.path, self.headers.items(), body, (status, lower, data))
-        self._send(status, resp_headers, data, head=self.command == "HEAD")
+        else:
+            self._send(ex.status or 0, ex.resp_headers, ex.resp_body, head=self.command == "HEAD")
 
     def _reset(self) -> None:
         self.close_connection = True
@@ -463,6 +394,9 @@ class ProxyServer(ThreadingHTTPServer):
         self.host = host
         self.admin_token = secrets.token_urlsafe(24) if admin_token == "" else admin_token
         self.faults = faults.FaultSet(rules)
+        # What happens to a request, in order (awsemu.pipeline): new features append here.
+        self.steps = [pipeline.identify, pipeline.inject_faults, pipeline.forward]
+        self.observers = [pipeline.record, pipeline.shadow]
         self.files = ProxyFiles(emulator_port)
         self.calls_file = calls_file
         self.on_call = on_call
@@ -598,7 +532,19 @@ class ProxyServer(ThreadingHTTPServer):
     # -- calls
 
     def record(
-        self, ident, handler, status, error, started, request_id, fault, bytes_in, bytes_out, bodies=None
+        self,
+        ident,
+        method,
+        path,
+        req_headers,
+        status,
+        error,
+        started,
+        request_id,
+        fault,
+        bytes_in,
+        bytes_out,
+        bodies=None,
     ) -> dict:
         """Log one call. ``bodies`` is ``(request body, response headers, response body)``,
         kept (masked) only when the proxy runs with --bodies."""
@@ -607,8 +553,8 @@ class ProxyServer(ThreadingHTTPServer):
             service=ident.service,
             operation=ident.operation,
             resource=ident.resource,
-            method=handler.command,
-            path=redact.url(handler.path)[:300],
+            method=method,
+            path=redact.url(path)[:300],
             status=status,
             error=error,
             latency_ms=round((time.perf_counter() - started) * 1000, 1),
@@ -620,9 +566,7 @@ class ProxyServer(ThreadingHTTPServer):
         extra: dict = {}
         if self.bodies and bodies is not None:
             req_body, resp_headers, resp_body = bodies
-            extra = exchange(
-                handler.command, handler.path, handler.headers.items(), req_body, status, resp_headers, resp_body
-            )
+            extra = exchange(method, path, req_headers, req_body, status, resp_headers, resp_body)
         with self._lock:
             self.count += 1
             data = dump(awscalls.CallRecord(**call.as_dict(), **extra, id=self.count))
