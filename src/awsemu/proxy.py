@@ -40,6 +40,7 @@ from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
 from . import awscalls, errors, faults, redact, waiting
+from .jsontypes import dump
 from .paths import DEFAULT_HOST, InstanceFiles, cli_root
 
 ADMIN = "/__awsemu/proxy"
@@ -616,17 +617,15 @@ class ProxyServer(ThreadingHTTPServer):
             bytes_in=bytes_in,
             bytes_out=bytes_out,
         )
-        data = call.as_dict()
+        extra: dict = {}
         if self.bodies and bodies is not None:
             req_body, resp_headers, resp_body = bodies
-            data.update(
-                exchange(
-                    handler.command, handler.path, handler.headers.items(), req_body, status, resp_headers, resp_body
-                )
+            extra = exchange(
+                handler.command, handler.path, handler.headers.items(), req_body, status, resp_headers, resp_body
             )
         with self._lock:
             self.count += 1
-            data["id"] = self.count
+            data = dump(awscalls.CallRecord(**call.as_dict(), **extra, id=self.count))
             self._ring.append(data)
             if self.calls_file:
                 self._append(data)

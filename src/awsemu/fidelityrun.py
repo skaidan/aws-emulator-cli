@@ -24,9 +24,11 @@ import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal, cast
 
 from .paths import cli_root
 from . import errors
+from .jsontypes import dump
 
 SUITE_REPO = "https://github.com/aws/aws-emulator-evaluation-suite"
 SCRUB = (
@@ -47,6 +49,39 @@ class RunError(errors.AwsemuError):
 
 
 @dataclass
+class TestOutcome:
+    """One test in ``fidelity run --json``."""
+
+    test: str
+    path: str
+    verdict: Literal["passed", "failed", "error"]
+    kind: str
+    detail: str
+    duration_ms: int
+    published: Literal["pass", "fail"] | None
+    same_as_published: bool | None
+
+
+@dataclass
+class RunSummary:
+    passed: int
+    failed: int
+    error: int
+    differ_from_published: list[str]
+
+
+@dataclass
+class RunReport:
+    """What ``fidelity run --json`` prints."""
+
+    release: str
+    installed: str | None
+    suite: str
+    tests: list[TestOutcome]
+    summary: RunSummary
+
+
+@dataclass
 class TestResult:
     check_id: str
     path: str
@@ -62,17 +97,20 @@ class TestResult:
             return None
         return (self.verdict == "passed") == (self.published == "pass")
 
+    def outcome(self) -> TestOutcome:
+        return TestOutcome(
+            self.check_id,
+            self.path,
+            cast(Literal["passed", "failed", "error"], self.verdict),
+            self.kind,
+            self.detail,
+            self.duration_ms,
+            cast(Literal["pass", "fail"] | None, self.published),
+            self.agrees,
+        )
+
     def as_dict(self) -> dict:
-        return {
-            "test": self.check_id,
-            "path": self.path,
-            "verdict": self.verdict,
-            "kind": self.kind,
-            "detail": self.detail,
-            "duration_ms": self.duration_ms,
-            "published": self.published,
-            "same_as_published": self.agrees,
-        }
+        return dump(self.outcome())
 
 
 @dataclass

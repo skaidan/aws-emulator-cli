@@ -22,9 +22,6 @@
       "time"
     ],
     "properties": {
-      "id": {
-        "type": "integer"
-      },
       "time": {
         "type": "string"
       },
@@ -73,11 +70,16 @@
       "bytes_out": {
         "type": "integer"
       },
+      "id": {
+        "type": "integer"
+      },
       "request": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": {}
       },
       "response": {
-        "type": "object"
+        "type": "object",
+        "additionalProperties": {}
       }
     }
   }

@@ -21,8 +21,10 @@ import json
 from dataclasses import dataclass, field
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 from . import services
+from .jsontypes import dump
 
 PRICES_AS_OF = "2026-11"
 REGION = "us-east-1"
@@ -69,6 +71,31 @@ class Line:
 
 
 @dataclass
+class CostLine:
+    service: str
+    item: str
+    units: float
+    usd_per_unit: float
+    unit: str
+    usd: float
+
+
+@dataclass
+class CostEstimate:
+    """What ``proxy cost --json`` prints."""
+
+    estimate: Literal[True]
+    region: str
+    prices_as_of: str
+    calls: int
+    runs: int
+    total_usd: float
+    lines: list[CostLine]
+    not_priced: dict[str, int]
+    excludes: list[str]
+
+
+@dataclass
 class Estimate:
     lines: list[Line] = field(default_factory=list)
     calls: int = 0
@@ -85,27 +112,22 @@ class Estimate:
         return out
 
     def as_dict(self, runs: int = 1) -> dict:
-        return {
-            "estimate": True,
-            "region": REGION,
-            "prices_as_of": PRICES_AS_OF,
-            "calls": self.calls,
-            "runs": runs,
-            "total_usd": round(self.total * runs, 6),
-            "lines": [
-                {
-                    "service": x.service,
-                    "item": x.item,
-                    "units": x.units * runs,
-                    "usd_per_unit": x.price,
-                    "unit": x.unit_label,
-                    "usd": round(x.cost * runs, 6),
-                }
-                for x in self.lines
-            ],
-            "not_priced": self.unpriced,
-            "excludes": ["free tier", "storage", "data transfer", "provisioned capacity", "discounts"],
-        }
+        return dump(
+            CostEstimate(
+                estimate=True,
+                region=REGION,
+                prices_as_of=PRICES_AS_OF,
+                calls=self.calls,
+                runs=runs,
+                total_usd=round(self.total * runs, 6),
+                lines=[
+                    CostLine(x.service, x.item, x.units * runs, x.price, x.unit_label, round(x.cost * runs, 6))
+                    for x in self.lines
+                ],
+                not_priced=self.unpriced,
+                excludes=["free tier", "storage", "data transfer", "provisioned capacity", "discounts"],
+            )
+        )
 
 
 def load_prices(path: Path | None) -> dict[str, tuple[float, str]]:

@@ -11,6 +11,8 @@ from awsemu import fidelity as fid
 from awsemu import scan as sc
 from awsemu.cli import cli
 
+from .schema_check import validate
+
 DDB = "com.amazonaws.dynamodb#DynamoDB_20120810"
 SQS = "com.amazonaws.sqs#AmazonSQS"
 SFN = "com.amazonaws.sfn#AWSStepFunctions"
@@ -359,6 +361,7 @@ def test_command_json_and_strict(runner, cached, project):
     data = json.loads(result.output)
     assert data["release"] == "v1.0.385" and data["suite"] == "v1.0.0"
     assert data["summary"]["operations_with_differences"] == 2
+    validate("check", data)
 
     strict = runner.invoke(cli, ["check", str(project), "--strict", "--no-explain"])
     assert strict.exit_code == 1

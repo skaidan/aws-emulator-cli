@@ -23,8 +23,10 @@ import re
 import threading
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any
 from urllib.parse import parse_qsl, unquote
 
+from .jsontypes import OPTIONAL
 from .paths import cli_root
 
 CREDENTIAL_RE = re.compile(r"Credential=[^/,\s]+/\d{8}/[^/,\s]+/([^/,\s]+)/aws4_request")
@@ -84,6 +86,15 @@ class Call:
 
     def as_dict(self) -> dict:
         return asdict(self)
+
+
+@dataclass
+class CallRecord(Call):
+    """A line of ``calls.jsonl``: the call, its masked bodies (only with ``--bodies``) and its id."""
+
+    request: dict[str, Any] | None = field(default=None, metadata=OPTIONAL)
+    response: dict[str, Any] | None = field(default=None, metadata=OPTIONAL)
+    id: int = 0
 
 
 @dataclass

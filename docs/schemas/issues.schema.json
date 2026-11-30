@@ -58,12 +58,15 @@
         ]
       },
       "created": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "url": {
         "type": "string"
       },
       "name": {
-        "type": "string"
-      },
-      "url": {
         "type": "string"
       },
       "fails_in_release": {

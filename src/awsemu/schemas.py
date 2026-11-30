@@ -5,9 +5,9 @@ contract tests (``tests/test_json_contract.py``) validate real outputs against t
 schema can't drift from what the command prints. Objects allow extra fields: adding a
 field isn't a breaking change (docs/scripting.md); removing or renaming one is.
 
-Where an output is exactly a core dataclass (``asdict``), its schema comes from the type
-(:func:`from_type`), so a field added to the type is in the schema too; the others, whose
-``as_dict`` renames or computes fields, are written here.
+Where an output is built from a typed result class (:mod:`awsemu.jsontypes` ``dump``), its
+schema comes from the type (:func:`from_type`), so a field added to the type is in the schema
+too; only the outputs that are raw AWS shapes or that no class describes yet are written here.
 
 ``COMMANDS`` maps each schema to the command that prints it.
 """
@@ -43,11 +43,19 @@ def array(items: dict) -> dict:
 
 
 def from_type(tp: Any) -> dict:
-    """The schema of a type: dataclasses (every field required, as ``asdict`` prints them all),
+    """The schema of a type: dataclasses (every field required, except OPTIONAL ones, which are
+    left out when unset: see :func:`awsemu.jsontypes.dump`),
     ``str``/``int``/``float``/``bool``, ``X | None``, ``Literal``, ``list[X]`` and ``dict[str, X]``."""
     if dataclasses.is_dataclass(tp) and isinstance(tp, type):
         hints = typing.get_type_hints(tp)
-        return obj({f.name: from_type(hints[f.name]) for f in dataclasses.fields(tp)})
+        required, optional = {}, {}
+        for f in dataclasses.fields(tp):
+            if f.metadata.get("optional"):  # absent when unset, never null
+                bare = [a for a in typing.get_args(hints[f.name]) if a is not type(None)]
+                optional[f.name] = from_type(bare[0] if len(bare) == 1 else hints[f.name])
+            else:
+                required[f.name] = from_type(hints[f.name])
+        return obj(required, optional)
     origin, args = typing.get_origin(tp), typing.get_args(tp)
     if origin is typing.Literal:
         return {"enum": list(args)}
@@ -94,6 +102,42 @@ def _versions() -> type:
     return Versions
 
 
+def _check_report() -> type:
+    from .check import ReportOut
+
+    return ReportOut
+
+
+def _difference() -> type:
+    from .check import DifferenceOut
+
+    return DifferenceOut
+
+
+def _call_record() -> type:
+    from .awscalls import CallRecord
+
+    return CallRecord
+
+
+def _cost_estimate() -> type:
+    from .cost import CostEstimate
+
+    return CostEstimate
+
+
+def _run_report() -> type:
+    from .fidelityrun import RunReport
+
+    return RunReport
+
+
+def _issue_out() -> type:
+    from .issues import IssueOut
+
+    return IssueOut
+
+
 def _saved_snapshot() -> type:
     from .seeding import SavedSnapshot
 
@@ -102,44 +146,8 @@ def _saved_snapshot() -> type:
 
 STATUS = _instance()
 
-CALL = obj(
-    {
-        "id": INT,
-        "time": S,
-        "service": S,
-        "operation": S,
-        "resource": S,
-        "method": S,
-        "path": S,
-        "status": INT,
-        "error": S_NULL,
-        "latency_ms": N,
-        "request_id": S_NULL,
-        "fault": S_NULL,
-        "bytes_in": INT,
-        "bytes_out": INT,
-    },
-    {"request": {"type": "object"}, "response": {"type": "object"}},
-)
-
-DIFFERENCE = obj(
-    {
-        "test": S,
-        "kind": S,
-        "operation": S_NULL,
-        "mismatch": S_NULL,
-        "expected": S_NULL,
-        "actual": S_NULL,
-        "step": S_NULL,
-        "at_operation": B,
-        "matches_usage": B,
-        "url": S_NULL,
-        "issues": array(obj({"title": S, "severity": S_NULL, "state": S, "url": S})),
-        "fixed_in": S_NULL,
-    }
-)
-
-LOCATION = obj({"file": S, "line": INT, "source": S})
+CALL = from_type(_call_record())
+DIFFERENCE = from_type(_difference())
 
 SCHEMAS: dict[str, dict] = {
     "status": STATUS,
@@ -190,75 +198,8 @@ SCHEMAS: dict[str, dict] = {
             },
         }
     ),
-    "fidelity-run": obj(
-        {
-            "release": S,
-            "installed": S_NULL,
-            "suite": S,
-            "tests": array(
-                obj(
-                    {
-                        "test": S,
-                        "path": S,
-                        "verdict": {"enum": ["passed", "failed", "error"]},
-                        "kind": S,
-                        "detail": S,
-                        "duration_ms": INT,
-                        "published": {"enum": ["pass", "fail", None]},
-                        "same_as_published": B_NULL,
-                    }
-                )
-            ),
-            "summary": obj({"passed": INT, "failed": INT, "error": INT, "differ_from_published": STRINGS}),
-        }
-    ),
-    "check": obj(
-        {
-            "release": S,
-            "suite": S,
-            "scanned_files": INT,
-            "sources": STRINGS,
-            "operations": array(
-                obj(
-                    {
-                        "operation": S,
-                        "service": S,
-                        "locations": array(LOCATION),
-                        "tests": INT,
-                        "passed": INT,
-                        "differences": array(DIFFERENCE),
-                        "other_failing": INT,
-                    }
-                )
-            ),
-            "uncovered": STRINGS,
-            "services": array(
-                obj(
-                    {
-                        "service": S,
-                        "sources": STRINGS,
-                        "tests": INT,
-                        "passed": INT,
-                        "resources": array(obj({"type": S, "file": S, "line": INT, "source": S})),
-                        "cloudformation": {
-                            "oneOf": [{"type": "null"}, obj({"tests": INT, "passed": INT, "failing": STRINGS})]
-                        },
-                    }
-                )
-            ),
-            "summary": obj(
-                {
-                    "operations": INT,
-                    "services": INT,
-                    "operations_with_differences": INT,
-                    "differences": INT,
-                    "explained_by_issues": INT_NULL,
-                    "fixed_in_latest": INT_NULL,
-                    "latest": S_NULL,
-                }
-            ),
-        }
-    ),
+    "fidelity-run": from_type(_run_report()),
+    "check": from_type(_check_report()),
     "check-iam": obj(
         {
             "needed": array(obj({"action": S, "used_in": STRINGS, "granted_by": STRINGS})),
@@ -313,36 +254,8 @@ SCHEMAS: dict[str, dict] = {
     },
     "proxy-faults": array(obj({"rule": S, "hits": INT, "active": B, "remaining_s": N_NULL})),
     "proxy-shadow": obj({"compared": INT, "differ": INT, "failed": INT, "calls": AWS_OBJECTS}),
-    "proxy-cost": obj(
-        {
-            "estimate": {"const": True},
-            "region": S,
-            "prices_as_of": S,
-            "calls": INT,
-            "runs": INT,
-            "total_usd": N,
-            "lines": array(obj({"service": S, "item": S, "units": N, "usd_per_unit": N, "unit": S, "usd": N})),
-            "not_priced": {"type": "object", "additionalProperties": INT},
-            "excludes": STRINGS,
-        }
-    ),
-    "issues": array(
-        obj(
-            {
-                "title": S,
-                "severity": S_NULL,
-                "state": {"enum": ["open", "fixed"]},
-                "services": STRINGS,
-                "operations": STRINGS,
-                "tests": STRINGS,
-                "kind": S_NULL,
-                "created": S,
-                "name": S,
-                "url": S,
-            },
-            {"fails_in_release": B},
-        )
-    ),
+    "proxy-cost": from_type(_cost_estimate()),
+    "issues": array(from_type(_issue_out())),
     "install-list": from_type(_versions()),
     "config-explain": array(from_type(_config_value())),
     "snapshot-ls": array(from_type(_saved_snapshot())),
