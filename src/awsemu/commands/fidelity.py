@@ -9,6 +9,7 @@ import click
 from .. import exitcodes
 from .. import fidelity as fid
 from ..fidelity import pick_release
+from ..jsontypes import dump
 from .. import ui
 from ..context import handle_errors, json_option
 from ..runtime import RuntimeErrorWithHint
@@ -351,34 +352,26 @@ def run_cmd(services, tests, failing, limit, release, suite_path, refresh, as_js
     except fr.RunError as exc:
         raise RuntimeErrorWithHint(str(exc), exc.hint) from exc
 
-    summary: dict = {
-        "passed": sum(r.verdict == "passed" for r in results),
-        "failed": sum(r.verdict == "failed" for r in results),
-        "error": sum(r.verdict == "error" for r in results),
-        "differ_from_published": [r.check_id for r in results if r.agrees is False],
-    }
+    summary = fr.RunSummary(
+        passed=sum(r.verdict == "passed" for r in results),
+        failed=sum(r.verdict == "failed" for r in results),
+        error=sum(r.verdict == "error" for r in results),
+        differ_from_published=[r.check_id for r in results if r.agrees is False],
+    )
     if as_json:
-        ui.print_json(
-            {
-                "release": tag,
-                "installed": installed,
-                "suite": suite.ref,
-                "tests": [r.as_dict() for r in results],
-                "summary": summary,
-            }
-        )
+        ui.print_json(dump(fr.RunReport(tag, installed, suite.ref, [r.outcome() for r in results], summary)))
     else:
         ui.echo()
         ui.echo(
-            f"{summary['passed']} passed, {summary['failed']} failed, {summary['error']} error(s) "
+            f"{summary.passed} passed, {summary.failed} failed, {summary.error} error(s) "
             f"against your emulator{f' (v{installed})' if installed else ''}."
         )
-        if summary["differ_from_published"]:
+        if summary.differ_from_published:
             ui.warn(
-                f"{len(summary['differ_from_published'])} differ from the published scores of {tag}: "
-                + ", ".join(summary["differ_from_published"][:10])
+                f"{len(summary.differ_from_published)} differ from the published scores of {tag}: "
+                + ", ".join(summary.differ_from_published[:10])
             )
-    if summary["failed"] or summary["error"]:
+    if summary.failed or summary.error:
         raise SystemExit(exitcodes.FAILED)
 
 

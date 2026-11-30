@@ -578,3 +578,36 @@ def test_schema_from_type():
     assert props["inner"]["oneOf"][0] == {"type": "null"} and props["inner"]["oneOf"][1]["required"] == ["n"]
     with pytest.raises(TypeError, match="write it by hand"):
         from_type(set[str])
+
+
+def test_schema_from_type_optional_fields_and_dump():
+    from dataclasses import dataclass, field
+
+    from awsemu.jsontypes import OPTIONAL, dump
+    from awsemu.schemas import from_type
+
+    @dataclass
+    class Leaf:
+        n: int
+        note: str | None = field(default=None, metadata=OPTIONAL)
+
+    @dataclass
+    class Root:
+        leaves: list[Leaf]
+        leaf: Leaf
+        other: str | None
+        extra: dict[str, int] | None = field(default=None, metadata=OPTIONAL)
+
+    schema = from_type(Root)
+    assert schema["required"] == ["leaf", "leaves", "other"] and list(schema["properties"]) == [
+        "leaves",
+        "leaf",
+        "other",
+        "extra",
+    ]
+    assert schema["properties"]["extra"] == {"type": "object", "additionalProperties": {"type": "integer"}}
+    assert from_type(Leaf)["required"] == ["n"] and from_type(Leaf)["properties"]["note"] == {"type": "string"}
+
+    data = dump(Root([Leaf(1), Leaf(2, "x")], Leaf(3), None))
+    assert data == {"leaves": [{"n": 1}, {"n": 2, "note": "x"}], "leaf": {"n": 3}, "other": None}
+    assert dump(Root([], Leaf(0), "o", {"a": 1}))["extra"] == {"a": 1}

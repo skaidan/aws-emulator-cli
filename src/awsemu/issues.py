@@ -29,8 +29,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal, cast
 
 from . import fidelity as fid
+from .jsontypes import OPTIONAL, dump
 from .paths import cli_root
 
 REPO = "aws/aws-emulator"
@@ -80,6 +82,23 @@ class IssueFile:
 
 
 @dataclass
+class IssueOut:
+    """One issue in ``awsemu issues --json``."""
+
+    title: str
+    severity: str | None
+    state: Literal["open", "fixed"]
+    services: list[str]
+    operations: list[str]
+    tests: list[str]
+    kind: str | None
+    created: str | None
+    url: str
+    name: str
+    fails_in_release: bool | None = field(default=None, metadata=OPTIONAL)  # only with --fixed
+
+
+@dataclass
 class Issue:
     file: IssueFile
     title: str
@@ -93,19 +112,23 @@ class Issue:
     def rank(self) -> tuple:
         return (SEVERITY_ORDER.get(self.severity, 9), self.file.name)
 
+    def out(self, fails_in_release: bool | None = None) -> IssueOut:
+        return IssueOut(
+            title=self.title,
+            severity=self.severity or None,
+            state=cast(Literal["open", "fixed"], self.file.state),
+            services=self.file.services,
+            operations=self.operations,
+            tests=sorted(self.tests),
+            kind=self.kind or None,
+            created=self.file.created or None,
+            url=self.file.url,
+            name=self.file.name,
+            fails_in_release=fails_in_release,
+        )
+
     def as_dict(self) -> dict:
-        return {
-            "title": self.title,
-            "severity": self.severity or None,
-            "state": self.file.state,
-            "services": self.file.services,
-            "operations": self.operations,
-            "tests": sorted(self.tests),
-            "kind": self.kind or None,
-            "created": self.file.created or None,
-            "url": self.file.url,
-            "name": self.file.name,
-        }
+        return dump(self.out())
 
 
 # --------------------------------------------------------------------------- names

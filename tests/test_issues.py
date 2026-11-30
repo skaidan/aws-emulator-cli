@@ -9,6 +9,8 @@ from awsemu import fidelity as fid
 from awsemu import issues as iss
 from awsemu.cli import cli
 
+from .schema_check import validate
+
 OPEN_FILES = {
     "20261120T225636Z-dynamodb-validationexception-envelope-diverges.md": """\
 Issue-Severity: HIGH
@@ -214,6 +216,17 @@ def test_check_explanations_are_optional(runner, monkeypatch, scores_cached, tmp
     assert "known difference" in result.output
 
 
+def test_issue_without_a_date_in_its_name_has_a_null_created():
+    file = iss.IssueFile(iss.OPEN, "not-a-dated-name.md", "sha", ["dynamodb"])
+    issue = iss.Issue(file, "No date", "", "", [], set())
+    data = issue.as_dict()
+    assert data["created"] is None and "fails_in_release" not in data
+    validate("issues", [data])
+    falsy = issue.out(False)
+    assert falsy.fails_in_release is False
+    validate("issues", [iss.dump(falsy)])
+
+
 # --------------------------------------------------------------------------- awsemu issues
 
 
@@ -233,18 +246,9 @@ def test_issues_command(runner, monkeypatch, scores_cached):
     assert "envelope" in runner.invoke(cli, ["issues", "dynamodb", "--search", "ENVELOPE"]).output
 
     data = json.loads(runner.invoke(cli, ["issues", "dynamodb", "--json", "-n", "1"]).output)
-    assert len(data) == 1 and set(data[0]) == {
-        "title",
-        "severity",
-        "state",
-        "services",
-        "operations",
-        "tests",
-        "kind",
-        "created",
-        "url",
-        "name",
-    }
+    keys = ["title", "severity", "state", "services", "operations", "tests", "kind", "created", "url", "name"]
+    assert len(data) == 1 and list(data[0]) == keys
+    validate("issues", data)
 
     shown = runner.invoke(cli, ["issues", "--show", "1"])
     assert shown.exit_code == 0 and "A critical DynamoDB thing" in shown.output and "state     open" in shown.output
@@ -256,6 +260,10 @@ def test_issues_command(runner, monkeypatch, scores_cached):
     fixed = runner.invoke(cli, ["issues", "dynamodb", "--fixed"]).output
     assert "Orders flow now works" in fixed and "fails in v1.0.385" in fixed
     assert "1 of them are fixed after v1.0.385" in fixed
+    fixed_data = json.loads(runner.invoke(cli, ["issues", "dynamodb", "--fixed", "--json"]).output)
+    assert [d["fails_in_release"] for d in fixed_data] == [True]
+    assert list(fixed_data[0]) == [*keys, "fails_in_release"]
+    validate("issues", fixed_data)
 
     assert runner.invoke(cli, ["issues"]).exit_code == 2
 

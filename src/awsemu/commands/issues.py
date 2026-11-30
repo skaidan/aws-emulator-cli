@@ -9,6 +9,7 @@ import click
 from .. import issues as iss
 from .. import ui
 from ..context import handle_errors, json_option
+from ..jsontypes import dump
 from ..runtime import RuntimeErrorWithHint
 
 LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
@@ -114,13 +115,7 @@ def issues(targets, mine, fixed, severity, search, limit, show, release, refresh
     iss.remember(shown)
 
     if as_json:
-        listed = []
-        for i in shown:
-            d = i.as_dict()
-            if fixed:
-                d["fails_in_release"] = bool(i.tests & failing)
-            listed.append(d)
-        ui.print_json(listed)
+        ui.print_json([dump(i.out(bool(i.tests & failing) if fixed else None)) for i in shown])
         return
     if not found:
         ui.success(f"No {'fixed' if fixed else 'open'} issues match.")

@@ -17,6 +17,8 @@ def schema_for(args: tuple) -> str | None:
     key = " ".join(words[:2])
     if words[:1] == ["status"]:
         return "status-all" if "--all" in flags else "status"
+    if words[:2] == ["fidelity", "run"]:
+        return "fidelity-run"
     if words[:1] == ["fidelity"]:
         return "fidelity-compare" if "--compare" in flags else "fidelity"
     if words[:1] == ["check"]:

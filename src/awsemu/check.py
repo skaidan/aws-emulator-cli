@@ -30,6 +30,7 @@ from pathlib import Path
 from . import errors
 from . import fidelity as fid
 from . import scan as sc
+from .jsontypes import dump
 
 SUITE_REPO = "aws/aws-emulator-evaluation-suite"
 SUITE_URL = f"https://github.com/{SUITE_REPO}"
@@ -188,6 +189,94 @@ class Index:
         return [self.ops_by_service[s][k] for s in sorted(services) if k in self.ops_by_service.get(s, {})]
 
 
+# --------------------------------------------------------------------------- JSON output
+
+
+@dataclass
+class IssueRef:
+    title: str
+    severity: str | None
+    state: str
+    url: str
+
+
+@dataclass
+class DifferenceOut:
+    test: str
+    kind: str
+    operation: str | None
+    mismatch: str | None
+    expected: str | None
+    actual: str | None
+    step: str | None
+    at_operation: bool
+    matches_usage: bool
+    url: str | None
+    issues: list[IssueRef]
+    fixed_in: str | None
+
+
+@dataclass
+class OperationOut:
+    operation: str
+    service: str
+    locations: list[sc.Location]
+    tests: int
+    passed: int
+    differences: list[DifferenceOut]
+    other_failing: int
+
+
+@dataclass
+class ResourceOut:
+    type: str
+    file: str
+    line: int
+    source: str
+
+
+@dataclass
+class CloudFormationOut:
+    tests: int
+    passed: int
+    failing: list[str]
+
+
+@dataclass
+class ServiceOut:
+    service: str
+    sources: list[str]
+    tests: int
+    passed: int
+    resources: list[ResourceOut]
+    cloudformation: CloudFormationOut | None
+
+
+@dataclass
+class SummaryOut:
+    operations: int
+    services: int
+    operations_with_differences: int
+    differences: int
+    explained_by_issues: int | None
+    fixed_in_latest: int | None
+    latest: str | None
+
+
+@dataclass
+class ReportOut:
+    """What ``awsemu check --json`` prints."""
+
+    release: str
+    suite: str
+    scanned_files: int
+    sources: list[str]
+    operations: list[OperationOut]
+    uncovered: list[str]
+    services: list[ServiceOut]
+    summary: SummaryOut
+
+
 # --------------------------------------------------------------------------- report
 
 
@@ -200,25 +289,24 @@ class Difference:
     fixed_in: str | None = None  # a newer release where this test passes
 
     def as_dict(self, suite_ref: str) -> dict:
-        d = self.test.detail
-        desc = fid.describe_failure({"unitId": self.test.id, "detail": d})
-        return {
-            "test": self.test.id,
-            "kind": self.test.kind,
-            "operation": desc["operation"] or None,
-            "mismatch": desc["mismatch"] or None,
-            "expected": desc["expected"] or None,
-            "actual": desc["actual"] or None,
-            "step": desc["step"] or None,
-            "at_operation": self.at_operation,
-            "matches_usage": self.matches_usage,
-            "url": f"{SUITE_URL}/blob/{suite_ref}/{self.test.path}" if self.test.path else None,
-            "issues": [
-                {"title": i.title, "severity": i.severity or None, "state": i.file.state, "url": i.file.url}
-                for i in self.issues
-            ],
-            "fixed_in": self.fixed_in,
-        }
+        return dump(self.out(suite_ref))
+
+    def out(self, suite_ref: str) -> DifferenceOut:
+        desc = fid.describe_failure({"unitId": self.test.id, "detail": self.test.detail})
+        return DifferenceOut(
+            test=self.test.id,
+            kind=self.test.kind,
+            operation=desc["operation"] or None,
+            mismatch=desc["mismatch"] or None,
+            expected=desc["expected"] or None,
+            actual=desc["actual"] or None,
+            step=desc["step"] or None,
+            at_operation=self.at_operation,
+            matches_usage=self.matches_usage,
+            url=f"{SUITE_URL}/blob/{suite_ref}/{self.test.path}" if self.test.path else None,
+            issues=[IssueRef(i.title, i.severity or None, i.file.state, i.file.url) for i in self.issues],
+            fixed_in=self.fixed_in,
+        )
 
 
 @dataclass
@@ -271,55 +359,55 @@ class Report:
         return [o for o in self.operations if o.differences]
 
     def as_dict(self, limit: int | None = None) -> dict:
-        def loc(location: sc.Location) -> dict:
-            return {"file": location.file, "line": location.line, "source": location.source}
+        return dump(self.out(limit))
 
-        return {
-            "release": self.release,
-            "suite": self.suite,
-            "scanned_files": self.files,
-            "sources": self.sources,
-            "operations": [
-                {
-                    "operation": o.operation,
-                    "service": o.service,
-                    "locations": [loc(x) for x in o.locations],
-                    "tests": o.tests,
-                    "passed": o.passed,
-                    "differences": [d.as_dict(self.suite) for d in o.differences[:limit]],
-                    "other_failing": o.other_failing,
-                }
+    def out(self, limit: int | None = None) -> ReportOut:
+        return ReportOut(
+            release=self.release,
+            suite=self.suite,
+            scanned_files=self.files,
+            sources=self.sources,
+            operations=[
+                OperationOut(
+                    operation=o.operation,
+                    service=o.service,
+                    locations=o.locations,
+                    tests=o.tests,
+                    passed=o.passed,
+                    differences=[d.out(self.suite) for d in o.differences[:limit]],
+                    other_failing=o.other_failing,
+                )
                 for o in self.operations
             ],
-            "uncovered": self.uncovered,
-            "services": [
-                {
-                    "service": s.service,
-                    "sources": s.sources,
-                    "tests": s.tests,
-                    "passed": s.passed,
-                    "resources": [{"type": t, **loc(x)} for t, x in s.resources],
-                    "cloudformation": (
-                        {"tests": s.cfn_tests, "passed": s.cfn_passed, "failing": [t.id for t in s.cfn_failing[:limit]]}
+            uncovered=self.uncovered,
+            services=[
+                ServiceOut(
+                    service=s.service,
+                    sources=s.sources,
+                    tests=s.tests,
+                    passed=s.passed,
+                    resources=[ResourceOut(t, x.file, x.line, x.source) for t, x in s.resources],
+                    cloudformation=(
+                        CloudFormationOut(s.cfn_tests, s.cfn_passed, [t.id for t in s.cfn_failing[:limit]])
                         if s.cfn_tests
                         else None
                     ),
-                }
+                )
                 for s in self.services
             ],
-            "summary": {
-                "operations": len(self.operations),
-                "services": len(self.services),
-                "operations_with_differences": len(self.with_differences),
+            summary=SummaryOut(
+                operations=len(self.operations),
+                services=len(self.services),
+                operations_with_differences=len(self.with_differences),
                 # distinct failing tests (one can be a difference for several operations)
-                "differences": len(self._unique_differences()),
-                "explained_by_issues": (
+                differences=len(self._unique_differences()),
+                explained_by_issues=(
                     sum(bool(d.issues) for d in self._unique_differences()) if self.issues_checked else None
                 ),
-                "fixed_in_latest": (sum(bool(d.fixed_in) for d in self._unique_differences()) if self.latest else None),
-                "latest": self.latest,
-            },
-        }
+                fixed_in_latest=(sum(bool(d.fixed_in) for d in self._unique_differences()) if self.latest else None),
+                latest=self.latest,
+            ),
+        )
 
 
 class Resolver(Protocol):

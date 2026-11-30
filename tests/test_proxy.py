@@ -20,6 +20,7 @@ from botocore.config import Config  # noqa: E402
 from botocore.exceptions import ClientError  # noqa: E402
 
 from tests.fake_emulator import make_cert  # noqa: E402
+from tests.schema_check import validate  # noqa: E402
 
 
 class FakeAWS(ThreadingHTTPServer):
@@ -170,6 +171,7 @@ def test_calls_are_forwarded_and_recorded(aws, proxy):
 def test_bodies_are_logged_masked_only_when_asked(aws, proxy):
     client(proxy, "dynamodb").put_item(TableName="orders", Item={"id": {"S": "1"}, "Password": {"S": "p"}})
     assert "request" not in proxy.calls_after(0)[0]  # off by default
+    assert "response" not in proxy.calls_after(0)[0]
     proxy.bodies = True
     client(proxy, "dynamodb").put_item(TableName="orders", Item={"id": {"S": "2"}, "Password": {"S": "p"}})
     assert client(proxy, "s3").get_object(Bucket="b1", Key="k")["Body"].read() == b"hello"
@@ -181,6 +183,8 @@ def test_bodies_are_logged_masked_only_when_asked(aws, proxy):
     assert get["response"]["body"] == {"size": 5, "text": "hello"}
     logged = json.loads(px.ProxyFiles(aws.port).calls.read_text().splitlines()[-1])
     assert logged["response"]["body"]["text"] == "hello"
+    assert list(logged)[-1] == "id"
+    validate("proxy-calls", [logged])
 
 
 def test_har_export(runner, aws, proxy, tmp_path):

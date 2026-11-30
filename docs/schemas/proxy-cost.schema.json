@@ -16,7 +16,9 @@
   ],
   "properties": {
     "estimate": {
-      "const": true
+      "enum": [
+        true
+      ]
     },
     "region": {
       "type": "string"
