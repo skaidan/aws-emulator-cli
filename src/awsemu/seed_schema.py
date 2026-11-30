@@ -1,0 +1,111 @@
+"""The seed format's constants, result and option types, and error class (no yaml: the registry imports it)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from . import errors
+
+VERSION = 1
+SECTIONS = (
+    "buckets",
+    "queues",
+    "tables",
+    "topics",
+    "secrets",
+    "parameters",
+    "streams",
+    "functions",
+    "state_machines",
+    "rules",
+)
+PARAM_TYPES = ("String", "SecureString", "StringList")
+KEY_TYPES = {"S", "N", "B"}
+
+FIELDS = {
+    "buckets": {"name", "objects"},
+    "objects": {"key", "content", "json", "from"},
+    "queues": {"name", "fifo", "content_dedup", "visibility_timeout", "delay", "dlq", "max_receive"},
+    "tables": {"name", "pk", "sk", "items", "items_from"},
+    "topics": {"name", "fifo", "subscriptions"},
+    "subscriptions": {"sqs", "lambda", "raw", "filter"},
+    "secrets": {"name", "value", "description"},
+    "parameters": {"name", "value", "type", "description"},
+    "streams": {"name", "shards", "retention_hours"},
+    "functions": {"name", "code", "handler", "runtime", "env", "timeout", "memory", "description", "triggers", "deps"},
+    "triggers": {"sqs", "kinesis", "batch_size", "enabled", "starting_position"},
+    "state_machines": {"name", "definition", "express"},
+    "rules": {"name", "bus", "description", "pattern", "schedule", "enabled", "targets"},
+    "targets": {"sqs", "lambda", "sns", "stepfunctions", "kinesis", "input"},
+}
+TARGET_KINDS = ("sqs", "lambda", "sns", "stepfunctions", "kinesis")
+STARTING_POSITIONS = ("TRIM_HORIZON", "LATEST")
+
+
+@dataclass
+class Problem:
+    line: int | None
+    path: str
+    message: str
+
+    def format(self, source: str) -> str:
+        where = f"{source}:{self.line}" if self.line else source
+        return f"{where}  {self.path}: {self.message}" if self.path else f"{where}  {self.message}"
+
+
+class SeedError(errors.UsageError):
+    def __init__(self, source: str, problems: list[Problem]):
+        self.source = source
+        self.problems = problems
+        super().__init__("\n".join(p.format(source) for p in problems))
+
+
+@dataclass
+class ExportOptions:
+    """What every service's ``export`` hook needs besides the port (``awsemu.services``)."""
+
+    objects_dir: Path | None
+    """Where binary or large objects and function code go; None skips them, with a note."""
+    out_dir: Path
+    """The seed file's folder: ``from`` paths are relative to it."""
+    include_secrets: bool
+    notes: list[str] = field(default_factory=list)
+    """What was left out, and why."""
+
+
+@dataclass
+class ImportOptions:
+    """What every service's ``seed_import`` hook needs besides the session (``awsemu.services``)."""
+
+    region: str
+    account: str
+    """The real account's id: its ARNs are rewritten to the emulator's."""
+    data: dict
+    """The sections imported so far, so a section keeps only targets that exist locally."""
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Seed:
+    data: dict[str, Any]
+    base_dir: Path
+    source: str = "seed"
+    warnings: list[str] = field(default_factory=list)
+
+    def section(self, name: str) -> list[dict]:
+        return self.data.get(name) or []
+
+    def count(self) -> dict[str, int]:
+        return {s: len(self.section(s)) for s in SECTIONS if self.section(s)}
+
+
+# --------------------------------------------------------------------------- lines
+
+
+def _fmt_path(path: tuple) -> str:
+    out = ""
+    for part in path:
+        out += f"[{part}]" if isinstance(part, int) else (f".{part}" if out else str(part))
+    return out
