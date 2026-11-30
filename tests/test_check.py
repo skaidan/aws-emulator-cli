@@ -343,6 +343,17 @@ def test_bad_manifest_is_reported():
         chk.parse_manifest(b'{"check_id": "a", "operations": []}\nnot json\n')
 
 
+def test_wire_rows_are_skipped():
+    wire = b'{"fixture_id": "w", "kind": "wire", "operations": ["s3:GetObject"], "path": "wire/w.json"}\n'
+    both = b'{"check_id": "b", "fixture_id": "w2", "operations": []}\n'
+    rows = chk.parse_manifest(wire + b'{"check_id": "a", "operations": []}\n' + both)
+    assert [r["check_id"] for r in rows] == ["a", "b"]
+    with pytest.raises(fid.FidelityError, match="no check_id/operations"):
+        chk.parse_manifest(b'{"path": "x"}\n')
+    with pytest.raises(fid.FidelityError, match="no check_id/operations"):
+        chk.parse_manifest(b'{"check_id": "a"}\n')
+
+
 def test_command_text(runner, cached, project):
     result = runner.invoke(cli, ["check", str(project), "--no-explain"])
     assert result.exit_code == 0, result.output

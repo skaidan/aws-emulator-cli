@@ -13,6 +13,7 @@ ROWS = [
     {"check_id": "dynamodb.b", "service": "dynamodb", "path": "behavioral/dynamodb/check_b.py"},
     {"check_id": "sqs.c", "service": "sqs", "path": "behavioral/sqs/check_c.py"},
     {"check_id": "lambda__sqs.d", "service": "lambda__sqs", "path": "behavioral/lambda__sqs/check_d.py"},
+    {"fixture_id": "dynamodb-catalog-x", "kind": "wire", "service": "dynamodb", "path": "wire/dynamodb/x.json"},
 ]
 SCORES = {
     "units": [
@@ -40,6 +41,11 @@ def test_selection(suite):
         fr.select(suite, [], ["sqs.nope"])
     with pytest.raises(fr.RunError, match="manifest"):
         fr.local_suite(suite.root.parent)
+
+
+def test_wire_rows_are_ignored(suite):
+    assert all("check_id" in r for r in suite.manifest)
+    assert len(suite.manifest) == len(ROWS) - 1
 
 
 def test_results_against_published():
