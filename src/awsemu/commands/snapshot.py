@@ -13,21 +13,16 @@ Layout of ``<dir>/<NAME>/``::
 
 from __future__ import annotations
 
-import datetime as dt
-import json
-import re
 import shutil
 import sys
 from pathlib import Path
 
 import click
 
-from .. import __version__, exitcodes, ui, seeding
-from .. import seed as seedlib
+from .. import exitcodes, seeding, ui
 from ..context import Ctx, handle_errors, json_option, pass_ctx, yes_option
+from ..errors import UsageError
 from ..runtime import RuntimeErrorWithHint
-
-NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 
 
 def _dir_option(fn):
@@ -41,18 +36,10 @@ def _dir_option(fn):
 
 
 def _folder(base: Path | None, name: str) -> Path:
-    if not NAME_RE.match(name):
-        raise click.BadParameter("use letters, digits, '.', '_' and '-' (up to 64)", param_hint="'NAME'")
-    return (base or seeding.snapshots_dir()) / name
-
-
-def _installed_version() -> str | None:
-    from ..fidelity import installed_version
-
     try:
-        return installed_version()
-    except Exception:  # only informative
-        return None
+        return seeding.snapshot_folder(base, name)
+    except UsageError as exc:
+        raise click.BadParameter(str(exc), param_hint="'NAME'") from exc
 
 
 @click.group()
@@ -79,46 +66,17 @@ def snapshot():
 @handle_errors
 def save(c: Ctx, name: str, base: Path | None, no_secrets: bool, force: bool):
     """Save everything in the emulator as snapshot NAME."""
-    folder = _folder(base, name)
-    if folder.exists() and not force:
-        raise RuntimeErrorWithHint(f"snapshot '{name}' already exists ({folder})", "Use --force to replace it.")
-    staging = folder.with_name(f".{name}.saving")
-    shutil.rmtree(staging, ignore_errors=True)
-    staging.mkdir(parents=True)
-    try:
-        data, notes = seeding.export(c.port, set(seedlib.SECTIONS), staging / "files", staging, not no_secrets)
-        text = (
-            f"# awsemu snapshot '{name}', saved from port {c.port} on "
-            f"{dt.datetime.now().strftime('%Y-%m-%d %H:%M')}.\n"
-            f"# Restore it with: awsemu snapshot restore {name}\n"
-        ) + seedlib.dump(data)
-        (staging / "seed.yaml").write_text(text, encoding="utf-8")
-        counts = {k: len(v) for k, v in data.items() if isinstance(v, list)}
-        secrets = bool(data.get("secrets")) or any(p.get("type") == "SecureString" for p in data.get("parameters", []))
-        meta = {
-            "name": name,
-            "created_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
-            "port": c.port,
-            "emulator_version": _installed_version(),
-            "awsemu_version": __version__,
-            "counts": counts,
-            "secrets": secrets,
-            "notes": notes,
-        }
-        (staging / "snapshot.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
-        seedlib.load_file(staging / "seed.yaml")  # it must apply later: check it now
-        if folder.exists():
-            shutil.rmtree(folder)
-        staging.rename(folder)
-    except BaseException:
-        shutil.rmtree(staging, ignore_errors=True)
-        raise
+    _folder(base, name)  # a bad name is a usage error, before anything is exported
+    saved = seeding.save_snapshot(c.port, name, base, secrets=not no_secrets, force=force)
+    notes = seeding.snapshot_meta(Path(saved.path)).get("notes", [])
+    counts = saved.counts
+    folder = saved.path
     for note in notes:
         ui.warn(note)
     summary = ", ".join(f"{n} {k}" for k, n in counts.items()) or "nothing (the emulator is empty)"
     ui.success(f"Saved snapshot '{name}': {summary}")
     ui.echo(str(folder), "muted")
-    if secrets:
+    if saved.secrets:
         ui.warn("it contains secret values in plain text (--no-secrets leaves them out)")
 
 
@@ -139,7 +97,7 @@ def restore(ctx, c: Ctx, name: str, base: Path | None, no_reset: bool):
     if not (folder / "seed.yaml").is_file():
         raise RuntimeErrorWithHint(f"no snapshot '{name}' in {folder.parent}", "List them with: awsemu snapshot ls")
     meta = seeding.snapshot_meta(folder)
-    saved_with, now = meta.get("emulator_version"), _installed_version()
+    saved_with, now = meta.get("emulator_version"), seeding.installed_version()
     if saved_with and now and saved_with != now:
         ui.warn(f"saved with emulator {saved_with}, restoring into {now}: behaviour may differ")
     if no_reset:

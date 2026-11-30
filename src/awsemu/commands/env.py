@@ -6,7 +6,6 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 
 import click
 
@@ -153,42 +152,15 @@ def _proxy_env(port: int, use_proxy: bool | None, extras) -> dict[str, str]:
     """Variables that send the SDKs to the proxy, when asked (or set up in the project)."""
     from .. import proxy as px
 
-    if use_proxy is False:
-        return {}
-    state = px.running(port)
-    if use_proxy is None:
-        proj = project.load()
-        if not (proj and proj.proxy and state):
-            return {}
-    if not state:
-        raise runtime.RuntimeErrorWithHint(
-            f"no proxy is running in front of port {port}", "Start one with: awsemu proxy start -d"
-        )
-    env = px.client_env(state)
-    if state.get("ca") and "node" in extras:
-        env["NODE_EXTRA_CA_CERTS"] = state["ca"]
-    if state.get("ca") and "java" in extras:
-        from ..javatrust import combined
-
-        current = os.environ.get("JAVA_TOOL_OPTIONS", "")
-        store, password = combined(port, current, also=Path(state["ca"]))
-        if password:
-            env["JAVA_TOOL_OPTIONS"] = envvars.java_tool_options(current, store, password)
-        else:
-            ui.warn(
-                "Java ignores AWS_CA_BUNDLE, and without keytool awsemu can't add the proxy's certificate "
-                f"to a truststore: import it yourself (keytool -importcert -file {state['ca']}) "
-                "or start the proxy with --no-tls"
-            )
+    env, warnings = px.sdk_env(port, use_proxy, extras)
+    for warning in warnings:
+        ui.warn(warning)
     return env
 
 
 def _sdk(extras) -> list[str]:
     """--sdk flags, or the project's 'sdk' list when none were given."""
-    if extras:
-        return list(extras)
-    proj = project.load()
-    return list(proj.sdk) if proj else []
+    return project.sdk_extras(extras)
 
 
 @click.command()

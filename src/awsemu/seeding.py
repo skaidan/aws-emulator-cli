@@ -4,13 +4,16 @@ pytest plugin and snapshots show the results their own way."""
 
 from __future__ import annotations
 
+import datetime as dt
 import json
+import re
+import shutil
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from . import __version__, errors, services
 from . import seed as seedlib
-from . import services
 from .paths import cli_root
 
 # What others point at first: queues and streams, then functions, then the wiring.
@@ -98,22 +101,87 @@ def snapshot_meta(folder: Path) -> dict:
         return {}
 
 
+def _saved(folder: Path) -> SavedSnapshot:
+    meta = snapshot_meta(folder)
+    return SavedSnapshot(
+        name=folder.name,
+        path=str(folder),
+        created_at=meta.get("created_at"),
+        port=meta.get("port"),
+        emulator_version=meta.get("emulator_version"),
+        counts=meta.get("counts", {}),
+        secrets=meta.get("secrets"),
+    )
+
+
 def list_snapshots(root: Path | None = None) -> list[SavedSnapshot]:
     """The snapshots saved in ``root`` (default: :func:`snapshots_dir`), by name."""
     root = root or snapshots_dir()
     folders = sorted(p for p in root.iterdir() if (p / "seed.yaml").is_file()) if root.is_dir() else []
-    out = []
-    for folder in folders:
-        meta = snapshot_meta(folder)
-        out.append(
-            SavedSnapshot(
-                name=folder.name,
-                path=str(folder),
-                created_at=meta.get("created_at"),
-                port=meta.get("port"),
-                emulator_version=meta.get("emulator_version"),
-                counts=meta.get("counts", {}),
-                secrets=meta.get("secrets"),
-            )
+    return [_saved(folder) for folder in folders]
+
+
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
+def snapshot_folder(root: Path | None, name: str) -> Path:
+    """Where snapshot ``name`` lives; a :class:`errors.UsageError` if the name isn't a safe folder name."""
+    if not NAME_RE.match(name):
+        raise errors.UsageError("use letters, digits, '.', '_' and '-' (up to 64)")
+    return (root or snapshots_dir()) / name
+
+
+def installed_version() -> str | None:
+    """The installed emulator's version, or None when it can't be told."""
+    from .fidelity import installed_version as installed
+
+    try:
+        return installed()
+    except Exception:  # only informative
+        return None
+
+
+def save_snapshot(
+    port: int, name: str, root: Path | None = None, *, secrets: bool = True, force: bool = False
+) -> SavedSnapshot:
+    """Save everything in the emulator on ``port`` as snapshot ``name`` (what ``awsemu snapshot save`` does).
+
+    What was left out (notes) is in ``snapshot.json``, see :func:`snapshot_meta`.
+    """
+    folder = snapshot_folder(root, name)
+    if folder.exists() and not force:
+        raise errors.RuntimeErrorWithHint(f"snapshot '{name}' already exists ({folder})", "Use --force to replace it.")
+    staging = folder.with_name(f".{name}.saving")
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    try:
+        data, notes = export(port, set(seedlib.SECTIONS), staging / "files", staging, secrets)
+        text = (
+            f"# awsemu snapshot '{name}', saved from port {port} on "
+            f"{dt.datetime.now().strftime('%Y-%m-%d %H:%M')}.\n"
+            f"# Restore it with: awsemu snapshot restore {name}\n"
+        ) + seedlib.dump(data)
+        (staging / "seed.yaml").write_text(text, encoding="utf-8")
+        counts = {k: len(v) for k, v in data.items() if isinstance(v, list)}
+        has_secrets = bool(data.get("secrets")) or any(
+            p.get("type") == "SecureString" for p in data.get("parameters", [])
         )
-    return out
+        meta = {
+            "name": name,
+            "created_at": dt.datetime.now(dt.UTC).isoformat(timespec="seconds"),
+            "port": port,
+            "emulator_version": installed_version(),
+            "awsemu_version": __version__,
+            "counts": counts,
+            "secrets": has_secrets,
+            "notes": notes,
+        }
+        (staging / "snapshot.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        seedlib.load_file(staging / "seed.yaml")  # it must apply later: check it now
+        if folder.exists():
+            shutil.rmtree(folder)
+        staging.rename(folder)
+    except BaseException:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    return _saved(folder)

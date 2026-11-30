@@ -135,3 +135,31 @@ def resolve(flags: Mapping[str, Any] | None = None) -> dict[str, Value]:
         else:
             out[name] = Value(name, DEFAULTS[name], "default")
     return out
+
+
+def start_options(
+    port: int,
+    *,
+    mode=None,
+    auth=None,
+    telemetry=None,
+    idle_timeout=None,
+    image=None,
+    memory=None,
+    extra_args=(),
+):
+    """``runtime.StartOptions``: explicit value > environment > project file > default."""
+    from .runtime import StartOptions
+
+    flags = {"mode": mode, "auth": auth, "telemetry": telemetry, "idle_timeout": idle_timeout, "image": image}
+    v = {name: value.value for name, value in resolve({**flags, "memory": memory}).items()}
+    return StartOptions(
+        port=port,
+        mode=v["mode"],
+        auth=v["auth"],
+        telemetry=v["telemetry"],
+        idle_timeout=v["idle_timeout"],
+        image=v["image"],
+        memory=v["memory"],
+        extra_args=list(extra_args),
+    )
