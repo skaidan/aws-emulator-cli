@@ -48,6 +48,7 @@ class FakeAWS(ThreadingHTTPServer):
 
 class FakeHandler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True  # so the fake adds no stall of its own
 
     def log_message(self, *a):
         pass
@@ -287,6 +288,26 @@ def test_emulator_down_is_a_502(tmp_path, isolated_home):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_small_calls_do_not_wait_for_nagle(aws, proxy):
+    """Headers and body are separate writes: without TCP_NODELAY each call waited ~40 ms."""
+    ctx = ssl.create_default_context(cafile=str(proxy.files.ca))
+    conn = http.client.HTTPSConnection("127.0.0.1", proxy.port, context=ctx)
+    headers = {"X-Amz-Target": "DynamoDB_20120810.PutItem", "Content-Type": "application/x-amz-json-1.0"}
+    times = []
+    sock = None
+    for _ in range(20):
+        t0 = time.perf_counter()
+        conn.request("POST", "/", body=b'{"TableName": "t"}', headers=headers)
+        resp = conn.getresponse()
+        resp.read()
+        times.append(time.perf_counter() - t0)
+        assert resp.status == 200
+        sock = sock or conn.sock
+        assert conn.sock is sock  # one keep-alive connection throughout
+    conn.close()
+    assert sorted(times)[10] < 0.025
 
 
 def test_chunked_request_body(aws, proxy):
