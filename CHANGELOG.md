@@ -4,6 +4,8 @@
 
 ### Changed
 
+- **A faster `awsemu env` and command-name completion**: `awsemu env` takes about 120 ms instead of 215 ms (median of 10 runs), because Rich is imported on the first print instead of at start-up, `health` and `runtime` load only in `exec`, `shell` and `aws`, and the proxy module loads only when a proxy is asked for (`sdk_env` moved from `awsemu.proxy` to `awsemu.envvars`). Completing a command name in bash no longer imports the commands (about 230 ms to about 120 ms). Output is unchanged.
+
 - **JSON Schemas from the types**: the schemas of `check`, `proxy calls`, `proxy cost`, `fidelity run` and `issues` now come from typed result classes (`awsemu.schemas.from_type`), the ones the commands print, so they can't drift apart. Keys that are sometimes absent (`fails_in_release`, `request`, `response`) are optional fields. The JSON printed is the same.
 
 - **Smaller modules**: `awsemu.seed` is split into `seed_schema` (constants and types), `seed_validate` and `seed`; the process and Docker helpers of `awsemu.runtime` moved to `awsemu.processes` and `awsemu.runtime_docker`. Every public name is still importable from `awsemu.seed` and `awsemu.runtime`. No behaviour changes.

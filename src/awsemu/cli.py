@@ -7,6 +7,7 @@ import os
 import sys
 
 import click
+from click.shell_completion import CompletionItem
 
 from . import __version__
 from .commands._common import AliasedGroup
@@ -75,6 +76,13 @@ class LazyGroup(AliasedGroup):
 
     def list_commands(self, ctx):
         return sorted({*self.commands, *LAZY_COMMANDS})
+
+    def shell_complete(self, ctx, incomplete):
+        # Bash shows no help next to a name, so don't import every matching command just to read its summary.
+        if not os.environ.get("_AWSEMU_COMPLETE", "").startswith("bash"):
+            return super().shell_complete(ctx, incomplete)
+        names = [CompletionItem(n) for n in self.list_commands(ctx) if n.startswith(incomplete)]
+        return names + click.Command.shell_complete(self, ctx, incomplete)
 
     def lookup(self, ctx, cmd_name):
         if cmd_name not in self.commands and cmd_name in LAZY_COMMANDS:

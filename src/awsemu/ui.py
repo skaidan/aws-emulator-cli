@@ -6,20 +6,15 @@ environments (CI images, containers) and with ``--plain`` / ``NO_COLOR``.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import sys
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-try:  # pragma: no cover - depends on environment
-    from rich.console import Console
-    from rich.table import Table
-    from rich.text import Text
-
-    HAVE_RICH = True
-except ImportError:  # pragma: no cover
-    HAVE_RICH = False
+# Rich is only imported when something is actually printed with it (it costs ~30 ms).
+HAVE_RICH = importlib.util.find_spec("rich") is not None
 
 _plain = bool(os.environ.get("AWSEMU_PLAIN"))
 _console = None
@@ -56,23 +51,36 @@ def rich_enabled() -> bool:
     return HAVE_RICH and not _plain
 
 
+def _make_console(stderr: bool):
+    """A Rich console, or None (and Rich marked unavailable) when Rich can't be imported."""
+    global HAVE_RICH
+    try:
+        from rich.console import Console
+    except ImportError:  # installed but broken: fall back to plain text
+        HAVE_RICH = False
+        return None
+    return Console(stderr=stderr, highlight=False)
+
+
 def console():
     global _console
     if _console is None and rich_enabled():
-        _console = Console(highlight=False)
+        _console = _make_console(False)
     return _console
 
 
 def err_console():
     global _err_console
     if _err_console is None and rich_enabled():
-        _err_console = Console(stderr=True, highlight=False)
+        _err_console = _make_console(True)
     return _err_console
 
 
 def echo(message: str = "", style: str | None = None, err: bool = False) -> None:
     con = err_console() if err else console()
     if con is not None:
+        from rich.text import Text
+
         con.print(Text(message, style=STYLES.get(style, style) if style else ""))
     else:
         print(message, file=sys.stderr if err else sys.stdout, flush=True)
@@ -98,6 +106,11 @@ def error(message: str, hint: str | None = None) -> None:
 
 def styled(value: Any, style: str | None) -> Any:
     if style and rich_enabled():
+        try:
+            from rich.text import Text
+        except ImportError:
+            _make_console(False)  # marks Rich unavailable
+            return value
         return Text(str(value), style=STYLES.get(style, style))
     return value
 
@@ -111,6 +124,9 @@ def table(
         return
     con = console()
     if con is not None:
+        from rich.table import Table
+        from rich.text import Text
+
         t = Table(title=title, title_justify="left", header_style="bold")
         for col in columns:
             t.add_column(col, overflow="fold")
@@ -131,6 +147,9 @@ def table(
 def kv(pairs: Sequence[tuple[str, Any]], title: str | None = None) -> None:
     con = console()
     if con is not None:
+        from rich.table import Table
+        from rich.text import Text
+
         t = Table(title=title, title_justify="left", show_header=False, box=None, pad_edge=False)
         t.add_column(style="bold")
         t.add_column(overflow="fold")
@@ -183,6 +202,8 @@ def log_line(entry) -> None:
     if con is None or not entry.is_json:
         print(format_plain(entry), flush=True)
         return
+    from rich.text import Text
+
     t = Text()
     if entry.time:
         t.append(entry.time + "  ", style="dim")

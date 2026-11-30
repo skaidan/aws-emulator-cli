@@ -147,3 +147,48 @@ def detect_shell() -> str:
         return "powershell"
     name = os.path.basename(os.environ.get("SHELL", "bash"))
     return name if name in ("bash", "zsh", "fish") else "bash"
+
+
+def sdk_env(port: int, use_proxy: bool | None, extras) -> tuple[dict[str, str], list[str]]:
+    """Variables that send the SDKs to the proxy, when asked (or set up in the project), and warnings to show.
+
+    The proxy module (and its TLS/HTTP imports) is only loaded once a proxy is actually involved.
+    """
+    from . import project
+
+    if use_proxy is False:
+        return {}, []
+    if use_proxy is None:
+        proj = project.load()
+        if not (proj and proj.proxy):
+            return {}, []
+    from . import proxy
+    from .errors import RuntimeErrorWithHint
+
+    state = proxy.running(port)
+    if not state:
+        if use_proxy is None:
+            return {}, []
+        raise RuntimeErrorWithHint(
+            f"no proxy is running in front of port {port}", "Start one with: awsemu proxy start -d"
+        )
+    env = proxy.client_env(state)
+    warnings: list[str] = []
+    if state.get("ca") and "node" in extras:
+        env["NODE_EXTRA_CA_CERTS"] = state["ca"]
+    if state.get("ca") and "java" in extras:
+        from pathlib import Path
+
+        from .javatrust import combined
+
+        current = os.environ.get("JAVA_TOOL_OPTIONS", "")
+        store, password = combined(port, current, also=Path(state["ca"]))
+        if password:
+            env["JAVA_TOOL_OPTIONS"] = java_tool_options(current, store, password)
+        else:
+            warnings.append(
+                "Java ignores AWS_CA_BUNDLE, and without keytool awsemu can't add the proxy's certificate "
+                f"to a truststore: import it yourself (keytool -importcert -file {state['ca']}) "
+                "or start the proxy with --no-tls"
+            )
+    return env, warnings
