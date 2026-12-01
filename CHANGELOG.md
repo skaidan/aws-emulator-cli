@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- Calls through the proxy with a form-encoded body over 1 MB (e.g. SES `SendRawEmail`) weren't identified, so the calls log had no operation for them and fault rules didn't match.
 - Overview, watch, completion, `seed export` and `seed import` listed only the first 1000 SQS queues (and the first page of S3 buckets); they now read every page.
 - `awsemu check` is no longer slow on large generated or minified files: the line of each match was found by counting newlines from the start of the file, so a 2 MB file with 63,000 calls took 14.8 s; it now takes 0.09 s.
 - Seed files and snapshots load faster on large tables: the YAML was parsed twice, in pure Python. It is now parsed once, with libyaml when PyYAML has it (it usually does): a seed with 20,000 items loads in 1.8 s instead of 34 s (`snapshot save` checks its own output this way too). Saving (`seed export`) is unchanged: libyaml writes characters outside the Basic Multilingual Plane (emoji) as they are where the pure-Python dumper escapes them, which would change the files you commit.
