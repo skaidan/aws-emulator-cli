@@ -150,6 +150,8 @@ jobs:
     name: coverage (unit + real emulator)
     runs-on: ubuntu-latest
     needs: [test, real-emulator]
+    # Only the ubuntu unit run's data is needed: a macOS runner shortage mustn't skip this.
+    if: ${{ !cancelled() && needs.real-emulator.result == 'success' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
