@@ -7,6 +7,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 `awsemu.toml`, else 9297), `--plain` (plain text), `--version/-V`, `--help/-h`.
 
 
+- [`api`](#awsemu-api) — API Gateway: REST, HTTP and WebSocket APIs.
 - [`aws`](#awsemu-aws) — Run the AWS CLI against the emulator: 'awsemu aws s3 ls'.
 - [`call`](#awsemu-call) — Call any operation of any service, and print the response as JSON.
 - [`check`](#awsemu-check) — Find the AWS operations your project uses and the known emulator differences for them.
@@ -52,6 +53,56 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`up`](#awsemu-up) — Make sure this project's emulator is running and seeded.
 - [`watch`](#awsemu-watch) — Show resources being created, deleted or changed, live (Ctrl+C to stop).
 - [`whoami`](#awsemu-whoami) — Check that requests reach the emulator (STS GetCallerIdentity).
+
+## `awsemu api`
+
+API Gateway: REST, HTTP and WebSocket APIs.
+
+### `awsemu api invoke`
+
+Call a deployed API stage locally.
+
+The emulator routes by Host, so awsemu connects to it and sends the host your
+code would use in AWS (API.execute-api.REGION.amazonaws.com). API is an id or a
+name; STAGE can be left out when the API has one. Exits 1 on an HTTP error (>= 400).
+```bash
+awsemu api invoke shop GET /items
+awsemu api invoke shop prod POST /items -d '{"name": "pen"}' -H 'x-key: 1'
+```
+
+```
+awsemu api invoke [OPTIONS] API [STAGE] METHOD PATH
+```
+
+| Option | Description |
+| --- | --- |
+| `-d, --data TEXT|@FILE` | Request body: text, or @file to read it from a file. |
+| `-H, --header 'NAME: VALUE'` | A request header (repeatable). |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu api ls`
+
+List APIs with their stages and invoke URLs.
+
+```
+awsemu api ls [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu api routes`
+
+List an API's routes and what each one calls (API is its id or name).
+
+```
+awsemu api routes [OPTIONS] API
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
 ## `awsemu aws`
 
@@ -948,7 +999,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|ssm|kinesis|events|stepfunctions|logs|iam]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|ssm|kinesis|events|stepfunctions|logs|iam|apigateway]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 

@@ -6,6 +6,9 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 
 | Output | Schema |
 | --- | --- |
+| `awsemu api invoke API [STAGE] METHOD PATH --json` | [api-invoke.schema.json](api-invoke.schema.json) |
+| `awsemu api ls --json` | [api-ls.schema.json](api-ls.schema.json) |
+| `awsemu api routes API --json` | [api-routes.schema.json](api-routes.schema.json) |
 | `lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)` | [aws-list.schema.json](aws-list.schema.json) |
 | `awsemu check --json` | [check.schema.json](check.schema.json) |
 | `awsemu check --iam --json` | [check-iam.schema.json](check-iam.schema.json) |

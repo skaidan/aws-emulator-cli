@@ -90,6 +90,7 @@ ORDER = (
     "stepfunctions",
     "logs",
     "iam",
+    "apigateway",
 )
 
 _REGISTRY: dict[str, Service] | None = None

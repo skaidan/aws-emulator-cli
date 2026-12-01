@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/api-ls.schema.json",
+  "title": "awsemu api ls --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "id",
+      "invokeUrls",
+      "kind",
+      "name",
+      "stages"
+    ],
+    "properties": {
+      "id": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string"
+      },
+      "stages": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "invokeUrls": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

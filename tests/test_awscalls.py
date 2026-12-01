@@ -142,6 +142,11 @@ def test_identify(service, operation, params, expected):
     assert identify(service, operation, **params) == expected
 
 
+def test_identify_names_calls_to_a_deployed_api():
+    i = ac.identify("GET", "/dev/hello?x=1", {"host": "ab12cd.execute-api.us-east-1.amazonaws.com"}, b"")
+    assert (i.service, i.operation, i.resource) == ("execute-api", "GET /dev/hello", "ab12cd")
+
+
 def test_identify_query_body_over_1mb():
     raw = {"Data": b"x" * 1_500_000}  # about 2 MB once base64-encoded
     assert identify("ses", "send_raw_email", RawMessage=raw) == ("ses", "SendRawEmail", "", "query")

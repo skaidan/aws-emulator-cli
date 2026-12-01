@@ -227,6 +227,21 @@ def test_cwlogs_ls_and_tail(runner, monkeypatch):
     assert line == {"timestamp": 1, "logStreamName": "s", "message": "hi", "eventId": "e1"}
 
 
+def test_api_ls_routes_invoke(runner, monkeypatch, running):
+    from awsemu import clients
+    from tests.test_apigateway import patch_https, rest, v2
+
+    made = {"apigateway": rest(), "apigatewayv2": v2()}
+    monkeypatch.setattr(clients, "client", lambda service, port, **kw: made[service])
+    patch_https(monkeypatch)
+    apis = run_json(runner, "api", "ls", "--json")
+    assert [a["kind"] for a in apis] == ["REST", "HTTP"]
+    routes = run_json(runner, "api", "routes", "shop", "--json")
+    assert set(routes[0]) == {"method", "path", "integration", "target"}
+    got = run_json(runner, "api", "invoke", "web", "GET", "/hi", "--json")
+    assert got["status"] == 200 and got["body"] == {"hi": "there"}
+
+
 def test_fidelity(runner, isolated_home, monkeypatch):
     from awsemu import fidelity as fid
 

@@ -4,6 +4,7 @@
 
 ### Added
 
+- **API Gateway (part 1)**: `awsemu api ls` (REST, HTTP and WebSocket APIs with stages and invoke URLs, `--json`), `api routes API` (routes and their integrations, `--json`) and `api invoke API [STAGE] METHOD PATH [-d TEXT|@FILE] [-H 'K: V'] [--json]`, which calls a deployed stage through the emulator's `ID.execute-api.REGION.amazonaws.com` Host routing; exit code 1 on HTTP 400+. APIs show in `overview`, `ui`, `describe` and shell completion, and `proxy calls` names calls to a deployed API (`execute-api`). Seeds, `api ws send` and the invoke URL in `env` are still to come.
 - **CloudWatch Logs**: `awsemu cwlogs ls` (log groups, `--json`) and `awsemu cwlogs tail GROUP [--since MINUTES] [--filter PATTERN] [--follow] [--json]`. It's `cwlogs` because `awsemu logs` is still the emulator's own log. `lambda logs` now shares the tail code; `--follow` no longer keeps every event id in memory.
 
 ## 0.15.0 — 2026-12-01

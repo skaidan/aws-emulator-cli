@@ -427,6 +427,60 @@ def test_cwlogs(emu):
         logs.delete_log_group(logGroupName=group)
 
 
+def test_api_gateway(emu, tmp_path):
+    """REST (MOCK) and HTTP (Lambda proxy, $default stage): ls, routes and invoke through the Host routing."""
+    gw = client("apigateway", emu)
+    api = gw.create_rest_api(name="awsemu-rest")["id"]
+    root = gw.get_resources(restApiId=api)["items"][0]["id"]
+    res = gw.create_resource(restApiId=api, parentId=root, pathPart="hello")["id"]
+    gw.put_method(restApiId=api, resourceId=res, httpMethod="GET", authorizationType="NONE")
+    gw.put_integration(
+        restApiId=api,
+        resourceId=res,
+        httpMethod="GET",
+        type="MOCK",
+        requestTemplates={"application/json": '{"statusCode": 200}'},
+    )
+    gw.put_integration_response(
+        restApiId=api,
+        resourceId=res,
+        httpMethod="GET",
+        statusCode="200",
+        responseTemplates={"application/json": '{"hi": "there"}'},
+    )
+    gw.put_method_response(restApiId=api, resourceId=res, httpMethod="GET", statusCode="200")
+    gw.create_deployment(restApiId=api, stageName="dev")
+
+    src = tmp_path / "web.py"
+    src.write_text("def handler(event, context):\n    return {'statusCode': 200, 'body': event['rawPath']}\n")
+    run(emu, "lambda", "deploy", "awsemu-web", str(src))
+    lam = client("lambda", emu)
+    fn_arn = lam.get_function(FunctionName="awsemu-web")["Configuration"]["FunctionArn"]
+    lam.add_permission(
+        FunctionName="awsemu-web",
+        StatementId="apigw",
+        Action="lambda:InvokeFunction",
+        Principal="apigateway.amazonaws.com",
+    )
+    v2 = client("apigatewayv2", emu)
+    http_api = v2.create_api(Name="awsemu-http", ProtocolType="HTTP", Target=fn_arn)["ApiId"]
+    try:
+        listed = {a["name"]: a for a in json.loads(run(emu, "api", "ls", "--json").output)}
+        assert listed["awsemu-rest"]["stages"] == ["dev"] and listed["awsemu-http"]["kind"] == "HTTP"
+        routes = json.loads(run(emu, "api", "routes", "awsemu-rest", "--json").output)
+        assert {"method": "GET", "path": "/hello", "integration": "MOCK", "target": ""} in routes
+        assert json.loads(run(emu, "api", "routes", http_api, "--json").output)[0]["target"] == "awsemu-web"
+
+        got = json.loads(run(emu, "api", "invoke", api, "GET", "/hello", "--json").output)
+        assert got["status"] == 200 and got["body"] == {"hi": "there"}
+        assert run(emu, "api", "invoke", "awsemu-rest", "dev", "GET", "/nope", ok=False).exit_code == 1
+        assert json.loads(run(emu, "api", "invoke", "awsemu-http", "GET", "/hi", "--json").output)["body"] == "/hi"
+    finally:
+        gw.delete_rest_api(restApiId=api)
+        v2.delete_api(ApiId=http_api)
+        run(emu, "lambda", "rm", "awsemu-web", "--yes")
+
+
 def test_lambda_watch_redeploys_and_installs_requirements(emu, tmp_path, real_home):
     """The loop: deploy a folder with requirements.txt, save, see the new result."""
     import subprocess

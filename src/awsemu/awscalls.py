@@ -32,6 +32,7 @@ from .paths import cli_root
 CREDENTIAL_RE = re.compile(r"Credential=[^/,\s]+/\d{8}/[^/,\s]+/([^/,\s]+)/aws4_request")
 QUERY_CREDENTIAL_RE = re.compile(r"^[^/]+/\d{8}/[^/]+/([^/]+)/aws4_request$")
 CBOR_PATH_RE = re.compile(r"^/service/([^/]+)/operation/([^/?]+)")
+EXECUTE_API_RE = re.compile(r"^([a-z0-9]+)\.execute-api\.")  # the Host of a call to a deployed API
 XML_CODE_RE = re.compile(rb"<Code>([^<]{1,200})</Code>")
 
 RESOURCE_KEYS = (
@@ -272,6 +273,9 @@ def signing_name(headers: dict[str, str], query: dict[str, str]) -> str:
 def identify(method: str, raw_path: str, headers: dict[str, str], body: bytes) -> Identified:
     """What this request is. ``headers`` must have lower-case names."""
     path, _, qs = raw_path.partition("?")
+    execute = EXECUTE_API_RE.match(headers.get("host", ""))
+    if execute:  # data plane: the API's own routes, not an API Gateway operation
+        return Identified("execute-api", f"{method} {path}", execute.group(1), "rest-json")
     query = dict(parse_qsl(qs, keep_blank_values=True))
     t = tables()
     signing = signing_name(headers, query)
