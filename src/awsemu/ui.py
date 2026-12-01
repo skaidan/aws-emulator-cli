@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import math
 import os
 import sys
 from collections.abc import Iterable, Sequence
@@ -230,6 +231,8 @@ def human_size(num: float | int | None) -> str:
 def human_duration(seconds: float | None) -> str:
     if seconds is None:
         return ""
+    if not math.isfinite(seconds):
+        return "forever"
     seconds = int(seconds)
     days, rem = divmod(seconds, 86400)
     hours, rem = divmod(rem, 3600)

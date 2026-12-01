@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 from .seed_schema import (
@@ -18,6 +19,14 @@ from .seed_schema import (
     Seed,
     _fmt_path,
 )
+
+
+def _found(path: Path, *, file: bool = False) -> bool:
+    """Whether the path exists (is a file); a NUL byte or an over-long name counts as not found."""
+    try:
+        return path.is_file() if file else path.exists()
+    except (ValueError, OSError):
+        return False
 
 
 def _node_lines(
@@ -97,7 +106,8 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
     if not isinstance(data, dict):
         return [Problem(1, "", "the top level must be a mapping (version, buckets, queues, ...)")]
     v.keys(data, {"version", *SECTIONS}, ())
-    if data.get("version", VERSION) != VERSION:
+    version = data.get("version", VERSION)
+    if type(version) is not int or version != VERSION:  # (not True, not 1.0)
         v.add(("version",), f"unsupported version {data.get('version')!r} (this awsemu reads version {VERSION})")
     for section in SECTIONS:
         if section in data and data[section] is not None and not isinstance(data[section], list):
@@ -133,7 +143,7 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
                 if "from" in o:
                     if not isinstance(o["from"], str):
                         v.add(op + ("from",), "must be a path")
-                    elif not (seed.base_dir / o["from"]).exists():
+                    elif not _found(seed.base_dir / o["from"]):
                         v.add(op + ("from",), f"'{o['from']}' not found (relative to the seed file)")
 
     # queues
@@ -187,7 +197,7 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         if "items_from" in t:
             if not isinstance(t["items_from"], str):
                 v.add(path + ("items_from",), "must be a path")
-            elif not (seed.base_dir / t["items_from"]).is_file():
+            elif not _found(seed.base_dir / t["items_from"], file=True):
                 v.add(path + ("items_from",), f"'{t['items_from']}' not found (relative to the seed file)")
 
     # topics
@@ -279,7 +289,7 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(fn, path, function_names)
         if not isinstance(fn.get("code"), str):
             v.add(path + ("code",) if "code" in fn else path, "'code' is required: a folder, a file or a .zip")
-        elif not (seed.base_dir / fn["code"]).exists():
+        elif not _found(seed.base_dir / fn["code"]):
             v.add(path + ("code",), f"'{fn['code']}' not found (relative to the seed file)")
         for key in ("handler", "runtime", "description"):
             v.type(fn, key, str, path, "text")
@@ -327,7 +337,7 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         if definition is None:
             v.add(path, "'definition' is required: a file (.json/.yaml) or the definition itself")
         elif isinstance(definition, str):
-            if not (seed.base_dir / definition).is_file():
+            if not _found(seed.base_dir / definition, file=True):
                 v.add(path + ("definition",), f"'{definition}' not found (relative to the seed file)")
         elif not isinstance(definition, dict) or "States" not in definition or "StartAt" not in definition:
             v.add(path + ("definition",), "an inline definition needs 'StartAt' and 'States'")

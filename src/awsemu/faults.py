@@ -70,11 +70,20 @@ CODE_BY_STATUS = {
 }
 REST_XML_CODE_BY_STATUS = {500: "InternalError", 503: "SlowDown"}
 
-RULE_RE = re.compile(r"^(?P<target>[^=]+)=(?P<effects>.+?)(?P<mods>(?:@[0-9.]+%?|x\d+|for\d+(?:\.\d+)?(?:ms|s|m))*)$")
-MOD_RE = re.compile(r"@(?P<rate>[0-9.]+%?)|x(?P<times>\d+)|for(?P<for>\d+(?:\.\d+)?)(?P<unit>ms|s|m)")
-TARGET_RE = re.compile(r"^(?P<service>[^:\[\]]*)(?::(?P<operation>[^\[\]]*))?(?:\[(?P<resource>[^\]]+)\])?$")
-DURATION_RE = re.compile(r"^(?:latency:|delay:)?(?P<n>\d+(?:\.\d+)?)(?P<unit>ms|s)$")
-CODE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9.]*$")
+# (re.ASCII: \d is 0-9 only; matched with fullmatch, as ``$`` would let a trailing newline through)
+_A = re.ASCII
+RULE_RE = re.compile(
+    r"(?P<target>[^=]+)=(?P<effects>.+?)(?P<mods>(?:@[0-9.]+%?|x\d+|for\d+(?:\.\d+)?(?:ms|s|m))*)", _A | re.DOTALL
+)
+MOD_RE = re.compile(r"@(?P<rate>[0-9.]+%?)|x(?P<times>\d+)|for(?P<for>\d+(?:\.\d+)?)(?P<unit>ms|s|m)", _A)
+TARGET_RE = re.compile(
+    r"(?P<service>[^:\[\]]*)(?::(?P<operation>[^\[\]]*))?(?:\[(?P<resource>[^\]]+)\])?", _A | re.DOTALL
+)
+DURATION_RE = re.compile(r"(?:latency:|delay:)?(?P<n>\d+(?:\.\d+)?)(?P<unit>ms|s)", _A)
+CODE_RE = re.compile(r"[A-Za-z][A-Za-z0-9.]*", _A)
+MAX_LATENCY_MS = 3_600_000  # 1 hour
+MAX_FOR_S = 365 * 86400  # 1 year
+MAX_TIMES = 1_000_000_000
 
 
 class FaultError(errors.UsageError, ValueError):
@@ -131,16 +140,23 @@ class Fault:
         return data
 
 
+def _status(text: str, spec: str) -> int:
+    status = int(text) if len(text) < 10 else 0
+    if not 400 <= status <= 599:
+        raise FaultError(f"'{text}' in '{spec}': an injected status must be 400-599")
+    return status
+
+
 def parse(spec: str) -> Fault:
     """A rule from its text form (see the module docs)."""
     text = spec.strip()
-    m = RULE_RE.match(text.replace(" ", ""))
+    m = RULE_RE.fullmatch(text.replace(" ", ""))
     if not m:
         raise FaultError(
             f"'{spec}' isn't a fault rule; expected TARGET=EFFECT[@RATE], "
             "like dynamodb=throttle@10% or s3=latency:500ms"
         )
-    t = TARGET_RE.match(m.group("target"))
+    t = TARGET_RE.fullmatch(m.group("target"))
     if not t:
         raise FaultError(
             f"'{m.group('target')}' in '{spec}' isn't a target: use service, "
@@ -156,22 +172,25 @@ def parse(spec: str) -> Fault:
     for effect in m.group("effects").split(","):
         if not effect:
             continue
-        d = DURATION_RE.match(effect)
+        d = DURATION_RE.fullmatch(effect)
         if d:
-            n = float(d.group("n"))
-            fault.latency_ms += int(n * 1000 if d.group("unit") == "s" else n)
+            n = float(d.group("n")) * (1000 if d.group("unit") == "s" else 1)
+            if n > MAX_LATENCY_MS:
+                raise FaultError(f"latency in '{spec}' is too long: the most is 1 hour")
+            fault.latency_ms += int(n)
+            if fault.latency_ms > MAX_LATENCY_MS:
+                raise FaultError(f"latency in '{spec}' adds up to more than 1 hour")
         elif effect == "reset":
             fault.reset = True
-        elif effect.isdigit():
-            status = int(effect)
-            if not 400 <= status <= 599:
-                raise FaultError(f"'{effect}' in '{spec}': an injected status must be 400-599")
-            fault.status = status
+        elif effect.isascii() and effect.isdigit():
+            fault.status = _status(effect, spec)
         elif effect == "throttle":
             fault.error = "throttle"
         else:
             code, _, status_text = effect.partition(":")
-            if not CODE_RE.match(code) or (status_text and not status_text.isdigit()):
+            if status_text and code.lower() in ("latency", "delay") and status_text.isascii() and status_text.isdigit():
+                raise FaultError(f"'{effect}' in '{spec}': latency needs a unit, ms or s (latency:500ms)")
+            if not CODE_RE.fullmatch(code) or (status_text and not (status_text.isascii() and status_text.isdigit())):
                 raise FaultError(
                     f"'{effect}' in '{spec}' isn't an effect: use latency:500ms, "
                     "throttle, reset, a status like 503, or an error code like "
@@ -179,23 +198,31 @@ def parse(spec: str) -> Fault:
                 )
             fault.error = code
             if status_text:
-                fault.status = int(status_text)
+                fault.status = _status(status_text, spec)
     if not (fault.latency_ms or fault.error or fault.status or fault.reset):
         raise FaultError(f"'{spec}' has no effect")
     for mod in MOD_RE.finditer(m.group("mods")):
         if mod.group("rate"):
             raw = mod.group("rate")
-            rate = float(raw[:-1]) / 100 if raw.endswith("%") else float(raw)
+            try:
+                rate = float(raw[:-1]) / 100 if raw.endswith("%") else float(raw)
+            except ValueError:
+                raise FaultError(f"rate '{raw}' in '{spec}' isn't a number") from None
             if not 0 < rate <= 1:
                 raise FaultError(f"rate in '{spec}' must be between 0% and 100%")
             fault.rate = rate
         elif mod.group("times"):
-            fault.times = int(mod.group("times"))
+            digits = mod.group("times")
+            fault.times = int(digits) if len(digits) < 10 else MAX_TIMES + 1
+            if not 1 <= fault.times <= MAX_TIMES:
+                raise FaultError(f"'x{digits}' in '{spec}': times must be between 1 and {MAX_TIMES}")
         else:
             n = float(mod.group("for"))
             fault.duration_s = n / 1000 if mod.group("unit") == "ms" else n * 60 if mod.group("unit") == "m" else n
             if fault.duration_s <= 0:
                 raise FaultError(f"'for' in '{spec}' must be longer than 0")
+            if fault.duration_s > MAX_FOR_S:
+                raise FaultError(f"'for' in '{spec}' is too long: the most is 1 year")
     return fault
 
 

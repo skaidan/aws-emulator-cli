@@ -197,7 +197,7 @@ Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,16
 
 - ✅ mypy `strict` on the core and the adapters (`strict = true` in pyproject; the presentation layer — Click commands, Rich UI — keeps the old level through an override, since Click's decorators are untyped)
 - ✅ **Coverage from 65% to 80%**: 84% combined (branches included). Coverage counts subprocesses (`patch = ["subprocess"]`: unit tests 70% → 74%, ≥72% required locally), and CI's `coverage` job combines the unit run with the real-emulator run and requires 80%: the service adapters went from 30–40% to 55–84%.
-- ⬜ Property-based tests (Hypothesis) for the parsers: fault rules, durations, seeds and redaction.
+- ✅ Property-based tests (Hypothesis) for the parsers: fault rules, durations, seeds and redaction. They found 9 problems in fault rules and durations, 2 in seeds and 4 in redaction (2 of them secret leaks).
 - ⬜ Mutation testing (mutmut) on the core once, to find tests that don't really check anything.
 - ✅ An architecture test (import-linter, `lint-imports` in CI) that stops the core importing Click or Rich, and commands importing each other. The command-to-command exceptions left are listed in `pyproject.toml`, to remove with **Layers**.
 - ⬜ Update `docs/architecture.md` with the new layers and the service registry, and a "how to add a service" guide in CONTRIBUTING.md.

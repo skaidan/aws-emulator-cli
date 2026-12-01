@@ -1,16 +1,16 @@
 """Masking secrets and credentials in requests and responses before they're stored.
 
 Used by the proxy's ``--bodies`` log (and what is built from it, like HAR files).
-What's masked, with ``***``:
+What's masked, with ``***`` (``%2A%2A%2A`` once form-encoded):
 
 * headers: ``Authorization``, ``X-Amz-Security-Token``, ``Cookie``/``Set-Cookie``;
 * query parameters of presigned URLs: ``X-Amz-Signature``, ``X-Amz-Credential``,
   ``X-Amz-Security-Token``, ``Signature``, ``AWSAccessKeyId``;
 * in JSON, form (query protocol) and XML bodies, the values of keys that hold secrets:
-  any name with ``secret``, ``password``, ``token``, ``credential``, ``private key`` or
-  ``access key`` in it (``SecretString``, ``Password``, ``SessionToken``…), except names
-  that only point at one (``SecretId``, ``SecretArn``, ``KeyName``) and pagination tokens
-  (``NextToken``, ``ContinuationToken``);
+  any name with ``secret``, ``password``, ``token``, ``credential``, ``privatekey`` or
+  ``accesskey`` in it (``SecretString``, ``Password``, ``SessionToken``…), except names
+  that only point at one (``SecretId``, ``SecretArn``, ``AccessKeyId``) and pagination tokens
+  (``NextToken``, ``ContinuationToken``). Namespaced and attributed XML tags count too;
 * the ``Value`` of an SSM ``SecureString`` parameter.
 
 Values that merely look like secrets under other names (an environment variable called
@@ -29,18 +29,29 @@ MASK = "***"
 SENSITIVE_HEADERS = {"authorization", "x-amz-security-token", "cookie", "set-cookie", "proxy-authorization"}
 SENSITIVE_QUERY = {"x-amz-signature", "x-amz-credential", "x-amz-security-token", "signature", "awsaccesskeyid"}
 SECRET_RE = re.compile(r"secret|passw(or)?d|token|credential|private_?key|access_?key", re.IGNORECASE)
-NOT_SECRET_RE = re.compile(
+# A name is exempt when what follows its last secret word is a non-secret suffix (SecretId, SecretRotationRules,
+# TokenDuration, AccessKeyId); a name ending in the secret word is masked unless it's a pagination/idempotency token.
+NOT_SECRET_SUFFIX_RE = re.compile(
     r"(id|ids|arn|arns|name|names|type|types|policy|count|length|version|versionid|stage|stages|"
-    r"rotation\w*|nexttoken|continuationtoken|paginationtoken|clienttoken|clientrequesttoken|"
-    r"idempotencytoken|starttoken|marker|duration\w*|expir\w*|tokentype)$",
+    r"rotation\w*|marker|duration\w*|expir\w*)$",
     re.IGNORECASE,
 )
-XML_TAG_RE = re.compile(r"<(?P<tag>[A-Za-z_][\w.\-]*)>(?P<value>[^<]*)</(?P=tag)>")
+NOT_SECRET_NAME_RE = re.compile(
+    r"(next|continuation|pagination|client|clientrequest|idempotency|start)token", re.IGNORECASE
+)
+XML_TAG_RE = re.compile(
+    r"<(?P<tag>(?:[A-Za-z_][\w.\-]*:)?[A-Za-z_][\w.\-]*)(?P<attrs>\s[^<>]*)?>(?P<value><!\[CDATA\[.*?\]\]>|[^<]*)</(?P=tag)\s*>",
+    re.DOTALL,
+)
 
 
 def sensitive_key(key: str) -> bool:
     name = key.rsplit(".", 1)[-1]  # form keys like Attributes.1.Value
-    return bool(SECRET_RE.search(name)) and not NOT_SECRET_RE.search(name)
+    words = list(SECRET_RE.finditer(name))
+    if not words:
+        return False
+    suffix = name[words[-1].end() :]
+    return not (NOT_SECRET_SUFFIX_RE.search(suffix) if suffix else NOT_SECRET_NAME_RE.fullmatch(name))
 
 
 def headers(items: Iterable[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -49,7 +60,11 @@ def headers(items: Iterable[tuple[str, str]]) -> list[tuple[str, str]]:
 
 def url(path: str) -> str:
     """A path (or URL) with the signature and credential query parameters masked."""
-    parts = urlsplit(path)
+    try:
+        parts = urlsplit(path)
+    except ValueError:  # not a URL we can take apart: keep what's before the query, mask all of it
+        base, sep, _ = path.partition("?")
+        return base + sep + MASK if sep else path
     if not parts.query:
         return path
     query = [
@@ -78,10 +93,19 @@ def text_body(text: str, content_type: str = "") -> str:
     if stripped.startswith(("{", "[")) or "json" in ct:
         try:
             return json.dumps(_json_value(json.loads(text)), separators=(",", ":"))
+        except RecursionError:  # JSON nested too deeply to look inside: keep none of it
+            return MASK
         except ValueError:
             pass
     if stripped.startswith("<"):
-        return XML_TAG_RE.sub(lambda m: f"<{m['tag']}>{MASK}</{m['tag']}>" if sensitive_key(m["tag"]) else m[0], text)
+        return XML_TAG_RE.sub(
+            lambda m: (
+                f"<{m['tag']}{m['attrs'] or ''}>{MASK}</{m['tag']}>"
+                if sensitive_key(m["tag"].rsplit(":", 1)[-1])
+                else m[0]
+            ),
+            text,
+        )
     if "x-www-form-urlencoded" in ct or ("=" in text and "&" in text and " " not in text):
         pairs = parse_qsl(text, keep_blank_values=True)
         if pairs:
