@@ -242,6 +242,22 @@ awsemu cwlogs tail /my/app --json              # one JSON object per event
 
 The group is `cwlogs`, not `logs`: `awsemu logs` shows the emulator's own log. `--filter` takes a CloudWatch filter pattern. `lambda logs NAME` reads `/aws/lambda/NAME` the same way, but the emulator doesn't write Lambda output to CloudWatch Logs (see the note under [Lambda](#lambda)), so use `lambda invoke` to see it. Log groups also show in `overview` and in `awsemu ui`.
 
+## API Gateway
+
+```bash
+awsemu api ls                                  # REST, HTTP and WebSocket APIs: id, kind, stages, invoke URLs
+awsemu api routes shop                         # method, path and what it calls (Lambda name, URL, MOCK); API is an id or a name
+awsemu api invoke shop GET /items              # the API's only stage
+awsemu api invoke shop prod POST /items -d '{"name": "pen"}' -H 'x-key: 1'
+awsemu api invoke shop prod PUT /items/1 -d @item.json --json    # {"status", "headers", "body"}
+```
+
+`invoke` prints the status line, then the body (as JSON if it is JSON), and exits with code 1 when the status is 400 or more. With two or more stages, say which; HTTP APIs usually have just `$default`.
+
+The emulator serves a deployed stage on its own port and picks the API from the `Host` header, the same name your code uses in AWS: `https://ID.execute-api.us-east-1.amazonaws.com/STAGE/path` (without `/STAGE` for an HTTP API's `$default` stage). `invoke` connects to `127.0.0.1:PORT`, checks TLS with the instance's CA and sends that `Host`. The URLs `ls` prints are the ones your code would use in AWS; to call the emulator from code, do the same (a `Host` override), or use `invoke`. Other forms (`ID.execute-api.localhost`, `/restapis/ID/STAGE/_user_request_/…`) get a 404. A Lambda integration needs `lambda add-permission` for `apigateway.amazonaws.com`, as in AWS, or the call returns 500.
+
+REST APIs score 97.0% and HTTP APIs 75.6% in the fidelity suite. The WebSocket data plane isn't served yet (you can list WebSocket APIs and their routes). The proxy names calls to a deployed API (`execute-api`, `GET /dev/items`). Not there yet: APIs in seeds, `api ws send` and the invoke URL in `env`.
+
 ## Step Functions
 
 ```bash

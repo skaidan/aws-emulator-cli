@@ -40,6 +40,9 @@ def schema_for(args: tuple) -> str | None:
         "sns ls": "sns-ls",
         "ddb ls": "ddb-ls",
         "dynamodb ls": "ddb-ls",
+        "api ls": "api-ls",
+        "api routes": "api-routes",
+        "api invoke": "api-invoke",
         "issues": "issues",
     }.get(key) or {"overview": "overview", "doctor": "doctor", "explain": "explain", "issues": "issues"}.get(
         words[0] if words else ""

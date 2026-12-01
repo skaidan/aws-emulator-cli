@@ -144,6 +144,24 @@ def _log_line() -> type:
     return LogLine
 
 
+def _api_out() -> type:
+    from .services.apigateway import ApiOut
+
+    return ApiOut
+
+
+def _api_route() -> type:
+    from .services.apigateway import Route
+
+    return Route
+
+
+def _api_invoke() -> type:
+    from .services.apigateway import InvokeOut
+
+    return InvokeOut
+
+
 def _issue_out() -> type:
     from .issues import IssueOut
 
@@ -287,6 +305,9 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "kinesis-read-line": obj({"shard": S, "sequence": S, "key": S, "data": S, "arrived": S_NULL}),
     "cwlogs-ls": array(from_type(_log_group())),
     "cwlogs-tail-line": from_type(_log_line()),
+    "api-ls": array(from_type(_api_out())),
+    "api-routes": array(from_type(_api_route())),
+    "api-invoke": from_type(_api_invoke()),
     "aws-list": AWS_OBJECTS,
 }
 
@@ -316,6 +337,9 @@ COMMANDS: dict[str, str] = {
     "kinesis-read-line": "awsemu kinesis read --json (each line)",
     "cwlogs-ls": "awsemu cwlogs ls --json",
     "cwlogs-tail-line": "awsemu cwlogs tail --json (each line)",
+    "api-ls": "awsemu api ls --json",
+    "api-routes": "awsemu api routes API --json",
+    "api-invoke": "awsemu api invoke API [STAGE] METHOD PATH --json",
     "aws-list": "lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)",
 }
 

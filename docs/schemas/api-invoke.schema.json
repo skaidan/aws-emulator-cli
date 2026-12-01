@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/api-invoke.schema.json",
+  "title": "awsemu api invoke API [STAGE] METHOD PATH --json",
+  "type": "object",
+  "required": [
+    "body",
+    "headers",
+    "status"
+  ],
+  "properties": {
+    "status": {
+      "type": "integer"
+    },
+    "headers": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "body": {}
+  }
+}

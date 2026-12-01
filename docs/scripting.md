@@ -55,7 +55,7 @@ awsemu seed validate seed.yaml; [ $? -eq 2 ] && echo "fix the seed"
 Every `--json` output has a **JSON Schema** in [`docs/schemas/`](schemas/README.md), and the tests validate real outputs against them, so scripts can check what they read.
 
 - `--json` prints one JSON document to standard output (`kinesis read --json` and `cwlogs tail --json` print one object per line, see below). Warnings and errors go to standard error.
-- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls` and `cwlogs tail` keep CloudWatch Logs' own camelCase names.
+- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail` and `api ls` keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
 - **AWS resources passed through** keep AWS's own field names (`PascalCase` or `camelCase`, as the AWS API returns them): buckets, objects, messages, functions, state machines, executions, rules, buses, subscriptions, secrets, parameters, streams.
 - Dates are ISO 8601 strings (`2026-11-16T12:00:00+00:00`). Numbers stored by DynamoDB come out as JSON numbers; binary data as base64.
 - `null` means "not known" or "doesn't apply" (for example `pid` when awsemu didn't start the emulator).
@@ -287,6 +287,31 @@ One JSON object **per line** (JSON Lines), so `--follow` can be streamed:
 ```
 
 `timestamp` is in milliseconds since the epoch.
+
+### `awsemu api ls --json`
+
+A list of APIs; `kind` is `REST`, `HTTP` or `WEBSOCKET`. `invokeUrls` has one URL per stage, as your code would use it in AWS (an HTTP API's `$default` stage has no stage in the path; WebSocket APIs use `wss://`). The keys are camelCase, like the AWS names they come from:
+
+```json
+[{"id": "ab12cd", "name": "shop", "kind": "REST", "stages": ["dev"],
+  "invokeUrls": ["https://ab12cd.execute-api.us-east-1.amazonaws.com/dev"]}]
+```
+
+### `awsemu api routes API --json`
+
+```json
+[{"method": "POST", "path": "/orders", "integration": "AWS_PROXY", "target": "orders"}]
+```
+
+`method` is the HTTP method or, for HTTP and WebSocket APIs, the first word of the route key (`$default`, `$connect`; `path` is then empty). `integration` is the integration type (`""` if none); `target` is the Lambda function name or the URL (`""` for `MOCK`).
+
+### `awsemu api invoke API [STAGE] METHOD PATH --json`
+
+```json
+{"status": 200, "headers": {"content-type": "application/json"}, "body": {"hi": "there"}}
+```
+
+`body` is the parsed JSON if the response is JSON, else its text. The exit code is 1 when `status` is 400 or more.
 
 ### AWS resources, as AWS returns them
 
