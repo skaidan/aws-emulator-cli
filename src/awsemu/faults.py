@@ -213,7 +213,7 @@ def parse(spec: str) -> Fault:
             fault.rate = rate
         elif mod.group("times"):
             digits = mod.group("times")
-            fault.times = int(digits) if len(digits) < 10 else MAX_TIMES + 1
+            fault.times = int(digits) if len(digits) <= 10 else MAX_TIMES + 1
             if not 1 <= fault.times <= MAX_TIMES:
                 raise FaultError(f"'x{digits}' in '{spec}': times must be between 1 and {MAX_TIMES}")
         else:

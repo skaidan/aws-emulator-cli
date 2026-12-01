@@ -136,3 +136,42 @@ def test_custom_step_on_a_real_proxy(aws, proxy):  # noqa: F811
         ("dynamodb", "PutItem", 200, None, None),
         ("sqs", "ListQueues", 418, "Teapot", None),
     ]
+
+
+# --- found by mutation testing (mutmut) ---------------------------------------------
+
+
+def test_injected_errors_answer_in_the_content_type_of_the_request():
+    server = Stub(rules=[rule("dynamodb=throttle")])
+    ex = make()
+    pipeline.run(server, ex)
+    assert dict(ex.resp_headers)["Content-Type"] == "application/x-amz-json-1.0"
+    bare = pipeline.Exchange("POST", "/", [("X-Amz-Target", "DynamoDB_20120810.ListTables")], b"{}", 1.0)
+    pipeline.run(Stub(rules=[rule("dynamodb=throttle")]), bare)
+    assert dict(bare.resp_headers)["Content-Type"] == "application/x-amz-json-1.1"
+
+
+def test_a_request_that_cannot_be_named_keeps_an_empty_identity(monkeypatch):
+    def fail(*a):
+        raise ValueError("no")
+
+    monkeypatch.setattr(pipeline.awscalls, "identify", fail)
+    ex = make()
+    pipeline.identify(Stub(), ex)
+    assert ex.ident == pipeline.awscalls.Identified()
+
+
+def test_faults_are_worded_for_the_service_that_was_called():
+    ex = make()
+    ex.ident = pipeline.awscalls.Identified(service="lambda", operation="Invoke", protocol="json")
+    pipeline.inject_faults(Stub(rules=[rule("lambda=throttle")]), ex)
+    assert (ex.error, ex.status) == ("TooManyRequestsException", 429)
+
+
+def test_record_and_shadow_get_the_request_id_the_body_and_lowercase_headers():
+    server = Stub(shadow=True)
+    pipeline.run(server, make())
+    assert server.records[0][7] == "r1"
+    call, method, path, headers, body, answer = server.offers[0]
+    assert (method, path, body) == ("POST", "/", b"{}")
+    assert answer == (200, {"x-amzn-requestid": "r1"}, b"ok")

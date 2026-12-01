@@ -232,3 +232,103 @@ def test_compare_and_command(runner, isolated_home, tmp_path):
     assert runner.invoke(cli, ["check", "--iam", str(tmp_path), "--strict"]).exit_code == 1
     text = runner.invoke(cli, ["check", "--iam", str(tmp_path)]).output
     assert "missing" in text and "Not expanded" in text and "AmazonS3ReadOnlyAccess" in text
+
+
+# --- found by mutation testing (mutmut) ---------------------------------------------
+
+
+def test_resource_arns():
+    arn = ip.resource_arn
+    assert arn("dynamodb", "dynamodb:ListTables", "orders", "r", "a") == "*"  # listing has no resource
+    assert arn("dynamodb", "dynamodb:PutItem", "", "r", "a") == "*"
+    assert arn("sns", "sns:Publish", "arn:aws:sns:r:a:t", "r", "a") == "arn:aws:sns:r:a:t"
+    assert arn("sns", "sns:Publish", "ARN:x", "r", "a") == "arn:aws:sns:r:a:ARN:x"
+    assert arn("dynamodb", "dynamodb:PutItem", "orders", "eu", "1") == "arn:aws:dynamodb:eu:1:table/orders"
+    assert arn("s3", "s3:GetObject", "bucket/a/b", "r", "a") == "arn:aws:s3:::bucket/*"
+    assert arn("s3", "s3:ListBucket", "bucket/a/b", "r", "a") == "arn:aws:s3:::bucket"
+    assert arn("ssm", "ssm:GetParameter", "/a/b", "r", "a") == "arn:aws:ssm:r:a:parameter/a/b"
+    assert arn("kms", "kms:Encrypt", "k", "r", "a") == "arn:aws:kms:r:a:key/k"
+    assert arn("events", "events:PutEvents", "bus", "r", "a") == "arn:aws:events:r:a:event-bus/bus"
+    assert arn("events", "events:PutRule", "rule", "r", "a") == "arn:aws:events:r:a:rule/rule"
+    assert arn("foo", "foo:PutEvents", "x", "r", "a") == "*"
+    for op in ("DescribeExecution", "StopExecution", "GetExecutionHistory"):
+        assert arn("stepfunctions", f"states:{op}", "e1", "r", "a") == "arn:aws:states:r:a:execution:*"
+    assert arn("stepfunctions", "states:StartExecution", "m", "r", "a") == "arn:aws:states:r:a:stateMachine:m"
+    assert arn("foo", "foo:StopExecution", "x", "r", "a") == "*"
+    assert arn("unknown", "unknown:Do", "x", "r", "a") == "*"
+
+
+def test_build_counts_skips_and_keeps_going():
+    calls = [
+        c("sts", "GetCallerIdentity"),
+        c("dynamodb", ""),
+        c("sqs", "SendMessage", "jobs"),
+        c("sns", "Publish", "t"),
+        c("dynamodb", "PutItem", "orders"),
+        c("dynamodb", "PutItem", "orders"),
+    ]
+    policy = ip.build(calls, region="eu", account="1")
+    assert policy.calls == 4
+    assert policy.skipped == ["dynamodb:?", "sts:GetCallerIdentity"]
+    assert policy.actions == {
+        "sqs:SendMessage": {"arn:aws:sqs:eu:1:jobs"},
+        "sns:Publish": {"arn:aws:sns:eu:1:t"},
+        "dynamodb:PutItem": {"arn:aws:dynamodb:eu:1:table/orders"},
+    }
+    only = ip.build(calls, services={"sqs", "dynamodb"})
+    assert only.calls == 3 and "sns:Publish" not in only.actions
+    assert ip.build([c("sqs", "SendMessage", "jobs")] * 2).calls == 2
+
+
+def test_build_statements_are_ordered_and_a_star_wins():
+    calls = [
+        c("sqs", "SendMessage", "zzz"),
+        c("sns", "Publish", "aaa"),
+        c("dynamodb", "PutItem", "orders"),
+        c("dynamodb", "PutItem"),
+    ]
+    doc = ip.build(calls, region="eu", account="1").document
+    assert doc["Version"] == "2012-10-17"
+    assert doc["Statement"] == [
+        {"Sid": "Awsemu1", "Effect": "Allow", "Action": "dynamodb:PutItem", "Resource": "*"},
+        {"Sid": "Awsemu2", "Effect": "Allow", "Action": "sns:Publish", "Resource": "arn:aws:sns:eu:1:aaa"},
+        {"Sid": "Awsemu3", "Effect": "Allow", "Action": "sqs:SendMessage", "Resource": "arn:aws:sqs:eu:1:zzz"},
+    ]
+    same = ip.build([c("sqs", "SendMessage", "q"), c("sqs", "ReceiveMessage", "q")], "eu", "1").document
+    assert same["Statement"][0]["Action"] == ["sqs:ReceiveMessage", "sqs:SendMessage"]
+    # two groups whose resources sort the other way round than their actions
+    calls = [c("sqs", "SendMessage", "a"), c("sns", "Publish", "z")]
+    statements = ip.build(calls, "eu", "1").document["Statement"]
+    assert [s["Action"] for s in statements] == ["sns:Publish", "sqs:SendMessage"]
+
+
+def test_terraform_text():
+    calls = [c("sqs", "SendMessage", "q"), c("sqs", "ReceiveMessage", "q"), c("dynamodb", "ListTables")]
+    policy = ip.build(calls, region="eu", account="1")
+    assert ip.terraform(policy, "mine") == (
+        'data "aws_iam_policy_document" "mine" {\n'
+        "  statement {\n"
+        '    sid       = "Awsemu1"\n'
+        '    actions   = ["dynamodb:ListTables"]\n'
+        '    resources = ["*"]\n'
+        "  }\n"
+        "  statement {\n"
+        '    sid       = "Awsemu2"\n'
+        '    actions   = ["sqs:ReceiveMessage", "sqs:SendMessage"]\n'
+        '    resources = ["arn:aws:sqs:eu:1:q"]\n'
+        "  }\n"
+        "}\n"
+    )
+    document = {
+        "Statement": [{"Sid": "S", "Action": ["a:B"], "Resource": ["arn:1", "arn:2"]}],
+    }
+    assert 'resources = ["arn:1", "arn:2"]' in ip.terraform(ip.Policy(document))
+
+
+def test_statements_follow_the_first_action_not_the_resource():
+    calls = [c("sqs", "ListQueues"), c("dynamodb", "PutItem", "orders")]  # "*" sorts before "arn:..."
+    statements = ip.build(calls, "eu", "1").document["Statement"]
+    assert [(s["Sid"], s["Action"]) for s in statements] == [
+        ("Awsemu1", "dynamodb:PutItem"),
+        ("Awsemu2", "sqs:ListQueues"),
+    ]

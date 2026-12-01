@@ -23,3 +23,6 @@ testcontainers/java/target/
 
 # graphify knowledge graph (local)
 graphify-out/
+
+# mutmut (mutation testing)
+mutants/

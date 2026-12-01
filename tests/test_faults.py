@@ -1,6 +1,9 @@
 """Fault rules, and error responses the SDK reads as the real thing."""
 
+import json
 import random
+import re
+import uuid
 
 import pytest
 
@@ -159,3 +162,209 @@ def test_a_timed_rule_stops_and_says_how_long_is_left(monkeypatch):
     now[0] += 21
     assert faults.decide("s3", "GetObject").error is None  # the outage is over
     assert rule.as_dict()["active"] is False and rule.as_dict()["remaining_s"] == 0
+
+
+# --- found by mutation testing (mutmut) ---------------------------------------------
+
+
+def test_matches_defaults_and_empty_names():
+    assert not f.Fault(resource="XXXX").matches("s3", "GetObject")
+    assert not f.Fault(resource="XXXX").matches("s3", "GetObject", "")
+    assert not f.Fault(service="XXXX").matches("", "GetObject")
+    assert not f.Fault(operation="XXXX").matches("s3", "")
+    assert f.Fault().matches("", "")
+
+
+def test_a_bucket_rule_matches_the_part_before_the_first_slash_only():
+    assert f.parse("s3[bucket]=503").matches("s3", "GetObject", "bucket/a/b")
+    assert f.parse("s3[bucket/a/*]=503").matches("s3", "GetObject", "bucket/a/b/c")  # the full name still matches
+    assert not f.parse("s3[a]=503").matches("s3", "GetObject", "b/a")
+
+
+def test_remaining_s_uses_the_time_it_is_given_and_rounds_to_a_tenth(monkeypatch):
+    monkeypatch.setattr(f.time, "time", lambda: 1000.0)
+    rule = f.parse("s3=503 for 30s")
+    assert rule.remaining_s(now=1010.0) == 20.0
+    assert rule.remaining_s(now=2000.0) == 0.0
+    monkeypatch.setattr(f.time, "time", lambda: 1000.0 + 5.26)
+    assert rule.as_dict()["remaining_s"] == 24.7
+
+
+@pytest.mark.parametrize("status, ok", [("399", False), ("400", True), ("599", True), ("600", False)])
+def test_injected_statuses_are_400_to_599(status, ok):
+    if ok:
+        assert f.parse(f"s3={status}").status == int(status)
+    else:
+        with pytest.raises(f.FaultError, match=f"'{status}' in 's3={status}': an injected status must be 400-599"):
+            f.parse(f"s3={status}")
+
+
+@pytest.mark.parametrize(
+    "spec, message",
+    [
+        ("dynamodb", "'dynamodb' isn't a fault rule; expected TARGET=EFFECT[@RATE], like dynamodb=throttle@10% or s3="),
+        (
+            "a:b[c]x=503",
+            "'a:b[c]x' in 'a:b[c]x=503' isn't a target: use service, service:Operation or service:Operation[r",
+        ),
+        ("s3=3601s", "latency in 's3=3601s' is too long: the most is 1 hour"),
+        ("s3=3000s,700s", "latency in 's3=3000s,700s' adds up to more than 1 hour"),
+        ("s3=latency:500", "'latency:500' in 's3=latency:500': latency needs a unit"),
+        ("s3=delay:500", "'delay:500' in 's3=delay:500': latency needs a unit"),
+        (
+            "s3=bad!",
+            "'bad!' in 's3=bad!' isn't an effect: use latency:500ms, throttle, reset, a status like 503, or an",
+        ),
+        ("s3=Foo:199", "'199' in 's3=Foo:199': an injected status must be 400-599"),
+        ("s3=503@1.2.3", "rate '1.2.3' in 's3=503@1.2.3' isn't a number"),
+        ("s3=503@150%", "rate in 's3=503@150%' must be between 0% and 100%"),
+        ("s3=503x0", "'x0' in 's3=503x0': times must be between 1 and 1000000000"),
+        ("s3=503x1000000001", "times must be between 1 and 1000000000"),
+        ("s3=503x99999999999", "times must be between 1 and 1000000000"),
+        ("s3=503 for 0s", "'for' in 's3=503 for 0s' must be longer than 0"),
+        ("s3=503 for 400000000s", "'for' in 's3=503 for 400000000s' is too long: the most is 1 year"),
+    ],
+)
+def test_parse_errors_say_what_is_wrong(spec, message):
+    with pytest.raises(f.FaultError, match=re.escape(message)):
+        f.parse(spec)
+
+
+def test_parse_limits_are_inclusive():
+    assert f.parse("s3=503x1000000000").times == 1_000_000_000  # MAX_TIMES itself
+    assert f.parse("s3=503x1").times == 1
+    assert f.parse("s3=3600s").latency_ms == 3_600_000
+    assert f.parse("s3=503 for 31536000s").duration_s == 365 * 86400
+    with pytest.raises(f.FaultError):
+        f.parse("s3=503 for 31536001s")
+
+
+def test_parse_details():
+    assert f.parse(":GetObject=503").service == "*"
+    assert f.parse("s3=100ms,,200ms").latency_ms == 300  # empty effects are skipped, latencies add up
+    assert f.parse("s3=throttle").error == "throttle"
+    assert f.parse("s3=1ms,503").status == 503
+
+
+def test_decide_with_a_known_dice():
+    class Dice:
+        def __init__(self, value):
+            self.value = value
+
+        def random(self):
+            return self.value
+
+    def fires(rate, value):
+        faults = f.FaultSet([f.parse(f"s3=503@{rate}")], rng=Dice(value))
+        return faults.decide("s3", "GetObject").error is not None
+
+    assert fires(0.6, 0.5)
+    assert not fires(0.4, 0.5)
+    assert not fires(0.5, 0.5)  # random() >= rate is a miss
+
+
+def test_decide_a_miss_or_an_error_does_not_stop_the_next_rules():
+    class Dice:
+        def random(self):
+            return 0.9
+
+    missed = f.parse("s3=503@10%")
+    slow = f.parse("s3=100ms")
+    assert f.FaultSet([missed, slow], rng=Dice()).decide("s3", "GetObject").latency_ms == 100
+    first, second_reset, slow2 = f.parse("s3=503"), f.parse("s3=reset"), f.parse("s3=50ms")
+    decision = f.FaultSet([first, second_reset, slow2]).decide("s3", "GetObject")
+    assert decision.error is first and decision.latency_ms == 50
+    assert (first.hits, second_reset.hits, slow2.hits) == (1, 0, 1)
+    assert decision.rules == ("s3=503", "s3=50ms")
+    only_status = f.parse("s3=throttle")
+    reset = f.parse("s3=reset")
+    f.FaultSet([only_status, reset]).decide("s3", "GetObject")
+    assert reset.hits == 0
+
+
+def test_a_given_rng_is_used():
+    class Dice:
+        def random(self):
+            return 0.99
+
+    assert f.FaultSet([f.parse("s3=503@50%")], rng=Dice()).decide("s3", "x").error is None
+
+
+def test_throttle_codes_by_service_and_protocol():
+    assert f._throttle("lambda", "json") == ("TooManyRequestsException", 429)
+    assert f._throttle("anything", "rest-json") == ("TooManyRequestsException", 429)
+    assert f._throttle("dynamodb", "json") == ("ThrottlingException", 400)
+    assert f.code_and_status(f.parse("lambda=throttle"), "lambda", "json") == ("TooManyRequestsException", 429)
+
+
+def test_code_and_status_of_a_bare_status_or_reset():
+    assert f.code_and_status(f.parse("s3=reset"), "s3", "json") == ("InternalFailure", 500)
+    assert f.code_and_status(f.parse("s3=418"), "s3", "json") == ("HTTP418", 418)
+
+
+def test_cbor_text_heads():
+    assert f._cbor_text("a" * 23)[:1] == bytes([0x60 + 23])
+    assert f._cbor_text("a" * 24)[:2] == bytes([0x78, 24])
+    assert f._cbor_text("a" * 255)[:2] == bytes([0x78, 255])
+    assert f._cbor_text("a" * 256)[:3] == bytes([0x79, 0x01, 0x00])
+    assert f._cbor_text("a" * 300)[:3] == bytes([0x79, 0x01, 0x2C])
+
+
+def _response(protocol, status=503, content_type=""):
+    return f.error_response("Boom", status, protocol, "msg", content_type)
+
+
+def test_error_response_json():
+    status, headers, body = _response("json", content_type="application/x-amz-json-1.0")
+    assert status == 503
+    assert headers["Content-Type"] == "application/x-amz-json-1.0"
+    assert headers["x-amzn-ErrorType"] == "Boom"
+    assert json.loads(body) == {"__type": "Boom", "message": "msg"}
+    assert headers["Content-Length"] == str(len(body))
+    assert str(uuid.UUID(headers["x-amzn-RequestId"])) == headers["x-amzn-RequestId"]
+    assert _response("json")[1]["Content-Type"] == "application/x-amz-json-1.1"
+
+
+def test_error_response_rest_json():
+    _, headers, body = _response("rest-json")
+    assert headers["Content-Type"] == "application/json"
+    assert headers["x-amzn-ErrorType"] == "Boom"
+    assert json.loads(body) == {"message": "msg", "code": "Boom"}
+    assert headers["Content-Length"] == str(len(body))
+
+
+def test_error_response_cbor():
+    _, headers, body = _response("smithy-rpc-v2-cbor")
+    assert headers["Content-Type"] == "application/cbor"
+    assert headers["smithy-protocol"] == "rpc-v2-cbor"
+    assert body == f.cbor_map({"__type": "Boom", "message": "msg"})
+    assert headers["Content-Length"] == str(len(body))
+
+
+def test_error_response_query_and_ec2():
+    _, headers, body = _response("query", 500)
+    rid = headers["x-amzn-RequestId"]
+    assert headers["Content-Type"] == "text/xml"
+    assert b"<Type>Receiver</Type>" in body and rid.encode() in body and b"<ErrorResponse>" in body
+    assert b"<Type>Sender</Type>" in _response("query", 400)[2]
+    assert b"<Type>Sender</Type>" in _response("query", 499)[2]
+    assert b"<Type>Receiver</Type>" in _response("query", 501)[2]
+    _, ec2_headers, ec2_body = _response("ec2", 500)
+    assert ec2_headers["Content-Type"] == "text/xml"
+    assert b"<Response><Errors><Error><Code>Boom</Code>" in ec2_body and b"Type>" not in ec2_body
+    assert ec2_headers["x-amzn-RequestId"].encode() in ec2_body
+
+
+def test_error_response_rest_xml():
+    _, headers, body = _response("rest-xml")
+    assert headers["Content-Type"] == "application/xml"
+    assert headers["x-amz-request-id"] == headers["x-amzn-RequestId"]
+    assert b"<Error><Code>Boom</Code>" in body
+    assert headers["Content-Length"] == str(len(body))
+
+
+def test_decide_without_a_resource_and_a_rule_with_no_effect():
+    assert f.FaultSet([f.parse("s3[XXXX]=503")]).decide("s3", "GetObject").error is None
+    with pytest.raises(f.FaultError, match="'s3=,' has no effect"):
+        f.parse("s3=,")
+    assert f.error_response("Boom", 400, "json", "msg")[1]["Content-Type"] == "application/x-amz-json-1.1"

@@ -112,6 +112,40 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 markers = ["real: runs against the real aws-emulator (set AWSEMU_REAL_TESTS=1)"]
 
+# Mutation testing, run by hand (CONTRIBUTING.md, "Mutation testing"): `pip install mutmut`, then `mutmut run`.
+# It runs the tests against the core modules with small changes made to them; a change the tests don't
+# notice is a test that doesn't really check something. Too slow for CI.
+[tool.mutmut]
+source_paths = [
+    "src/awsemu/faults.py",
+    "src/awsemu/redact.py",
+    "src/awsemu/awscalls.py",
+    "src/awsemu/config.py",
+    "src/awsemu/envvars.py",
+    "src/awsemu/pipeline.py",
+    "src/awsemu/seed_validate.py",
+    "src/awsemu/iampolicy.py",
+    "src/awsemu/scan.py",
+    "src/awsemu/check.py",
+]
+# the rest of the package and the files some tests read (mutmut runs in a copy: mutants/)
+also_copy = [
+    "src",
+    "scripts",
+    "examples",
+    "docs",
+    "testcontainers",
+    "README.md",
+    "CHANGELOG.md",
+    "ROADMAP.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "LICENSE",
+    "action.yml",
+]
+pytest_add_cli_args = ["-m", "not real", "-q", "-p", "no:randomly", "--ignore=tests/test_rename.py"]
+pytest_add_cli_args_test_selection = ["tests"]
+
 # Architecture rules, checked by `lint-imports` (CONTRIBUTING.md). The core imports
 # neither Click, Rich nor the commands (no exceptions). Commands share logic through the
 # core; the ignore_imports left are shared presentation, kept on purpose, and a new one

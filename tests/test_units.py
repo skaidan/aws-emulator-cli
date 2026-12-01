@@ -1,4 +1,6 @@
 import json
+import os
+import types
 from decimal import Decimal
 
 import click
@@ -611,3 +613,143 @@ def test_schema_from_type_optional_fields_and_dump():
     data = dump(Root([Leaf(1), Leaf(2, "x")], Leaf(3), None))
     assert data == {"leaves": [{"n": 1}, {"n": 2, "note": "x"}], "leaf": {"n": 3}, "other": None}
     assert dump(Root([], Leaf(0), "o", {"a": 1}))["extra"] == {"a": 1}
+
+
+# --- found by mutation testing (mutmut) ---------------------------------------------
+
+ENV = {"A": "1", "B": "it's"}
+
+
+def test_render_every_shell_exactly():
+    unset = "unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_PROFILE\n"
+    for shell in ("bash", "zsh", "sh", "BASH"):
+        assert envvars.render(ENV, shell) == unset + "export A=1\nexport B='it'\"'\"'s'\n"
+    assert envvars.render(ENV) == envvars.render(ENV, "bash")
+    assert envvars.render(ENV, "fish") == (
+        "set -e AWS_ACCESS_KEY_ID\nset -e AWS_SECRET_ACCESS_KEY\nset -e AWS_SESSION_TOKEN\nset -e AWS_PROFILE\n"
+        "set -gx A '1'\nset -gx B 'it\\'s'\n"
+    )
+    assert envvars.render({"P": "a\\b"}, "fish", unset_real=False) == "set -gx P 'a\\\\b'\n"
+    for shell in ("powershell", "pwsh"):
+        assert envvars.render(ENV, shell) == (
+            "Remove-Item Env:AWS_ACCESS_KEY_ID, Env:AWS_SECRET_ACCESS_KEY, Env:AWS_SESSION_TOKEN, Env:AWS_PROFILE"
+            " -ErrorAction SilentlyContinue\n$env:A = '1'\n$env:B = 'it''s'\n"
+        )
+    assert envvars.render(ENV, "dotenv") == "A=1\nB=it's\n"
+    with pytest.raises(ValueError, match="unsupported shell: tcsh"):
+        envvars.render(ENV, "tcsh")
+
+
+def test_render_unset_every_shell_exactly():
+    for shell in ("bash", "zsh", "sh", "ZSH"):
+        assert envvars.render_unset(["A", "B"], shell) == "unset A B\n"
+    assert envvars.render_unset(["A", "B"]) == "unset A B\n"
+    assert envvars.render_unset(["A", "B"], "fish") == "set -e A\nset -e B\n"
+    for shell in ("powershell", "pwsh"):
+        assert envvars.render_unset(["A", "B"], shell) == "Remove-Item Env:A, Env:B -ErrorAction SilentlyContinue\n"
+    with pytest.raises(ValueError, match="unsupported shell for --unset: dotenv"):
+        envvars.render_unset(["A"], "dotenv")
+
+
+@pytest.mark.parametrize(
+    "shell_var, expected",
+    [("/bin/zsh", "zsh"), ("/usr/bin/fish", "fish"), ("/bin/bash", "bash"), ("/bin/tcsh", "bash"), (None, "bash")],
+)
+def test_detect_shell(monkeypatch, shell_var, expected):
+    if shell_var:
+        monkeypatch.setenv("SHELL", shell_var)
+    else:
+        monkeypatch.delenv("SHELL", raising=False)
+    assert envvars.detect_shell() == expected
+    monkeypatch.setattr(envvars, "os", types.SimpleNamespace(**{**vars(os), "name": "nt"}))
+    assert envvars.detect_shell() == "powershell"
+
+
+def test_emulator_env_extras_and_the_proxy_bypass(isolated_home, monkeypatch):
+    with pytest.raises(ValueError, match="unknown extra.s.: cobol, fortran"):
+        envvars.emulator_env(9297, ["fortran", "cobol"])
+    assert "SSL_CERT_FILE" not in envvars.emulator_env(9297, ["node"])
+    assert envvars.emulator_env(9297, ["dotnet"])["SSL_CERT_FILE"].endswith("ca.pem")
+    assert envvars.emulator_env(9297, ["RUST"])["SSL_CERT_FILE"].endswith("ca.pem")
+    monkeypatch.delenv("HTTPS_PROXY", raising=False)
+    assert "NO_PROXY" not in envvars.emulator_env(9297)
+    monkeypatch.setenv("HTTPS_PROXY", "http://corp:3128")
+    env = envvars.emulator_env(9297)
+    assert env["NO_PROXY"] == env["no_proxy"] == "127.0.0.1,localhost"
+    windows = types.SimpleNamespace(**{**vars(os), "name": "nt"})  # only envvars sees this "os"
+    monkeypatch.setattr(envvars, "os", windows)
+    assert "no_proxy" not in envvars.emulator_env(9297)
+
+
+def test_java_options_are_built_from_yours_and_the_truststore(isolated_home, monkeypatch):
+    from awsemu import javatrust
+
+    seen = []
+
+    def combined(*args, **kwargs):
+        seen.append((args, kwargs))
+        return "/x/store.p12", "pw"
+
+    monkeypatch.setattr(javatrust, "combined", combined)
+    monkeypatch.setenv("JAVA_TOOL_OPTIONS", "-Xmx1g")
+    env = envvars.emulator_env(9297, ["java"])
+    assert seen == [((9297, "-Xmx1g"), {})]
+    assert env["JAVA_TOOL_OPTIONS"] == (
+        "-Xmx1g -Djavax.net.ssl.trustStore=/x/store.p12 -Djavax.net.ssl.trustStoreType=PKCS12 "
+        "-Djavax.net.ssl.trustStorePassword=pw"
+    )
+    assert envvars.java_tool_options("", "/s", "p").endswith("-Djavax.net.ssl.trustStorePassword=p")
+    assert "trustStorePassword" not in envvars.java_tool_options("", "/s")
+    monkeypatch.delenv("JAVA_TOOL_OPTIONS")
+    envvars.emulator_env(9297, ["java"])
+    assert seen[-1] == ((9297, ""), {})
+
+
+def test_child_env_passes_the_extras(isolated_home):
+    env = envvars.child_env(9297, base={}, extras=["node"])
+    assert env["NODE_EXTRA_CA_CERTS"].endswith("ca.pem")
+
+
+def test_sdk_env_for_a_running_proxy(isolated_home, monkeypatch):
+    from awsemu import javatrust, proxy
+    from awsemu.errors import RuntimeErrorWithHint
+
+    state = {"ca": "/x/proxy-ca.pem"}
+    monkeypatch.setattr(proxy, "running", lambda port: state if port == 9297 else None)
+    monkeypatch.setattr(proxy, "client_env", lambda s: {"HTTPS_PROXY": "p"})
+    seen = []
+
+    def combined(*args, **kwargs):
+        seen.append((args, kwargs))
+        return "/x/store.p12", "pw"
+
+    monkeypatch.setattr(javatrust, "combined", combined)
+    monkeypatch.setenv("JAVA_TOOL_OPTIONS", "-Xmx1g")
+    env, warnings = envvars.sdk_env(9297, True, ["node", "java"])
+    assert warnings == []
+    assert env["NODE_EXTRA_CA_CERTS"] == "/x/proxy-ca.pem"
+    assert env["JAVA_TOOL_OPTIONS"] == (
+        "-Xmx1g -Djavax.net.ssl.trustStore=/x/store.p12 -Djavax.net.ssl.trustStoreType=PKCS12 "
+        "-Djavax.net.ssl.trustStorePassword=pw"
+    )
+    assert seen == [((9297, "-Xmx1g"), {"also": envvars.Path("/x/proxy-ca.pem")})]
+    monkeypatch.delenv("JAVA_TOOL_OPTIONS")
+    envvars.sdk_env(9297, True, ["java"])
+    assert seen[-1] == ((9297, ""), {"also": envvars.Path("/x/proxy-ca.pem")})
+    env, _ = envvars.sdk_env(9297, True, [])
+    assert env == {"HTTPS_PROXY": "p"}  # no extras, no certificate settings
+    monkeypatch.setattr(javatrust, "combined", lambda *a, **k: ("/x/store.p12", None))
+    env, warnings = envvars.sdk_env(9297, True, ["java"])
+    assert "JAVA_TOOL_OPTIONS" not in env
+    assert warnings == [
+        "Java ignores AWS_CA_BUNDLE, and without keytool awsemu can't add the proxy's certificate "
+        "to a truststore: import it yourself (keytool -importcert -file /x/proxy-ca.pem) "
+        "or start the proxy with --no-tls"
+    ]
+    state["ca"] = ""
+    assert envvars.sdk_env(9297, True, ["node", "java"]) == ({"HTTPS_PROXY": "p"}, [])
+    with pytest.raises(RuntimeErrorWithHint, match="no proxy is running in front of port 9300") as caught:
+        envvars.sdk_env(9300, True, [])
+    assert caught.value.hint == "Start one with: awsemu proxy start -d"
+    assert envvars.sdk_env(9300, None, []) == ({}, [])
+    assert envvars.sdk_env(9297, False, []) == ({}, [])
