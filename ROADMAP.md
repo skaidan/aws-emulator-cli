@@ -206,7 +206,7 @@ Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,16
 
 Goal: the services people use next to the ten awsemu already covers get the same treatment (their own commands, seed sections, `overview`, `describe`, `watch`, the UI, completion and `check`). Today they only work through `awsemu call` and `describe`.
 
-Evidence: the emulator has 438 service models, and the public fidelity suite has behavioural tests for 351. The scores below are single-service tests passed for emulator v1.0.629 (the "open" count is the emulator repository's own `issues/things-that-do-not-work` for that service, as of 2026-11-26). Order is by how often the service sits next to the ones we cover, and by how much awsemu can add over `call`.
+Evidence: the emulator has 438 service models, and the public fidelity suite has behavioural tests for 351. The scores below are single-service tests passed for emulator v1.0.629 (the "open" count is the emulator repository's own `issues/things-that-do-not-work` for that service, as of 2026-11-26). Order is by how often the service sits next to the ones we cover, and by how much awsemu can add over `call`. Re-checked against v1.0.987 (2026-12-02): the suite grew, so many percentages fell while more tests pass (Cognito 808/856 → 979/1,278, CloudWatch Logs 634/667 → 762/1,037, Lambda 617/810 → 824/1,142); take each item's figure from `awsemu fidelity show` when it's picked up.
 
 **First: the web and auth layer of a serverless app**
 
@@ -268,12 +268,12 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 
 **CI/CD**
 
-- ⬜ **CodeBuild** (95.3%), **CodePipeline** (95.1%), **CodeDeploy** (96.9%), **CodeCommit** (85.9%), **CodeArtifact** (86.0%): seeds and `describe`, and `awsemu pipeline runs NAME` with the stage status. Check first whether builds and pipeline runs actually execute.
+- ⬜ **CodeBuild** (95.3%), **CodePipeline** (95.1%), **CodeDeploy** (96.9%), **CodeCommit** (85.9%), **CodeArtifact** (86.0%), **CodeConnections** (98.2%; CodeStar Connections 82.8%): seeds and `describe`, and `awsemu pipeline runs NAME` with the stage status. Check first whether builds and pipeline runs actually execute.
 
 **Identity and authorization**
 
 - ⬜ **Verified Permissions** (100%): `awsemu avp check --principal --action --resource`, to test Cedar policies locally. Policy stores and policies in seeds.
-- ⬜ **IAM Identity Center** (SSO admin 92.1%, Identity Store 100%) and **Private CA** (99.3%): seeds and `describe`.
+- ⬜ **IAM Identity Center** (SSO admin 92.1%, Identity Store 100%) **Private CA** (99.3%) and **Directory Service** (93.9%): seeds and `describe`.
 
 **Data, analytics and databases**
 
@@ -286,7 +286,7 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 **Storage, governance and observability**
 
 - ⬜ **EFS** (94.9%), **EBS direct APIs** (100%), **Backup** (69.4%), **Data Lifecycle Manager** (97.1%): seeds and `describe`.
-- ⬜ **Config** (90.9%), **GuardDuty** (96.4%), **Security Hub** (82.8%), **CloudWatch Synthetics** (87.1%), **RUM** (90.8%), **Budgets** (94.4%): `overview`/`describe`.
+- ⬜ **Config** (90.9%), **GuardDuty** (96.4%), **Security Hub** (82.8%), **CloudWatch Synthetics** (87.1%), **RUM** (90.8%), **Budgets** (94.4%), **Detective** (93.3%): `overview`/`describe`.
 
 **Wait until the scores improve**
 
@@ -307,6 +307,11 @@ Goal: services that a review of all 438 service models in the emulator (and the 
 - ⬜ **Location Service** (places 96.3%, routes 86.5%, maps 64.3%): `awsemu geo search 'text'` and `geo route A B` to see what the emulator answers.
 - ⬜ **Transcribe** (91.2%), **SageMaker runtime** (90.4%), **Personalize runtime** (100%), **Bedrock Data Automation** (100%) and **Bedrock AgentCore** (control 83.6%, runtime 75.0%): like the AI services in v0.16, first document what they answer without real models, then commands by demand. AgentCore matters for people building agents, who are also the MCP server's users.
 - ⬜ **IoT SiteWise** (99.1%), **Greengrass v2** (97.5%) and **IoT TwinMaker** (100%): seeds and `describe`, after IoT Core in v0.16.
+- ⬜ **Lambda MicroVMs** (96.2%, new in AWS): MicroVMs and their images next to functions in `overview`/`describe`; find out what the emulator runs (a MicroVM you can reach, or records only) before any command.
+- ⬜ **EventBridge V2** (87.5%, new event-bus API): find out how it relates to the event buses `awsemu events` covers (same buses through a new API, or separate ones), then add it to `events` and seeds instead of a new command.
+- ⬜ **End User Messaging** (SMS and voice, 85.5%): origination numbers and configuration sets in seeds, and `awsemu sms sent` if the emulator keeps the messages it would send (like `ses sent` in v0.15).
+- Reviewed and not planned (niche for local development; `call` and `describe` already reach them): IVS and IVS real-time, MediaPackage v1/v2, HealthLake, Medical Imaging, Outposts, AppStream, B2B Data Interchange, CodeGuru Profiler, Network Monitor, Customer Profiles, Connect Campaigns, Chatbot, Control Catalog, Marketplace (catalog, discovery, metering), Partner Central, Billing (BCM data exports, recommended actions), Backup search, Resilience Hub v2, Chime SDK meetings.
+- ⬜ Regressions to report upstream (same tests, fewer passing in v1.0.987 than in v1.0.629): Lambda core (34/37 → 17/37) and Neptune data (17/20 → 0/34). Check whether `awsemu` features that use them are affected, and open an emulator issue if one doesn't exist.
 - ⬜ Watch list, not ready (score under 40%): S3 Control and access points (34.8%), Route 53 Global Resolver (37.5%), Storage Gateway (0%), Transcribe streaming (0%), Application Insights (27.3%). `check` warns when a project uses them.
 
 ## v0.19 — Features: the local development loop
