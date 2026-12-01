@@ -314,7 +314,9 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     out = []
     for a in pages(v2, "get_apis", "Items"):
         function = _function_target(v2, a["ApiId"]) if a.get("ProtocolType") == "HTTP" else None
-        if function:
+        if function and opts.objects_dir is None:  # its function isn't exported either: the seed couldn't apply
+            opts.notes.append(f"skipped API {a['Name']} (its function {function} needs --objects-dir to be exported)")
+        elif function:
             out.append({"name": a["Name"], "function": function})
         else:
             opts.notes.append(f"skipped API {a['Name']} (export its definition with `aws apigateway get-export`)")

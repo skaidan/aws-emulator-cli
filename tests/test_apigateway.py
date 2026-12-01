@@ -362,6 +362,10 @@ def test_export_keeps_quick_apis_and_notes_the_rest(monkeypatch, tmp_path):
     monkeypatch.setattr(
         "awsemu.clients.client", lambda service, port: {"apigatewayv2": v2, "apigateway": rest}[service]
     )
-    opts = seed.ExportOptions(None, tmp_path, False)
+    opts = seed.ExportOptions(tmp_path / "objects", tmp_path, False)
     assert svc.export(9297, opts) == [{"name": "orders", "function": "orders"}]
     assert [n.split(" (")[0] for n in opts.notes] == ["skipped API chat", "skipped API shop"]
+    # Without --objects-dir the function isn't exported, so neither is the API that needs it.
+    opts = seed.ExportOptions(None, tmp_path, False)
+    assert svc.export(9297, opts) == []
+    assert "skipped API orders (its function orders needs --objects-dir" in opts.notes[0]

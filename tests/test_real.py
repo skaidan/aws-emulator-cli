@@ -756,7 +756,7 @@ def test_example_seed_applies(emu):
 
     example = Path(__file__).resolve().parents[1] / "examples" / "seed.yaml"
     results = _results(run(emu, "seed", "apply", str(example)).output)
-    assert len(results) == 12 and "failed" not in results.values(), results
+    assert len(results) == 13 and "failed" not in results.values(), results
     assert "invoices.fifo" in run(emu, "sqs", "ls").output
 
 
