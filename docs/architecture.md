@@ -239,8 +239,8 @@ scripts/            gen_reference.py (docs/reference.md), gen_schemas.py (docs/s
 - Service commands are tested with a fake boto3 client (`tests/test_services.py`).
 - `tests/test_real.py` runs against the real emulator (`AWSEMU_REAL_TESTS=1`), in the `real-emulator` CI job.
 - The `docker` job tests `image build`, `start --docker` and `compose` with the real emulator, the `testcontainers` job the Python, Java and Node modules against the image, and the `action` job uses the repository's own GitHub Action.
-
-- CI's `lint` job runs ruff, mypy (`strict` on the core and the adapters) and `lint-imports` (the layer contracts above). The `test` job measures coverage with a minimum (`fail_under` in `pyproject.toml`).
+- `tests/test_properties.py` holds property-based tests (Hypothesis) for the parsers: fault rules, durations, seeds and redaction (only the module's own error escapes, round trips hold, no secret survives redaction).
+- CI's `lint` job runs ruff, mypy (`strict` on the core and the adapters) and `lint-imports` (the layer contracts above). Coverage counts subprocesses; the `coverage` job combines the unit run with the real-emulator run and requires 80% (`pytest --cov` locally, unit tests only, requires 72%).
 - Every `--json` output is checked against its JSON Schema (`tests/test_json_contract.py`), and `tests/test_services_registry.py` checks every service implements every hook.
 
 More details in [CONTRIBUTING.md](../CONTRIBUTING.md).
