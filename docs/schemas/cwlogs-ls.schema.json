@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/cwlogs-ls.schema.json",
+  "title": "awsemu cwlogs ls --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "logGroupName",
+      "storedBytes"
+    ],
+    "properties": {
+      "logGroupName": {
+        "type": "string"
+      },
+      "storedBytes": {
+        "type": "integer"
+      },
+      "creationTime": {
+        "type": "integer"
+      },
+      "retentionInDays": {
+        "type": "integer"
+      }
+    }
+  }
+}

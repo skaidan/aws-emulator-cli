@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **CloudWatch Logs**: `awsemu cwlogs ls` (log groups, `--json`) and `awsemu cwlogs tail GROUP [--since MINUTES] [--filter PATTERN] [--follow] [--json]`. It's `cwlogs` because `awsemu logs` is still the emulator's own log. `lambda logs` now shares the tail code; `--follow` no longer keeps every event id in memory.
+
 ## 0.15.0 — 2026-12-01
 
 Completes the v0.14 milestone (deep refactor: architecture and performance).

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/cwlogs-tail-line.schema.json",
+  "title": "awsemu cwlogs tail --json (each line)",
+  "type": "object",
+  "required": [
+    "eventId",
+    "logStreamName",
+    "message",
+    "timestamp"
+  ],
+  "properties": {
+    "timestamp": {
+      "type": "integer"
+    },
+    "logStreamName": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "eventId": {
+      "type": "string"
+    }
+  }
+}

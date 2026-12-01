@@ -402,6 +402,31 @@ def test_call_any_operation(emu, tmp_path):
     run(emu, "call", "logs", "delete-log-group", "-p", "logGroupName=/awsemu/call")
 
 
+def test_cwlogs(emu):
+    """Log groups and their events: ls, tail, --filter."""
+    import time
+
+    logs = client("logs", emu)
+    group = "/awsemu/cwlogs"
+    logs.create_log_group(logGroupName=group)
+    logs.create_log_stream(logGroupName=group, logStreamName="s1")
+    now = int(time.time() * 1000)
+    logs.put_log_events(
+        logGroupName=group,
+        logStreamName="s1",
+        logEvents=[{"timestamp": now - 2, "message": "hello world"}, {"timestamp": now - 1, "message": "ERROR boom"}],
+    )
+    try:
+        assert group in [g["logGroupName"] for g in json.loads(run(emu, "cwlogs", "ls", "--json").output)]
+        lines = [json.loads(x) for x in run(emu, "cwlogs", "tail", group, "--json").output.splitlines()]
+        assert [x["message"] for x in lines] == ["hello world", "ERROR boom"]
+        only = run(emu, "cwlogs", "tail", group, "--json", "--filter", "ERROR").output.splitlines()
+        assert [json.loads(x)["message"] for x in only] == ["ERROR boom"]
+        assert run(emu, "cwlogs", "tail", "/awsemu/nope", ok=False).exit_code == 1
+    finally:
+        logs.delete_log_group(logGroupName=group)
+
+
 def test_lambda_watch_redeploys_and_installs_requirements(emu, tmp_path, real_home):
     """The loop: deploy a folder with requirements.txt, save, see the new result."""
     import subprocess

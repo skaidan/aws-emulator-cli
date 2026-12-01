@@ -13,6 +13,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`completion`](#awsemu-completion) — Print the shell completion script (commands, options and resource names).
 - [`compose`](#awsemu-compose) — Print a Docker Compose service for the emulator (same setup as 'start --docker').
 - [`config`](#awsemu-config) — Read or change the settings: awsemu's (explain) and the emulator's (config.toml).
+- [`cwlogs`](#awsemu-cwlogs) — CloudWatch Logs: log groups and their events.
 - [`describe`](#awsemu-describe) — Show any supported resource from its ARN.
 - [`doctor`](#awsemu-doctor) — Check your setup and explain how to fix what's missing.
 - [`down`](#awsemu-down) — Stop this project's emulator (same as 'awsemu stop').
@@ -213,6 +214,38 @@ Show or set telemetry ('awsemu config telemetry off').
 ```
 awsemu config telemetry [OPTIONS] [on|off]
 ```
+
+## `awsemu cwlogs`
+
+CloudWatch Logs: log groups and their events.
+
+### `awsemu cwlogs ls`
+
+List log groups.
+
+```
+awsemu cwlogs ls [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--prefix TEXT` | Only log groups whose name starts with this. |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu cwlogs tail`
+
+Print the events of a log group.
+
+```
+awsemu cwlogs tail [OPTIONS] GROUP
+```
+
+| Option | Description |
+| --- | --- |
+| `--since MINUTES` | Start this many minutes ago.  [default: 10] |
+| `--filter PATTERN` | CloudWatch filter pattern (e.g. ERROR). |
+| `-f, --follow` | Keep printing new events (waits for the group if it's missing). |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
 ## `awsemu describe`
 

@@ -10,6 +10,8 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 | `awsemu check --json` | [check.schema.json](check.schema.json) |
 | `awsemu check --iam --json` | [check-iam.schema.json](check-iam.schema.json) |
 | `awsemu config explain --json` | [config-explain.schema.json](config-explain.schema.json) |
+| `awsemu cwlogs ls --json` | [cwlogs-ls.schema.json](cwlogs-ls.schema.json) |
+| `awsemu cwlogs tail --json (each line)` | [cwlogs-tail-line.schema.json](cwlogs-tail-line.schema.json) |
 | `awsemu ddb ls --json` | [ddb-ls.schema.json](ddb-ls.schema.json) |
 | `awsemu doctor --json` | [doctor.schema.json](doctor.schema.json) |
 | `awsemu explain [CALL] --json` | [explain.schema.json](explain.schema.json) |
