@@ -14,6 +14,8 @@
 
 ### Fixed
 
+- `awsemu check` is no longer slow on large generated or minified files: the line of each match was found by counting newlines from the start of the file, so a 2 MB file with 63,000 calls took 14.8 s; it now takes 0.09 s.
+- Seed files and snapshots load faster on large tables: the YAML was parsed twice, in pure Python. It is now parsed once, with libyaml when PyYAML has it (it usually does): a seed with 20,000 items loads in 1.8 s instead of 34 s (`snapshot save` checks its own output this way too). Saving (`seed export`) is unchanged: libyaml writes characters outside the Basic Multilingual Plane (emoji) as they are where the pure-Python dumper escapes them, which would change the files you commit.
 - `awsemu check --iam` is faster on projects with many operations: it loaded the AWS service model again for every operation.
 - Every call through the proxy waited about 40 ms (Nagle's algorithm met the client's delayed ACK, because the response headers and body are separate writes). The proxy now sets `TCP_NODELAY`: the latency it adds for a small call went from about 42 ms to under 1 ms.
 - The schema of `awsemu issues --json` said `created` is always a string; it is `null` when the issue file's name has no date. The schema now allows it, as the output always did.

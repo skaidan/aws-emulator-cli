@@ -231,3 +231,11 @@ def test_example_seed_is_valid():
     s = seed.load_file(example)
     assert s.warnings == []
     assert s.count() == {"buckets": 1, "queues": 3, "tables": 2, "topics": 1, "secrets": 2, "parameters": 3}
+
+
+def test_pure_python_loader_still_loads_and_reports_line(monkeypatch):
+    import yaml
+
+    monkeypatch.delattr(yaml, "CSafeLoader", raising=False)
+    assert seed.load_text("queues:\n  - {name: q}\n").data["queues"][0]["name"] == "q"
+    assert problems("queues:\n  - {name: a\n  - {name: b}\n")[0].startswith("seed.yaml:3  invalid YAML")
