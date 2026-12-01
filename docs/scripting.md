@@ -55,7 +55,7 @@ awsemu seed validate seed.yaml; [ $? -eq 2 ] && echo "fix the seed"
 Every `--json` output has a **JSON Schema** in [`docs/schemas/`](schemas/README.md), and the tests validate real outputs against them, so scripts can check what they read.
 
 - `--json` prints one JSON document to standard output (`kinesis read --json` and `cwlogs tail --json` print one object per line, see below). Warnings and errors go to standard error.
-- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail` and `api ls` keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
+- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
 - **AWS resources passed through** keep AWS's own field names (`PascalCase` or `camelCase`, as the AWS API returns them): buckets, objects, messages, functions, state machines, executions, rules, buses, subscriptions, secrets, parameters, streams.
 - Dates are ISO 8601 strings (`2026-11-16T12:00:00+00:00`). Numbers stored by DynamoDB come out as JSON numbers; binary data as base64.
 - `null` means "not known" or "doesn't apply" (for example `pid` when awsemu didn't start the emulator).
@@ -312,6 +312,36 @@ A list of APIs; `kind` is `REST`, `HTTP` or `WEBSOCKET`. `invokeUrls` has one UR
 ```
 
 `body` is the parsed JSON if the response is JSON, else its text. The exit code is 1 when `status` is 400 or more.
+
+### `awsemu cognito ls --json`
+
+```json
+[{"userPoolId": "us-east-1_ab12", "name": "shop", "clients": ["app"], "users": 3}]
+```
+
+`clients` are the app clients' names; `users` is the emulator's estimate.
+
+### `awsemu cognito pool create NAME --json`
+
+```json
+{"userPoolId": "us-east-1_ab12", "clientId": "7ce61bf67a8f4b0b9911278e26", "name": "shop"}
+```
+
+### `awsemu cognito users POOL --json`
+
+```json
+[{"username": "me@example.com", "status": "CONFIRMED", "enabled": true, "email": "me@example.com", "created": "2026-12-01T22:34:16+01:00"}]
+```
+
+`email` and `created` (ISO 8601) are absent when the user has none.
+
+### `awsemu cognito token POOL USER --json`
+
+```json
+{"idToken": "eyJ…", "accessToken": "eyJ…", "expiresIn": 3600, "tokenType": "Bearer", "refreshToken": "eyJ…"}
+```
+
+`expiresIn` is in seconds; `refreshToken` is absent if the emulator sends none. These are secrets: don't log them.
 
 ### AWS resources, as AWS returns them
 

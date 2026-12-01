@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/cognito-pool-create.schema.json",
+  "title": "awsemu cognito pool create NAME --json",
+  "type": "object",
+  "required": [
+    "clientId",
+    "name",
+    "userPoolId"
+  ],
+  "properties": {
+    "userPoolId": {
+      "type": "string"
+    },
+    "clientId": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    }
+  }
+}

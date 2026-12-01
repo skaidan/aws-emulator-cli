@@ -12,6 +12,10 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 | `lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)` | [aws-list.schema.json](aws-list.schema.json) |
 | `awsemu check --json` | [check.schema.json](check.schema.json) |
 | `awsemu check --iam --json` | [check-iam.schema.json](check-iam.schema.json) |
+| `awsemu cognito ls --json` | [cognito-ls.schema.json](cognito-ls.schema.json) |
+| `awsemu cognito pool create NAME --json` | [cognito-pool-create.schema.json](cognito-pool-create.schema.json) |
+| `awsemu cognito token POOL USER --json` | [cognito-token.schema.json](cognito-token.schema.json) |
+| `awsemu cognito users POOL --json` | [cognito-users.schema.json](cognito-users.schema.json) |
 | `awsemu config explain --json` | [config-explain.schema.json](config-explain.schema.json) |
 | `awsemu cwlogs ls --json` | [cwlogs-ls.schema.json](cwlogs-ls.schema.json) |
 | `awsemu cwlogs tail --json (each line)` | [cwlogs-tail-line.schema.json](cwlogs-tail-line.schema.json) |

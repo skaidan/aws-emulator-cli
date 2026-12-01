@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/cognito-ls.schema.json",
+  "title": "awsemu cognito ls --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "clients",
+      "name",
+      "userPoolId",
+      "users"
+    ],
+    "properties": {
+      "userPoolId": {
+        "type": "string"
+      },
+      "name": {
+        "type": "string"
+      },
+      "clients": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "users": {
+        "type": "integer"
+      }
+    }
+  }
+}

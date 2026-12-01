@@ -47,10 +47,16 @@ def test_the_commands_see_what_they_saw_before_the_registry():
     from awsemu.completion import _listers
 
     common = ["s3", "sqs", "dynamodb", "sns", "lambda", "secretsmanager", "ssm", "kinesis", "events", "stepfunctions"]
-    assert [s[1] for s in OVERVIEW] == [*common, "logs", "iam", "apigateway"]  # also the keys of `overview --json`
-    assert list(DETAILS) == [*common, "logs", "iam", "apigateway"]
+    assert [s[1] for s in OVERVIEW] == [
+        *common,
+        "logs",
+        "iam",
+        "apigateway",
+        "cognito-idp",
+    ]  # also the keys of `overview --json`
+    assert list(DETAILS) == [*common, "logs", "iam", "apigateway", "cognito-idp"]
     assert list(COLLECTORS) == ["s3", "sqs", "dynamodb", "sns", "lambda", "secrets", "ssm", "kinesis", "events", "sfn"]
-    assert set(HANDLERS) == {*common[:-1], "states", "logs", "iam", "apigateway"}
+    assert set(HANDLERS) == {*common[:-1], "states", "logs", "iam", "apigateway", "cognito-idp"}
     assert set(_listers()) == {
         "s3path",
         "queue",
@@ -64,6 +70,7 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "rule",
         "statemachine",
         "api",
+        "userpool",
     }
 
 

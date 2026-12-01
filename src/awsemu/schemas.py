@@ -162,6 +162,30 @@ def _api_invoke() -> type:
     return InvokeOut
 
 
+def _cognito_pool() -> type:
+    from .services.cognito import PoolOut
+
+    return PoolOut
+
+
+def _cognito_created() -> type:
+    from .services.cognito import CreatedOut
+
+    return CreatedOut
+
+
+def _cognito_user() -> type:
+    from .services.cognito import UserOut
+
+    return UserOut
+
+
+def _cognito_token() -> type:
+    from .services.cognito import TokenOut
+
+    return TokenOut
+
+
 def _issue_out() -> type:
     from .issues import IssueOut
 
@@ -308,6 +332,10 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "api-ls": array(from_type(_api_out())),
     "api-routes": array(from_type(_api_route())),
     "api-invoke": from_type(_api_invoke()),
+    "cognito-ls": array(from_type(_cognito_pool())),
+    "cognito-pool-create": from_type(_cognito_created()),
+    "cognito-users": array(from_type(_cognito_user())),
+    "cognito-token": from_type(_cognito_token()),
     "aws-list": AWS_OBJECTS,
 }
 
@@ -340,6 +368,10 @@ COMMANDS: dict[str, str] = {
     "api-ls": "awsemu api ls --json",
     "api-routes": "awsemu api routes API --json",
     "api-invoke": "awsemu api invoke API [STAGE] METHOD PATH --json",
+    "cognito-ls": "awsemu cognito ls --json",
+    "cognito-pool-create": "awsemu cognito pool create NAME --json",
+    "cognito-users": "awsemu cognito users POOL --json",
+    "cognito-token": "awsemu cognito token POOL USER --json",
     "aws-list": "lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)",
 }
 

@@ -11,6 +11,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`aws`](#awsemu-aws) — Run the AWS CLI against the emulator: 'awsemu aws s3 ls'.
 - [`call`](#awsemu-call) — Call any operation of any service, and print the response as JSON.
 - [`check`](#awsemu-check) — Find the AWS operations your project uses and the known emulator differences for them.
+- [`cognito`](#awsemu-cognito) — Cognito user pools: pools, users and tokens.
 - [`completion`](#awsemu-completion) — Print the shell completion script (commands, options and resource names).
 - [`compose`](#awsemu-compose) — Print a Docker Compose service for the emulator (same setup as 'start --docker').
 - [`config`](#awsemu-config) — Read or change the settings: awsemu's (explain) and the emulator's (config.toml).
@@ -177,6 +178,94 @@ awsemu check [OPTIONS] [PATHS]...
 | `--from-calls` | Check the operations the proxy saw your code call (its calls log), instead of reading the code. |
 | `--calls-file FILE` | A calls log to read with --from-calls (default: the proxy's, for --port). |
 | `--iam` | Instead: the IAM actions your code needs that your Terraform/CloudFormation/CDK policies don't grant. |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+## `awsemu cognito`
+
+Cognito user pools: pools, users and tokens.
+
+### `awsemu cognito ls`
+
+List user pools with their app clients and estimated user count.
+
+```
+awsemu cognito ls [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu cognito pool`
+
+Create user pools.
+
+#### `awsemu cognito pool create`
+
+Create a user pool and one app client (no secret).
+
+The client allows USER_PASSWORD_AUTH, ADMIN_USER_PASSWORD_AUTH and refresh tokens.
+The pool keeps AWS's default password policy.
+
+```
+awsemu cognito pool create [OPTIONS] NAME
+```
+
+| Option | Description |
+| --- | --- |
+| `--client TEXT` | Name of the app client to create.  [default: app] |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu cognito token`
+
+Sign a user in and print its tokens.
+
+```bash
+awsemu cognito token shop me@example.com
+eval "$(awsemu cognito token shop me@example.com --password 'Pw123456!' --export)"
+curl -H "Authorization: Bearer $COGNITO_ID_TOKEN" …
+```
+
+```
+awsemu cognito token [OPTIONS] POOL USER
+```
+
+| Option | Description |
+| --- | --- |
+| `--password TEXT` | The password (it ends up in your shell history; leave it out to be asked). |
+| `--client TEXT` | App client id or name (default: the pool's only client). |
+| `--export` | Print COGNITO_*_TOKEN as shell variables, for eval. |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu cognito user`
+
+Add users to a pool.
+
+#### `awsemu cognito user add`
+
+Add a confirmed user: no email is sent and the password is permanent.
+
+POOL is an id or a name; the user name is EMAIL, which is marked verified.
+
+```
+awsemu cognito user add [OPTIONS] POOL EMAIL
+```
+
+| Option | Description |
+| --- | --- |
+| `--password TEXT` | The password (it ends up in your shell history; leave it out to be asked). |
+| `--attr KEY=VALUE` | Another user attribute (repeatable). |
+
+### `awsemu cognito users`
+
+List a pool's users.
+
+```
+awsemu cognito users [OPTIONS] POOL
+```
+
+| Option | Description |
+| --- | --- |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
 ## `awsemu completion`
@@ -999,7 +1088,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|ssm|kinesis|events|stepfunctions|logs|iam|apigateway]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|ssm|kinesis|events|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
