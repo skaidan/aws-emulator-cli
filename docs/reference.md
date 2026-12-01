@@ -184,6 +184,28 @@ awsemu check [OPTIONS] [PATHS]...
 
 Cognito user pools: pools, users and tokens.
 
+### `awsemu cognito credentials`
+
+Sign a user in and exchange its token for temporary AWS credentials.
+
+The pool needs an identity pool that trusts it (`identity_pool: true` in a seed).
+```bash
+awsemu cognito credentials shop me@example.com
+eval "$(awsemu cognito credentials shop me@example.com --password 'Pw123456!' --export)"
+aws sts get-caller-identity       # now acting as the pool's authenticated role
+```
+
+```
+awsemu cognito credentials [OPTIONS] POOL USER
+```
+
+| Option | Description |
+| --- | --- |
+| `--password TEXT` | The password (it ends up in your shell history; leave it out to be asked). |
+| `--client TEXT` | App client id or name (default: the pool's only client). |
+| `--export` | Print AWS_ACCESS_KEY_ID… as shell variables, for eval. |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
 ### `awsemu cognito ls`
 
 List user pools with their app clients and estimated user count.
@@ -1517,7 +1539,7 @@ awsemu seed export [OPTIONS]
 | `-o, --output FILE` | Write to this file (default: stdout). |
 | `--objects-dir DIRECTORY` | Save binary or large S3 objects, and Lambda functions' code, here (referenced from the seed). |
 | `--no-secrets` | Leave out secrets and SecureString parameters. |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools]` | Only these sections. Repeatable. |
 
 ### `awsemu seed import`
 
@@ -1542,7 +1564,7 @@ awsemu seed import [OPTIONS]
 | `--profile NAME` | The AWS profile to read with (required: the default credentials are never used).  [required] |
 | `--region REGION` | Region to read (default: the profile's). |
 | `-o, --output FILE` | Write to this file (default: stdout). |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools]` | Only these sections. Repeatable. |
 | `--yes` | Don't ask before reading the account. |
 
 ### `awsemu seed validate`

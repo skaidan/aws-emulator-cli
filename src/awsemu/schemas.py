@@ -180,6 +180,12 @@ def _cognito_user() -> type:
     return UserOut
 
 
+def _cognito_credentials() -> type:
+    from .services.cognito import CredentialsOut
+
+    return CredentialsOut
+
+
 def _cognito_token() -> type:
     from .services.cognito import TokenOut
 
@@ -336,6 +342,7 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "cognito-pool-create": from_type(_cognito_created()),
     "cognito-users": array(from_type(_cognito_user())),
     "cognito-token": from_type(_cognito_token()),
+    "cognito-credentials": from_type(_cognito_credentials()),
     "aws-list": AWS_OBJECTS,
 }
 
@@ -372,6 +379,7 @@ COMMANDS: dict[str, str] = {
     "cognito-pool-create": "awsemu cognito pool create NAME --json",
     "cognito-users": "awsemu cognito users POOL --json",
     "cognito-token": "awsemu cognito token POOL USER --json",
+    "cognito-credentials": "awsemu cognito credentials POOL USER --json",
     "aws-list": "lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)",
 }
 

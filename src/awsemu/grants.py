@@ -14,19 +14,43 @@ def arn(service: str, resource: str) -> str:
     return f"arn:aws:{service}:{REGION}:{ACCOUNT_ID}:{resource}"
 
 
-def ensure_service_role(iam: Any, role_name: str, service: str, description: str) -> str:
-    """Return the ARN of ``role_name``, creating it with a trust policy for ``service``."""
+def _ensure_role(iam: Any, role_name: str, trust: dict[str, Any], description: str) -> str:
     try:
         return cast(str, iam.get_role(RoleName=role_name)["Role"]["Arn"])
     except client_error() as exc:
         if not is_error(exc, "NoSuchEntity"):
             raise
+    created = iam.create_role(RoleName=role_name, AssumeRolePolicyDocument=json.dumps(trust), Description=description)
+    return cast(str, created["Role"]["Arn"])
+
+
+def ensure_service_role(iam: Any, role_name: str, service: str, description: str) -> str:
+    """Return the ARN of ``role_name``, creating it with a trust policy for ``service``."""
     trust = {
         "Version": "2012-10-17",
         "Statement": [{"Effect": "Allow", "Principal": {"Service": service}, "Action": "sts:AssumeRole"}],
     }
-    created = iam.create_role(RoleName=role_name, AssumeRolePolicyDocument=json.dumps(trust), Description=description)
-    return cast(str, created["Role"]["Arn"])
+    return _ensure_role(iam, role_name, trust, description)
+
+
+def ensure_identity_role(iam: Any, role_name: str, identity_pool_id: str, description: str) -> str:
+    """Return the ARN of ``role_name``, creating it so signed-in users of the identity pool can assume it."""
+    who = "cognito-identity.amazonaws.com"
+    trust = {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {"Federated": who},
+                "Action": "sts:AssumeRoleWithWebIdentity",
+                "Condition": {
+                    "StringEquals": {f"{who}:aud": identity_pool_id},
+                    "ForAnyValue:StringLike": {f"{who}:amr": "authenticated"},
+                },
+            }
+        ],
+    }
+    return _ensure_role(iam, role_name, trust, description)
 
 
 def queue_policy_allowing(queue_arn: str, service: str, source_arn: str, sid: str, existing: str | None = None) -> str:

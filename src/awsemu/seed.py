@@ -35,6 +35,10 @@ how you get the same starting data after every start or reset::
     apis:
       - {name: orders, function: resize}       # an HTTP API sending every route to the function
       - {name: legacy, openapi: ./api/legacy.yaml, type: rest}
+    user_pools:
+      - name: shop
+        users: [{email: ana@example.com, password: "Passw0rd!x"}]   # or password_env: VAR
+        identity_pool: true                    # AWS credentials for its users: awsemu cognito credentials
     rules:
       - name: orders-created
         pattern: {source: [app.orders]}        # or schedule: rate(5 minutes)

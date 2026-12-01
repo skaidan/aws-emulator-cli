@@ -22,10 +22,11 @@ API = [
     "stop",
     "stop_proxy",
 ]
-FIXTURES = ["aws_emulator", "aws_emulator_fresh", "aws_faults", "aws_calls", "aws_proxy"]
+FIXTURES = ["aws_emulator", "aws_emulator_fresh", "aws_faults", "aws_calls", "aws_proxy", "aws_cognito_user"]
 OPTIONS = ["--awsemu-seed", "--awsemu-port", "--awsemu-reuse", "--awsemu-docker", "--awsemu-proxy"]
 INI = ["awsemu_seed", "awsemu_port", "awsemu_reuse", "awsemu_mode", "awsemu_proxy"]
 EMULATOR = ["port", "seed_path", "started_here", "mode", "endpoint_url", "env", "client", "apply_seed", "reset"]
+COGNITO_USER = ["email", "password", "pool_id", "client_id", "id_token", "access_token"]
 PROXY = ["endpoint_url", "ca", "env", "add", "set", "clear", "rules", "calls", "operations", "errors", "client"]
 
 
@@ -71,6 +72,7 @@ def test_plugin_objects():
         assert hasattr(plugin.Emulator, name) or name in plugin.Emulator.__dataclass_fields__, name
     for name in PROXY:
         assert hasattr(plugin.ProxyHandle, name), name
+    assert list(plugin.CognitoUser.__dataclass_fields__) == COGNITO_USER
 
 
 def test_containers_import_needs_no_docker():

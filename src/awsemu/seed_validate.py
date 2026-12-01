@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+import re
 from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
@@ -20,6 +21,10 @@ from .seed_schema import (
     Seed,
     _fmt_path,
 )
+
+
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
 def _found(path: Path, *, file: bool = False) -> bool:
@@ -353,6 +358,53 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
             v.add(path + ("type",), f"must be one of {', '.join(API_TYPES)}")
         if "stage" in api and api.get("type", "http") != "rest":
             v.add(path + ("stage",), "only applies to type: rest (HTTP APIs get the $default stage)")
+
+    # user pools
+    seen = {}
+    for path, pool in items("user_pools"):
+        v.name(pool, path, seen)
+        if v.type(pool, "clients", list, path, "a list of client names"):
+            names: dict[str, tuple[Any, ...]] = {}
+            for j, c in enumerate(pool.get("clients") or []):
+                if not isinstance(c, str) or not c:
+                    v.add(path + ("clients", j), "must be a client name")
+                elif c in names:
+                    v.add(path + ("clients", j), f"duplicate client '{c}'")
+                names.setdefault(str(c), path + ("clients", j))
+            if "clients" in pool and not pool["clients"]:
+                v.add(path + ("clients",), "can't be empty (leave it out for one client, 'app')")
+        v.type(pool, "identity_pool", bool, path, "true or false")
+        if v.type(pool, "users", list, path, "a list"):
+            emails: dict[str, tuple[Any, ...]] = {}
+            for j, u in enumerate(pool.get("users") or []):
+                up = path + ("users", j)
+                if not isinstance(u, dict):
+                    v.add(up, "each user must be a mapping with an 'email'")
+                    continue
+                v.keys(u, FIELDS["users"], up)
+                email = u.get("email")
+                if "email" not in u:
+                    v.add(up, "'email' is required: an address like ana@example.com")
+                elif not isinstance(email, str) or not EMAIL_RE.match(email):
+                    v.add(up + ("email",), "must be an address like ana@example.com")
+                elif email in emails:
+                    v.add(up + ("email",), f"duplicate user '{email}' (also at {_fmt_path(emails[email])})")
+                else:
+                    emails[email] = up
+                if len([k for k in ("password", "password_env") if k in u]) != 1:
+                    v.add(up, "give exactly one of 'password' or 'password_env'")
+                if "password" in u and (not isinstance(u["password"], str) or not u["password"]):
+                    v.add(up + ("password",), "must be text")
+                if "password_env" in u and (
+                    not isinstance(u["password_env"], str) or not ENV_NAME_RE.match(u["password_env"])
+                ):
+                    v.add(up + ("password_env",), "must be an environment variable name, like SHOP_ANA_PASSWORD")
+                if v.type(u, "attributes", dict, up, "a mapping of names to values"):
+                    for k, val in (u.get("attributes") or {}).items():
+                        if k in ("email", "email_verified"):
+                            v.add(up + ("attributes", k), "set by awsemu: give the address as 'email'")
+                        elif isinstance(val, (dict, list, bool)) or val is None:
+                            v.add(up + ("attributes", k), "must be text or a number")
 
     # state machines
     for path, sm in items("state_machines"):

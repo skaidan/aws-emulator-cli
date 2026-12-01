@@ -34,7 +34,7 @@ ERRORS = [
         [
             "seed.yaml:1  version: unsupported version 2 (this awsemu reads version 1)",
             "seed.yaml:2  zzz: unknown field (allowed: apis, buckets, functions, parameters, queues, rules, secrets, "
-            "state_machines, streams, tables, topics, version)",
+            "state_machines, streams, tables, topics, user_pools, version)",
         ],
     ),
     (
@@ -277,6 +277,33 @@ ERRORS = [
         ],
     ),
     (
+        "user_pools:\n  - {name: a, clients: [], identity_pool: yes-please}\n  - {name: b, clients: [web, web, 5], users: nope}\n  - {name: c, users: [x, {password: p}, {email: nope, password: p}]}\n",
+        [
+            "seed.yaml:2  user_pools[0].clients: can't be empty (leave it out for one client, 'app')",
+            "seed.yaml:2  user_pools[0].identity_pool: must be true or false",
+            "seed.yaml:3  user_pools[1].clients[1]: duplicate client 'web'",
+            "seed.yaml:3  user_pools[1].clients[2]: must be a client name",
+            "seed.yaml:3  user_pools[1].users: must be a list",
+            "seed.yaml:4  user_pools[2].users[0]: each user must be a mapping with an 'email'",
+            "seed.yaml:4  user_pools[2].users[1]: 'email' is required: an address like ana@example.com",
+            "seed.yaml:4  user_pools[2].users[2].email: must be an address like ana@example.com",
+        ],
+    ),
+    (
+        "user_pools:\n  - name: a\n    users:\n      - {email: a@b.co, password: p, password_env: P}\n      - {email: c@b.co}\n      - {email: d@b.co, password: ''}\n      - {email: e@b.co, password_env: 'not valid'}\n      - {email: a@b.co, password: p}\n      - {email: f@b.co, password: p, attributes: {email: x, name: [1], age: 3, nick: n}}\n      - {email: g@b.co, password: p, attributes: 5, pass: x}\n",
+        [
+            "seed.yaml:4  user_pools[0].users[0]: give exactly one of 'password' or 'password_env'",
+            "seed.yaml:5  user_pools[0].users[1]: give exactly one of 'password' or 'password_env'",
+            "seed.yaml:6  user_pools[0].users[2].password: must be text",
+            "seed.yaml:7  user_pools[0].users[3].password_env: must be an environment variable name, like SHOP_ANA_PASSWORD",
+            "seed.yaml:8  user_pools[0].users[4].email: duplicate user 'a@b.co' (also at user_pools[0].users[0])",
+            "seed.yaml:9  user_pools[0].users[5].attributes.email: set by awsemu: give the address as 'email'",
+            "seed.yaml:9  user_pools[0].users[5].attributes.name: must be text or a number",
+            "seed.yaml:10  user_pools[0].users[6].pass: unknown field (did you mean 'password'?)",
+            "seed.yaml:10  user_pools[0].users[6].attributes: must be a mapping of names to values",
+        ],
+    ),
+    (
         "rules:\n  - {name: a}\n  - {name: b, pattern: {x: [1]}, schedule: 'rate(1 minute)'}\n  - {name: c, pattern: 5}\n  - {name: d, schedule: 5}\n  - {name: e, schedule: 'cron(0 12 * * ? *)'}\n  - {name: f, schedule: 'rate(5 minutes)', bus: 1, description: 2, enabled: 3}\n  - {name: g, schedule: later}\n",
         [
             "seed.yaml:2  rules[0]: give exactly one of 'pattern' or 'schedule'",
@@ -378,6 +405,7 @@ def test_duplicate_names_say_where_the_first_one_is(base):
         "state_machines": "{name: x, definition: {StartAt: a, States: {}}}",
         "rules": "{name: x, schedule: 'rate(1 minute)'}",
         "apis": "{name: x, function: f}",
+        "user_pools": "{name: x}",
     }
     for section, entry in sections.items():
         text = f"{section}:\n  - {entry}\n  - {entry}\n"
