@@ -16,7 +16,8 @@ from .. import ui
 from ..clients import client
 from ..completion import complete
 from ..context import Ctx, handle_errors, json_option, pass_ctx, yes_option
-from ._common import client_error, is_error, parse_kv
+from ..services.logs import events as log_events
+from ._common import client_error, follow_log_events, is_error, parse_kv
 from ..services.lambda_ import (
     DEFAULT_ROLE_NAME,
     ensure_role,
@@ -311,34 +312,28 @@ def logs_cmd(c: Ctx, name: str, follow: bool, since: int):
     logs = client("logs", c.port)
     group = f"/aws/lambda/{name}"
     start = int((time.time() - since * 60) * 1000)
-    seen: set[str] = set()
+
+    def show(ev: dict) -> None:
+        ts = time.strftime("%H:%M:%S", time.localtime(ev["timestamp"] / 1000))
+        ui.echo(f"{ts}  {ev['message'].rstrip()}")
+
     try:
-        while True:
-            kwargs = {"logGroupName": group, "startTime": start}
-            try:
-                for page in logs.get_paginator("filter_log_events").paginate(**kwargs):
-                    for ev in page.get("events", []):
-                        if ev["eventId"] in seen:
-                            continue
-                        seen.add(ev["eventId"])
-                        ts = time.strftime("%H:%M:%S", time.localtime(ev["timestamp"] / 1000))
-                        ui.echo(f"{ts}  {ev['message'].rstrip()}")
-                        start = max(start, ev["timestamp"])
-            except client_error() as exc:
-                if not is_error(exc, "ResourceNotFound"):
-                    raise
-                if not follow:
-                    ui.warn(f"No log group {group}.")
-                    ui.echo(
-                        "AWS Emulator doesn't send Lambda output to CloudWatch Logs. "
-                        f"'awsemu lambda invoke {name}' shows the log of each invocation.",
-                        "muted",
-                        err=True,
-                    )
-                    return
-            if not follow:
-                return
-            time.sleep(2)
+        if follow:
+            for ev in follow_log_events(logs, group, start, interval=2):
+                show(ev)
+            return
+        for ev in log_events(logs, group, start):
+            show(ev)
+    except client_error() as exc:
+        if not is_error(exc, "ResourceNotFound"):
+            raise
+        ui.warn(f"No log group {group}.")
+        ui.echo(
+            "AWS Emulator doesn't send Lambda output to CloudWatch Logs. "
+            f"'awsemu lambda invoke {name}' shows the log of each invocation.",
+            "muted",
+            err=True,
+        )
     except KeyboardInterrupt:
         pass
 

@@ -57,6 +57,7 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "table",
         "topic",
         "function",
+        "log-group",
         "secret",
         "parameter",
         "stream",

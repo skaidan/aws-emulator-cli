@@ -132,6 +132,18 @@ def _run_report() -> type:
     return RunReport
 
 
+def _log_group() -> type:
+    from .services.logs import LogGroupOut
+
+    return LogGroupOut
+
+
+def _log_line() -> type:
+    from .services.logs import LogLine
+
+    return LogLine
+
+
 def _issue_out() -> type:
     from .issues import IssueOut
 
@@ -273,6 +285,8 @@ SCHEMAS: dict[str, dict[str, Any]] = {
         )
     ),
     "kinesis-read-line": obj({"shard": S, "sequence": S, "key": S, "data": S, "arrived": S_NULL}),
+    "cwlogs-ls": array(from_type(_log_group())),
+    "cwlogs-tail-line": from_type(_log_line()),
     "aws-list": AWS_OBJECTS,
 }
 
@@ -300,6 +314,8 @@ COMMANDS: dict[str, str] = {
     "sns-ls": "awsemu sns ls --json",
     "ddb-ls": "awsemu ddb ls --json",
     "kinesis-read-line": "awsemu kinesis read --json (each line)",
+    "cwlogs-ls": "awsemu cwlogs ls --json",
+    "cwlogs-tail-line": "awsemu cwlogs tail --json (each line)",
     "aws-list": "lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)",
 }
 

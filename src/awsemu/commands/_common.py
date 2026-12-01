@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Callable, Iterator
+from typing import Any
 
 import click
 
@@ -59,3 +62,31 @@ class AliasedGroup(click.Group):
     def resolve_command(self, ctx, args):
         _, cmd, args = super().resolve_command(ctx, args)
         return cmd.name if cmd else None, cmd, args
+
+
+def follow_log_events(
+    c: Any,
+    group: str,
+    start_ms: int,
+    pattern: str | None = None,
+    on_missing: Callable[[], None] | None = None,
+    interval: float = 1.0,
+) -> Iterator[dict[str, Any]]:
+    """``logs.follow`` that waits for the log group to exist (``on_missing`` is called once)."""
+    from ..services import logs as logs_service  # lazy: the commands' shared code stays light to import
+
+    notified = False
+    while True:
+        try:
+            for ev in logs_service.follow(
+                c, group, start_ms, pattern, sleep=lambda s: time.sleep(s), interval=interval
+            ):
+                start_ms = ev["timestamp"]
+                yield ev
+        except client_error() as exc:
+            if not is_error(exc, "ResourceNotFound"):
+                raise
+            if on_missing and not notified:
+                on_missing()
+            notified = True
+            time.sleep(interval)

@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -228,6 +228,19 @@ awsemu kinesis rm clicks --yes
 ```
 
 `read` shows the data as compact JSON if it is JSON, as text if it's UTF-8, and in hex otherwise.
+
+## CloudWatch Logs
+
+```bash
+awsemu cwlogs ls                               # log groups: size, retention, creation
+awsemu cwlogs ls --prefix /aws/ --json
+awsemu cwlogs tail /my/app                     # the last 10 minutes
+awsemu cwlogs tail /my/app --since 60 --filter ERROR
+awsemu cwlogs tail /my/app -f                  # non-stop (Ctrl+C); waits for the group if it doesn't exist yet
+awsemu cwlogs tail /my/app --json              # one JSON object per event
+```
+
+The group is `cwlogs`, not `logs`: `awsemu logs` shows the emulator's own log. `--filter` takes a CloudWatch filter pattern. `lambda logs NAME` reads `/aws/lambda/NAME` the same way, but the emulator doesn't write Lambda output to CloudWatch Logs (see the note under [Lambda](#lambda)), so use `lambda invoke` to see it. Log groups also show in `overview` and in `awsemu ui`.
 
 ## Step Functions
 

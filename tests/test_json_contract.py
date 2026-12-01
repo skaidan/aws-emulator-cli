@@ -204,6 +204,29 @@ def test_kinesis_read_lines(runner, monkeypatch, running):
     ]
 
 
+def test_cwlogs_ls_and_tail(runner, monkeypatch):
+    from awsemu.commands import cwlogs as cwlogs_mod
+
+    fake = FakeClient(
+        describe_log_groups=[
+            {"logGroups": [{"logGroupName": "/a", "storedBytes": 5, "creationTime": 1, "retentionInDays": 7}]},
+            {"logGroups": [{"logGroupName": "/b"}]},
+        ],
+        filter_log_events=[{"events": [{"timestamp": 1, "logStreamName": "s", "message": "hi", "eventId": "e1"}]}],
+    )
+    use(monkeypatch, cwlogs_mod, logs=fake)
+    groups = json.loads(runner.invoke(cli, ["cwlogs", "ls", "--json"]).output)
+    validate("cwlogs-ls", groups)
+    assert groups == [
+        {"logGroupName": "/a", "storedBytes": 5, "creationTime": 1, "retentionInDays": 7},
+        {"logGroupName": "/b", "storedBytes": 0},
+    ]
+    result = runner.invoke(cli, ["cwlogs", "tail", "/a", "--json"])
+    line = json.loads(result.output)
+    validate("cwlogs-tail-line", line)
+    assert line == {"timestamp": 1, "logStreamName": "s", "message": "hi", "eventId": "e1"}
+
+
 def test_fidelity(runner, isolated_home, monkeypatch):
     from awsemu import fidelity as fid
 
