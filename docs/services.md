@@ -258,6 +258,24 @@ The emulator serves a deployed stage on its own port and picks the API from the 
 
 REST APIs score 97.0% and HTTP APIs 75.6% in the fidelity suite. The WebSocket data plane isn't served yet (you can list WebSocket APIs and their routes). The proxy names calls to a deployed API (`execute-api`, `GET /dev/items`). APIs can be in [seeds](seeds.md) (`apis:`). Not there yet: `api ws send` (it waits for the emulator's WebSocket data plane) and the invoke URL in `env` (there is one URL per API and stage, so `api ls` shows them).
 
+## Cognito user pools
+
+```bash
+awsemu cognito pool create shop                # a pool and one app client "app" (--client NAME): prints both ids
+awsemu cognito ls                              # pools: id, clients, estimated users
+awsemu cognito user add shop me@example.com    # a confirmed user; asks for the password (hidden, twice)
+awsemu cognito user add shop me@example.com --password 'Pw123456!' --attr name=Me
+awsemu cognito users shop                      # username, email, status, enabled, created
+awsemu cognito token shop me@example.com       # ID and access tokens and when they expire
+eval "$(awsemu cognito token shop me@example.com --password 'Pw123456!' --export)"
+curl -H "Authorization: Bearer $COGNITO_ID_TOKEN" https://…
+awsemu cognito token shop me@example.com --json    # {idToken, accessToken, refreshToken, expiresIn, tokenType}
+```
+
+A pool is an id (`us-east-1_ab12`) or its name, when only one pool has it; `--client` picks the app client by id or name when a pool has more than one. `user add` creates the user without sending any email (`MessageAction=SUPPRESS`), marks the email verified and sets a permanent password, so the user is `CONFIRMED` and can sign in at once; if the password breaks the pool's policy (AWS's default: 8 or more characters with upper and lower case, a number and a symbol) the user isn't left behind. `--password` ends up in your shell history; leave it out to be asked. `token` uses `ADMIN_USER_PASSWORD_AUTH`; a user that must first answer a challenge (`NEW_PASSWORD_REQUIRED`, for a user made with a temporary password) gets an error that names it. `--export` prints `COGNITO_ID_TOKEN`, `COGNITO_ACCESS_TOKEN` and `COGNITO_REFRESH_TOKEN` for your shell (detected from `$SHELL`).
+
+The emulator signs tokens with the issuer `https://127.0.0.1:PORT/POOLID` and serves the keys at `https://127.0.0.1:PORT/POOLID/.well-known/jwks.json` (and `openid-configuration` next to it; the certificate is the instance's CA), so an API that validates JWTs can point at that issuer. The ID token has `sub`, `email`, `email_verified`, `cognito:username` and `aud` (the client id). User pools score 94.4% in the fidelity suite. Which Lambda triggers the emulator invokes is not checked yet; the next part lists them. Pools show in `overview`, `ui`, `describe` (`userpool/ID` ARNs) and shell completion. Not there yet: pools and users in [seeds](seeds.md), identity pools (`cognito credentials`) and a pytest fixture.
+
 ## Step Functions
 
 ```bash

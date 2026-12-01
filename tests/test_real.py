@@ -1118,3 +1118,28 @@ def test_snapshot_save_and_restore(emu, tmp_path):
     assert run(emu, "ssm", "get", "/seed/host").output.strip() == "localhost"
     assert json.loads(run(emu, "lambda", "invoke", "more-echo", "{}", "--raw").output)["stage"] == "test"
     assert "more-orders" in run(emu, "events", "rules").output
+
+
+def test_cognito_pool_user_token(emu, monkeypatch):
+    """pool create -> user add -> token: the ID token carries the user's email and the client id."""
+    import base64
+
+    created = json.loads(run(emu, "cognito", "pool", "create", "awsemu-pool", "--json").output)
+    pool, client_id = created["userPoolId"], created["clientId"]
+    run(emu, "cognito", "user", "add", pool, "me@example.com", "--password", "Pw123456!")
+    users = json.loads(run(emu, "cognito", "users", pool, "--json").output)
+    assert [(u["username"], u["status"], u["email"]) for u in users] == [
+        ("me@example.com", "CONFIRMED", "me@example.com")
+    ]
+    pools = json.loads(run(emu, "cognito", "ls", "--json").output)
+    assert any(p["userPoolId"] == pool and p["clients"] == ["app"] for p in pools)
+    tokens = json.loads(
+        run(emu, "cognito", "token", pool, "me@example.com", "--password", "Pw123456!", "--json").output
+    )
+    payload = tokens["idToken"].split(".")[1]
+    claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    assert claims["email"] == "me@example.com" and claims["aud"] == client_id
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    out = run(emu, "cognito", "token", pool, "me@example.com", "--password", "Pw123456!", "--export").output
+    assert out.startswith("export COGNITO_ID_TOKEN=") and "export COGNITO_ACCESS_TOKEN=" in out
+    assert run(emu, "cognito", "token", pool, "me@example.com", "--password", "wrong", ok=False).exit_code == 1

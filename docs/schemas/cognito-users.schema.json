@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/cognito-users.schema.json",
+  "title": "awsemu cognito users POOL --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "enabled",
+      "status",
+      "username"
+    ],
+    "properties": {
+      "username": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      },
+      "enabled": {
+        "type": "boolean"
+      },
+      "email": {
+        "type": "string"
+      },
+      "created": {
+        "type": "string"
+      }
+    }
+  }
+}

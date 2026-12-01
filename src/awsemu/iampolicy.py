@@ -156,6 +156,7 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "events": f"arn:aws:events:{r}:{a}:rule/{resource}",
         "iam": f"arn:aws:iam::{a}:role/{resource}",
         "apigateway": f"arn:aws:apigateway:{r}::/restapis/{resource}",
+        "cognito-idp": f"arn:aws:cognito-idp:{r}:{a}:userpool/{resource}",
         "kms": f"arn:aws:kms:{r}:{a}:key/{resource}",
     }
     if service == "events" and name == "PutEvents":

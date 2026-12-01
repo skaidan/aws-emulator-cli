@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Cognito user pools (part 1)**: `awsemu cognito pool create NAME [--client NAME]` (a pool and one app client without secret), `cognito ls`, `cognito user add POOL EMAIL [--password PW] [--attr K=V]` (a confirmed user with a permanent password and no email; asks for the password, hidden, when you leave it out), `cognito users POOL` and `cognito token POOL USER [--password PW] [--client C] [--export] [--json]` (ID and access tokens through `ADMIN_USER_PASSWORD_AUTH`; `--export` prints `COGNITO_*_TOKEN` for `eval`; a pending challenge such as `NEW_PASSWORD_REQUIRED` is an error that names it). Pools show in `overview`, `ui`, `describe` and shell completion. Seeds, identity pools (`cognito credentials`) and a pytest fixture are still to come.
+
 ## 0.15.1 — 2026-12-01
 
 ### Added

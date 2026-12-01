@@ -242,6 +242,31 @@ def test_api_ls_routes_invoke(runner, monkeypatch, running):
     assert got["status"] == 200 and got["body"] == {"hi": "there"}
 
 
+def test_cognito(runner, monkeypatch, running):
+    from awsemu.commands import cognito as cmd
+    from tests.test_cognito import AUTH, fake
+
+    f = fake(
+        describe_user_pool={"UserPool": {"EstimatedNumberOfUsers": 1}},
+        create_user_pool={"UserPool": {"Id": "us-east-1_a"}},
+        create_user_pool_client={"UserPoolClient": {"ClientId": "c1"}},
+        list_users={"Users": [{"Username": "a@b.co", "UserStatus": "CONFIRMED", "Enabled": True}]},
+        admin_initiate_auth=AUTH,
+    )
+    monkeypatch.setattr(cmd, "client", lambda service, port: f)
+    assert run_json(runner, "cognito", "ls", "--json")[0]["users"] == 1
+    assert run_json(runner, "cognito", "pool", "create", "shop", "--json") == {
+        "userPoolId": "us-east-1_a",
+        "clientId": "c1",
+        "name": "shop",
+    }
+    assert run_json(runner, "cognito", "users", "shop", "--json") == [
+        {"username": "a@b.co", "status": "CONFIRMED", "enabled": True}
+    ]
+    token = run_json(runner, "cognito", "token", "shop", "a@b.co", "--password", "x", "--json")
+    assert set(token) == {"idToken", "accessToken", "refreshToken", "expiresIn", "tokenType"}
+
+
 def test_fidelity(runner, isolated_home, monkeypatch):
     from awsemu import fidelity as fid
 
