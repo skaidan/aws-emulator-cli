@@ -29,7 +29,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from . import fidelity as fid
 from .jsontypes import OPTIONAL, dump
@@ -109,7 +109,7 @@ class Issue:
     commit: str = ""
 
     @property
-    def rank(self) -> tuple:
+    def rank(self) -> tuple[Any, ...]:
         return (SEVERITY_ORDER.get(self.severity, 9), self.file.name)
 
     def out(self, fails_in_release: bool | None = None) -> IssueOut:
@@ -127,8 +127,8 @@ class Issue:
             fails_in_release=fails_in_release,
         )
 
-    def as_dict(self) -> dict:
-        return dump(self.out())
+    def as_dict(self) -> dict[str, Any]:
+        return cast(dict[str, Any], dump(self.out()))
 
 
 # --------------------------------------------------------------------------- names

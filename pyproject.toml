@@ -69,12 +69,33 @@ ignore = [
 
 [tool.mypy]
 python_version = "3.11"
+strict = true
 files = ["src/awsemu"]
 ignore_missing_imports = true
 check_untyped_defs = true
-warn_unused_ignores = true
-warn_redundant_casts = true
 no_implicit_optional = true
+
+# Click's decorators are untyped; the presentation layer stays at the old level.
+[[tool.mypy.overrides]]
+module = [
+    "awsemu.__main__",
+    "awsemu.cli",
+    "awsemu.commands.*",
+    "awsemu.completion",
+    "awsemu.context",
+    "awsemu.deprecation",
+    "awsemu.tui",
+    "awsemu.tui.*",
+    "awsemu.ui",
+]
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false
+disallow_untyped_decorators = false
+disallow_any_generics = false
+disallow_subclassing_any = false
+warn_return_any = false
+no_implicit_reexport = false
 
 [tool.coverage.run]
 source = ["awsemu"]

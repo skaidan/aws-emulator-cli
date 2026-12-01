@@ -20,6 +20,7 @@ from __future__ import annotations
 import configparser
 import os
 import tempfile
+from typing import Any
 
 from testcontainers.core.container import DockerContainer
 from testcontainers.core.waiting_utils import wait_for_logs
@@ -33,7 +34,7 @@ READY_LOG = "emulator server information"
 FILES_IN_CONTAINER = f"/home/emulator/.aws/emulator/{PORT}"
 
 
-class AwsEmulatorContainer(DockerContainer):
+class AwsEmulatorContainer(DockerContainer):  # type: ignore[misc]  # untyped third-party base class
     """AWS Emulator in a container.
 
     ``image`` defaults to ``$AWSEMU_IMAGE`` or ``aws-emulator`` (``awsemu image
@@ -48,8 +49,8 @@ class AwsEmulatorContainer(DockerContainer):
         auth: bool = True,
         telemetry: bool | None = None,
         startup_timeout: float = 90,
-        **kwargs,
-    ):
+        **kwargs: Any,
+    ) -> None:
         super().__init__(image or os.environ.get("AWSEMU_IMAGE") or DEFAULT_IMAGE, **kwargs)
         self.auth = auth
         self.startup_timeout = startup_timeout
@@ -77,7 +78,7 @@ class AwsEmulatorContainer(DockerContainer):
         self._keys = self._read_keys() if self.auth else AUTH_OFF_KEYS
         return self
 
-    def stop(self, force=True, delete_volume=True) -> None:
+    def stop(self, force: bool = True, delete_volume: bool = True) -> None:
         try:
             super().stop(force, delete_volume)
         finally:
@@ -150,7 +151,7 @@ class AwsEmulatorContainer(DockerContainer):
             "AWS_DISABLE_HOST_PREFIX_INJECTION": "true",
         }
 
-    def client(self, service: str, **kwargs):
+    def client(self, service: str, **kwargs: Any) -> Any:
         """A boto3 client for this container."""
         import boto3
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any, TYPE_CHECKING
 
 from ..paths import ACCOUNT_ID, REGION
 from .. import clients
@@ -11,6 +12,10 @@ from .. import seed as seedlib
 from ..grants import allow_lambda, allow_queue
 
 from . import COMPLETE_MAX, Service, names_snapshot, pages
+from ..arns import Arn
+
+if TYPE_CHECKING:
+    from ..seeding import Report
 
 
 def topic_arn(topic: str) -> str:
@@ -20,25 +25,25 @@ def topic_arn(topic: str) -> str:
     return f"arn:aws:sns:{REGION}:{ACCOUNT_ID}:{topic}"
 
 
-def topics(c) -> list[str]:
+def topics(c: Any) -> list[str]:
     return [t["TopicArn"].rsplit(":", 1)[-1] for t in pages(c, "list_topics", "Topics")]
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     s = clients.client("sns", port)
     arn = topic_arn(name)
     subs = s.list_subscriptions_by_topic(TopicArn=arn).get("Subscriptions", [])
     return {"Attributes": s.get_topic_attributes(TopicArn=arn)["Attributes"], "Subscriptions": subs}
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     s = clients.client("sns", port)
     if ":" in a.resource:  # topic:subscription-id
         return s.get_subscription_attributes(SubscriptionArn=full)["Attributes"]
     return s.get_topic_attributes(TopicArn=full)["Attributes"]
 
 
-def apply(seed, port, report):
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     sns = clients.client("sns", port)
     existing = set()
     for page in sns.get_paginator("list_topics").paginate():
@@ -95,7 +100,7 @@ def apply(seed, port, report):
             report.add("topic", name, "failed", clients.describe_error(exc))
 
 
-def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     sns = clients.client("sns", port)
     topics = []
     for page in sns.get_paginator("list_topics").paginate():
@@ -123,7 +128,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     return topics
 
 
-def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     """``topics`` of a real account (read-only), for ``awsemu seed import``."""
     queue_names = {q["name"] for q in opts.data.get("queues", [])}
     sns = realaccount.client(sess, "sns")
@@ -141,7 +146,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
                     if s["Protocol"] != "sqs" or target not in queue_names:
                         opts.notes.append(f"topic {entry['name']}: left out its {s['Protocol']} subscription")
                         continue
-                    sub: dict = {"sqs": target}
+                    sub: dict[str, Any] = {"sqs": target}
                     attrs = sns.get_subscription_attributes(SubscriptionArn=s["SubscriptionArn"])["Attributes"]
                     if attrs.get("RawMessageDelivery") == "true":
                         sub["raw"] = True
@@ -154,7 +159,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
     return topics
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     return [("sns.publish", 1)] if call["operation"] in ("Publish", "PublishBatch") else []
 
 

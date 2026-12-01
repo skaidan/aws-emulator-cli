@@ -34,14 +34,19 @@ import sys
 import threading
 import time
 from collections import deque
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
+from typing import TYPE_CHECKING, Any, cast
 
 from . import awscalls, errors, faults, pipeline, redact, waiting
 from .jsontypes import dump
 from .paths import DEFAULT_HOST, InstanceFiles, cli_root
+
+if TYPE_CHECKING:
+    from .shadow import Shadow
 
 ADMIN = "/__awsemu/proxy"
 TOKEN_HEADER = "X-Awsemu-Token"
@@ -63,11 +68,11 @@ RING = 5000
 MAX_BODY = 64 * 1024  # per body, with --bodies
 
 
-def body_record(data: bytes, content_type: str) -> dict:
+def body_record(data: bytes, content_type: str) -> dict[str, Any]:
     """A body for the log: text with secrets masked, or base64 when it isn't text."""
     import base64
 
-    out: dict = {"size": len(data)}
+    out: dict[str, Any] = {"size": len(data)}
     if not data:
         return out
     part = data[:MAX_BODY]
@@ -80,7 +85,15 @@ def body_record(data: bytes, content_type: str) -> dict:
     return out
 
 
-def exchange(method: str, path: str, req_headers, req_body: bytes, status: int, resp_headers, resp_body: bytes) -> dict:
+def exchange(
+    method: str,
+    path: str,
+    req_headers: Iterable[tuple[str, str]],
+    req_body: bytes,
+    status: int,
+    resp_headers: Iterable[tuple[str, str]],
+    resp_body: bytes,
+) -> dict[str, Any]:
     """``request`` and ``response`` of one call, masked, for the calls log."""
     req_h = redact.headers(list(req_headers))
     resp_h = redact.headers(list(resp_headers))
@@ -147,7 +160,7 @@ class ProxyFiles:
         return cli_root() / "proxy" / "server-key.pem"
 
 
-def _san_entries(x509, names) -> list:
+def _san_entries(x509: Any, names: Iterable[str]) -> list[Any]:
     out = []
     for name in names:
         try:
@@ -179,7 +192,7 @@ def ensure_certs(files: ProxyFiles, extra_names: tuple[str, ...] = ()) -> None:
     now = dt.datetime.now(dt.UTC)
     files.ca.parent.mkdir(parents=True, exist_ok=True)
 
-    def write_key(path: Path, key) -> None:
+    def write_key(path: Path, key: Any) -> None:
         path.write_bytes(
             key.private_bytes(
                 serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
@@ -273,7 +286,7 @@ class _Handler(BaseHTTPRequestHandler):
     disable_nagle_algorithm = True
     server: ProxyServer
 
-    def log_message(self, format, *args):  # quiet
+    def log_message(self, format: str, *args: Any) -> None:  # quiet
         pass
 
     def _body(self) -> bytes:
@@ -333,7 +346,7 @@ class _Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         route = url.path[len(ADMIN) :].strip("/")
         query = dict(parse_qsl(url.query))
-        status, data = 200, {}  # type: tuple[int, dict]
+        status, data = 200, {}  # type: tuple[int, dict[str, Any]]
         token = self.server.admin_token
         if token and not hmac.compare_digest(self.headers.get(TOKEN_HEADER, ""), token):
             payload = json.dumps(
@@ -382,13 +395,13 @@ class ProxyServer(ThreadingHTTPServer):
         rules: list[faults.Fault] | None = None,
         tls: bool = True,
         calls_file: Path | None = None,
-        on_call=None,
+        on_call: Callable[[dict[str, Any]], None] | None = None,
         timeout: float = 120.0,
         bodies: bool = False,
         host: str = DEFAULT_HOST,
         admin_token: str | None = "",
-        shadow=None,
-    ):
+        shadow: Shadow | None = None,
+    ) -> None:
         """``admin_token``: "" makes a random one; None turns the check off (tests)."""
         self.emulator_port = emulator_port
         self.bodies = bodies
@@ -404,7 +417,7 @@ class ProxyServer(ThreadingHTTPServer):
         self.on_call = on_call
         self.timeout_s = timeout
         self.count = 0
-        self._ring: deque[dict] = deque(maxlen=RING)
+        self._ring: deque[dict[str, Any]] = deque(maxlen=RING)
         self._lock = threading.Lock()
         self._upstream_ctx: tuple[float, ssl.SSLContext] | None = None
         self._local = threading.local()
@@ -420,7 +433,7 @@ class ProxyServer(ThreadingHTTPServer):
             self.address_family = socket.AF_INET6
         super().__init__((host, listen_port), _Handler)
 
-    def server_bind(self):
+    def server_bind(self) -> None:
         # HTTPServer.server_bind() looks up the host's FQDN (reverse DNS), which can take
         # tens of seconds on some machines (macOS CI runners). We know the name.
         import socketserver
@@ -430,7 +443,7 @@ class ProxyServer(ThreadingHTTPServer):
         self.server_name, self.server_port = str(host), int(port)
 
     # TLS handshake in the worker thread, not in the accept loop
-    def finish_request(self, request, client_address):
+    def finish_request(self, request: Any, client_address: Any) -> None:
         if not self._ctx:
             super().finish_request(request, client_address)
             return
@@ -451,7 +464,7 @@ class ProxyServer(ThreadingHTTPServer):
             except OSError:  # pragma: no cover
                 pass
 
-    def server_close(self):
+    def server_close(self) -> None:
         super().server_close()
         with self._lock:
             conns, self._upstream_conns = self._upstream_conns, set()
@@ -494,7 +507,9 @@ class ProxyServer(ThreadingHTTPServer):
                 self._upstream_ctx = (mtime, ctx)  # the emulator makes a new CA on every start
             return self._upstream_ctx[1]
 
-    def forward(self, method: str, path: str, headers, body: bytes):
+    def forward(
+        self, method: str, path: str, headers: Iterable[tuple[str, str]], body: bytes
+    ) -> tuple[int, list[tuple[str, str]], bytes]:
         ctx = self._context()
         for attempt in (1, 2):
             conn = getattr(self._local, "conn", None)
@@ -535,19 +550,19 @@ class ProxyServer(ThreadingHTTPServer):
 
     def record(
         self,
-        ident,
-        method,
-        path,
-        req_headers,
-        status,
-        error,
-        started,
-        request_id,
-        fault,
-        bytes_in,
-        bytes_out,
-        bodies=None,
-    ) -> dict:
+        ident: awscalls.Identified,
+        method: str,
+        path: str,
+        req_headers: Iterable[tuple[str, str]],
+        status: int,
+        error: str | None,
+        started: float,
+        request_id: str | None,
+        fault: str | None,
+        bytes_in: int,
+        bytes_out: int,
+        bodies: tuple[bytes, list[tuple[str, str]], bytes] | None = None,
+    ) -> dict[str, Any]:
         """Log one call. ``bodies`` is ``(request body, response headers, response body)``,
         kept (masked) only when the proxy runs with --bodies."""
         call = awscalls.Call(
@@ -565,7 +580,7 @@ class ProxyServer(ThreadingHTTPServer):
             bytes_in=bytes_in,
             bytes_out=bytes_out,
         )
-        extra: dict = {}
+        extra: dict[str, Any] = {}
         if self.bodies and bodies is not None:
             req_body, resp_headers, resp_body = bodies
             extra = exchange(method, path, req_headers, req_body, status, resp_headers, resp_body)
@@ -580,9 +595,9 @@ class ProxyServer(ThreadingHTTPServer):
                 self.on_call(data)
             except Exception:
                 pass
-        return data
+        return cast(dict[str, Any], data)
 
-    def _append(self, data: dict) -> None:
+    def _append(self, data: dict[str, Any]) -> None:
         if self.calls_file is None:
             return
         try:
@@ -593,7 +608,7 @@ class ProxyServer(ThreadingHTTPServer):
         except OSError:  # pragma: no cover
             pass
 
-    def calls_after(self, after: int, limit: int = 1000) -> list[dict]:
+    def calls_after(self, after: int, limit: int = 1000) -> list[dict[str, Any]]:
         with self._lock:
             return [c for c in self._ring if c["id"] > after][:limit]
 
@@ -606,14 +621,14 @@ class ProxyServer(ThreadingHTTPServer):
 # --------------------------------------------------------------------------- state and control
 
 
-def read_state(emulator_port: int) -> dict | None:
+def read_state(emulator_port: int) -> dict[str, Any] | None:
     try:
-        return json.loads(ProxyFiles(emulator_port).state.read_text(encoding="utf-8"))
+        return cast(dict[str, Any] | None, json.loads(ProxyFiles(emulator_port).state.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return None
 
 
-def running(emulator_port: int) -> dict | None:
+def running(emulator_port: int) -> dict[str, Any] | None:
     """The state of the proxy in front of ``emulator_port`` if it answers, else None."""
     from .runtime import pid_alive
 
@@ -627,7 +642,7 @@ def running(emulator_port: int) -> dict | None:
     return state
 
 
-def need_running(emulator_port: int) -> dict:
+def need_running(emulator_port: int) -> dict[str, Any]:
     """The state of the running proxy in front of ``emulator_port``; a RuntimeErrorWithHint if none."""
     from .errors import RuntimeErrorWithHint
 
@@ -640,7 +655,9 @@ def need_running(emulator_port: int) -> dict:
     return state
 
 
-def admin(state: dict, method: str, route: str, payload: dict | None = None, timeout: float = 10) -> dict:
+def admin(
+    state: dict[str, Any], method: str, route: str, payload: dict[str, Any] | None = None, timeout: float = 10
+) -> dict[str, Any]:
     """Call the admin API of a running proxy."""
     url = urlsplit(state["endpoint_url"])
     conn: http.client.HTTPConnection
@@ -663,7 +680,7 @@ def admin(state: dict, method: str, route: str, payload: dict | None = None, tim
         conn.close()
     if resp.status >= 400:
         raise ProxyError(data.get("message", f"HTTP {resp.status}"))
-    return data
+    return cast(dict[str, Any], data)
 
 
 def _write_private(path: Path, text: str) -> None:
@@ -683,11 +700,11 @@ def serve(
     listen_port: int,
     rules: list[faults.Fault],
     tls: bool = True,
-    on_call=None,
-    on_ready=None,
+    on_call: Callable[[dict[str, Any]], None] | None = None,
+    on_ready: Callable[[dict[str, Any]], None] | None = None,
     bodies: bool = False,
     host: str = DEFAULT_HOST,
-    shadow: dict | None = None,
+    shadow: dict[str, Any] | None = None,
 ) -> int:
     """Run the proxy in this process until SIGTERM/Ctrl-C, keeping the state file."""
     files = ProxyFiles(emulator_port)
@@ -729,7 +746,7 @@ def serve(
     }
     _write_private(files.state, json.dumps(state))
 
-    def stop(*_):
+    def stop(*_: Any) -> None:
         threading.Thread(target=server.shutdown, daemon=True).start()
 
     for sig in ("SIGTERM", "SIGBREAK", "SIGHUP"):
@@ -762,8 +779,8 @@ def start_detached(
     wait: float = 20.0,
     bodies: bool = False,
     host: str = DEFAULT_HOST,
-    shadow: dict | None = None,
-) -> dict:
+    shadow: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Start ``awsemu proxy start`` in the background and wait until it answers."""
     from .processes import _popen_detached
 
@@ -807,7 +824,7 @@ def start_detached(
         except OSError:
             return ""
 
-    def answering():
+    def answering() -> dict[str, Any] | None:
         if proc.poll() is not None:
             raise ProxyError(f"the proxy exited with code {proc.returncode}:\n{log_tail()}")
         return running(emulator_port) or None
@@ -840,7 +857,7 @@ def stop(emulator_port: int, timeout: float = 10.0) -> bool:
     return True
 
 
-def client_env(state: dict) -> dict[str, str]:
+def client_env(state: dict[str, Any]) -> dict[str, str]:
     """Variables that send SDKs to the proxy instead of the emulator."""
     env = {"AWS_ENDPOINT_URL": state["endpoint_url"]}
     if state.get("ca"):
@@ -864,7 +881,7 @@ def default_listen(emulator_port: int) -> int:
     return emulator_port + 1 if emulator_port else 0
 
 
-def read_calls(path: Path, last: int | None = None) -> list[dict]:
+def read_calls(path: Path, last: int | None = None) -> list[dict[str, Any]]:
     """The calls in a calls log (the ``last`` ones, if given); unreadable lines are skipped."""
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
@@ -879,7 +896,7 @@ def read_calls(path: Path, last: int | None = None) -> list[dict]:
     return out
 
 
-def load_calls(port: int, calls_file: Path | None) -> tuple[list[dict], Path]:
+def load_calls(port: int, calls_file: Path | None) -> tuple[list[dict[str, Any]], Path]:
     """The calls of ``calls_file`` or of the proxy in front of ``port``; an error if there are none."""
     log = calls_file or ProxyFiles(port).calls
     calls = read_calls(log)

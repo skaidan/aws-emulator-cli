@@ -15,8 +15,10 @@ from __future__ import annotations
 import datetime as dt
 import functools
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from urllib.parse import urlencode
+from typing import Any, cast
 from . import errors
 
 ISSUE_FORM = "https://github.com/aws/aws-emulator/issues/new"
@@ -86,7 +88,7 @@ class Draft:
 
 
 @functools.cache  # a fresh botocore session and model load cost ~40 ms
-def _model(service: str):
+def _model(service: str) -> Any:
     try:
         import botocore.session
 
@@ -101,11 +103,11 @@ def reference_url(service: str, operation: str) -> str | None:
     return f"https://docs.aws.amazon.com/goto/WebAPI/{uid}/{operation}" if uid and operation else None
 
 
-def _kept(headers) -> list[tuple[str, str]]:
+def _kept(headers: Iterable[tuple[str, str]] | None) -> list[tuple[str, str]]:
     return [(k, v) for k, v in headers or [] if k.lower() not in DROP_HEADERS and v != "***"]
 
 
-def _body_text(body: dict | None) -> str | None:
+def _body_text(body: dict[str, Any] | None) -> str | None:
     if not body:
         return None
     if "text" in body:
@@ -114,19 +116,19 @@ def _body_text(body: dict | None) -> str | None:
             text = json.dumps(json.loads(text), indent=2)
         except ValueError:
             pass
-        return text + ("\n… (truncated)" if body.get("truncated") else "")
+        return cast(str | None, text + ("\n… (truncated)" if body.get("truncated") else ""))
     if "base64" in body:
         return f"<{body.get('size', 0)} bytes of binary data, base64 in the calls log>"
     return None
 
 
-def _http(start: str, headers, body: dict | None) -> str:
+def _http(start: str, headers: Iterable[tuple[str, str]] | None, body: dict[str, Any] | None) -> str:
     lines = [start, *(f"{k}: {v}" for k, v in _kept(headers))]
     text = _body_text(body)
     return "\n".join(lines) + (f"\n\n{text}" if text else "")
 
 
-def _call_command(call: dict) -> str | None:
+def _call_command(call: dict[str, Any]) -> str | None:
     """An ``awsemu call`` line that sends the same request, for JSON-protocol APIs."""
     model = _model(call["service"])
     body = (call.get("request") or {}).get("body") or {}
@@ -146,7 +148,7 @@ def _call_command(call: dict) -> str | None:
     )
 
 
-def _when(text: str | None):
+def _when(text: str | None) -> dt.datetime | None:
     if not text:
         return None
     try:
@@ -156,7 +158,7 @@ def _when(text: str | None):
     return when if when.tzinfo else when.replace(tzinfo=dt.UTC)
 
 
-def log_around(call: dict, lines: list[str], seconds: float = 2.0, limit: int = 30) -> list[str]:
+def log_around(call: dict[str, Any], lines: list[str], seconds: float = 2.0, limit: int = 30) -> list[str]:
     """The emulator's log lines from shortly before to shortly after the call."""
     from . import logs
 
@@ -172,7 +174,7 @@ def log_around(call: dict, lines: list[str], seconds: float = 2.0, limit: int = 
     return out[-limit:]
 
 
-def build(call: dict, earlier: list[dict], version: str | None, log_lines: list[str]) -> Draft:
+def build(call: dict[str, Any], earlier: list[dict[str, Any]], version: str | None, log_lines: list[str]) -> Draft:
     """The draft issue for ``call``. ``earlier``: the calls logged before it."""
     if call.get("fault"):
         raise ReportError(

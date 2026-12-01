@@ -21,6 +21,8 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Iterable
+from typing import Any
 from urllib.parse import parse_qsl, quote, urlencode, urlsplit, urlunsplit
 
 MASK = "***"
@@ -41,7 +43,7 @@ def sensitive_key(key: str) -> bool:
     return bool(SECRET_RE.search(name)) and not NOT_SECRET_RE.search(name)
 
 
-def headers(items) -> list[tuple[str, str]]:
+def headers(items: Iterable[tuple[str, str]]) -> list[tuple[str, str]]:
     return [(k, MASK if k.lower() in SENSITIVE_HEADERS else v) for k, v in items]
 
 
@@ -57,7 +59,7 @@ def url(path: str) -> str:
     return urlunsplit(parts._replace(query=urlencode(query, quote_via=quote, safe="*")))
 
 
-def _json_value(value):
+def _json_value(value: Any) -> Any:
     if isinstance(value, dict):
         secure = value.get("Type") == "SecureString"  # SSM: the parameter's value is the secret
         return {

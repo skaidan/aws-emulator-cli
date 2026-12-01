@@ -26,6 +26,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+from typing import Any
 
 from . import scan as sc
 
@@ -79,11 +80,11 @@ def _terraform(text: str, rel: str, grants: Grants) -> None:
         grants.unexpanded.append((m.group(0), rel))
 
 
-class _AnyTagLoader(yaml.SafeLoader):
+class _AnyTagLoader(yaml.SafeLoader):  # type: ignore[misc]  # untyped third-party base class
     """YAML with CloudFormation's short tags (!Sub, !Ref, !GetAtt…), read as plain values."""
 
 
-def _any_tag(loader, suffix, node):
+def _any_tag(loader: Any, suffix: str, node: Any) -> Any:
     if isinstance(node, yaml.ScalarNode):
         return loader.construct_scalar(node)
     if isinstance(node, yaml.SequenceNode):
@@ -104,7 +105,7 @@ def _template(text: str, rel: str, grants: Grants) -> None:
     if not isinstance(data, dict):
         return
 
-    def walk(node, key=None):
+    def walk(node: Any, key: str | None = None) -> None:
         if isinstance(node, dict):
             if "Action" in node and node.get("Effect", "Allow") == "Allow":
                 acts = node["Action"] if isinstance(node["Action"], list) else [node["Action"]]
@@ -165,7 +166,7 @@ class Comparison:
     missing: list[str]
     unused: list[Grant]
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return {
             "needed": [
                 {
@@ -193,7 +194,7 @@ class BotoIndex:
     """Enough of :class:`awsemu.check.Index` to resolve the scan's method names into
     operations from botocore's models, offline (no fidelity data needed)."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         import botocore.session
 
         self._session = botocore.session.get_session()
@@ -215,7 +216,7 @@ class BotoIndex:
         return [f"{s}:{self._ops_for(s)[k]}" for s in sorted(services) if k in self._ops_for(s)]
 
 
-def needed_from_calls(calls: list[dict], label: str) -> dict[str, list[str]]:
+def needed_from_calls(calls: list[dict[str, Any]], label: str) -> dict[str, list[str]]:
     from .iampolicy import action
 
     out: dict[str, list[str]] = {}

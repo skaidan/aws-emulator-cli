@@ -18,7 +18,7 @@ import subprocess
 import time
 from dataclasses import asdict, dataclass, field
 from collections.abc import Callable
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 from pathlib import Path
 
 from . import errors, health
@@ -26,32 +26,32 @@ from .paths import CliFiles, InstanceFiles, cli_root, emulator_root
 
 # Moved to processes.py and runtime_docker.py; imported here so ``awsemu.runtime.X`` keeps working,
 # and so the code below (and tests that patch ``runtime.X``) look these names up on this module.
-from .processes import (  # noqa: F401
-    INSTANCE_FILE_NAMES,
-    IS_WINDOWS,
-    _forget_detached,
-    _popen_detached,
-    _port_from_url,
-    _reap,
-    _send_stop,
-    _wait_for_startup,
-    _wait_gone,
-    cleanup_instance_files,
-    pid_alive,
-    tail,
+from .processes import (
+    INSTANCE_FILE_NAMES as INSTANCE_FILE_NAMES,
+    IS_WINDOWS as IS_WINDOWS,
+    _forget_detached as _forget_detached,
+    _popen_detached as _popen_detached,
+    _port_from_url as _port_from_url,
+    _reap as _reap,
+    _send_stop as _send_stop,
+    _wait_for_startup as _wait_for_startup,
+    _wait_gone as _wait_gone,
+    cleanup_instance_files as cleanup_instance_files,
+    pid_alive as pid_alive,
+    tail as tail,
 )
-from .runtime_docker import (  # noqa: F401
-    CONTAINER_PREFIX,
-    DEFAULT_IMAGE,
-    DOCKERFILE_TEMPLATE,
-    PACKAGE_BASE,
-    build_image,
-    detect_arch,
-    docker_available,
-    docker_container_running,
-    docker_image_exists,
-    dockerfile,
-    list_cli_containers,
+from .runtime_docker import (
+    CONTAINER_PREFIX as CONTAINER_PREFIX,
+    DEFAULT_IMAGE as DEFAULT_IMAGE,
+    DOCKERFILE_TEMPLATE as DOCKERFILE_TEMPLATE,
+    PACKAGE_BASE as PACKAGE_BASE,
+    build_image as build_image,
+    detect_arch as detect_arch,
+    docker_available as docker_available,
+    docker_container_running as docker_container_running,
+    docker_image_exists as docker_image_exists,
+    dockerfile as dockerfile,
+    list_cli_containers as list_cli_containers,
 )
 
 BINARY = "aws-emulator"
@@ -418,7 +418,7 @@ class Instance:
     files: str
     log: str | None
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 

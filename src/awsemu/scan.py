@@ -20,6 +20,7 @@ import bisect
 import functools
 import os
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -433,7 +434,7 @@ def scan_cdk(text: str, rel: str, names: Names, usage: Usage) -> bool:
 # --------------------------------------------------------------------------- walking
 
 
-def iter_files(paths: list[Path]):
+def iter_files(paths: list[Path]) -> Iterator[Path]:
     for base in paths:
         if base.is_file():
             yield base

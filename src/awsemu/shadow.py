@@ -20,8 +20,10 @@ import json
 import queue
 import re
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 from . import awscalls, realaccount
 
@@ -57,7 +59,7 @@ def shape(data: bytes, content_type: str = "") -> set[str]:
             return set()
         out: set[str] = set()
 
-        def walk(v, path):
+        def walk(v: Any, path: str) -> None:
             if isinstance(v, dict):
                 for k, x in v.items():
                     p = f"{path}.{k}" if path else k
@@ -74,7 +76,7 @@ def shape(data: bytes, content_type: str = "") -> set[str]:
     return set()
 
 
-def compare(emu: tuple[int, dict, bytes], aws: tuple[int, dict, bytes]) -> dict:
+def compare(emu: tuple[int, dict[str, Any], bytes], aws: tuple[int, dict[str, Any], bytes]) -> dict[str, Any]:
     (es, eh, eb), (as_, ah, ab) = emu, aws
     e_err, a_err = awscalls.error_code(es, eh, eb), awscalls.error_code(as_, ah, ab)
     out = {
@@ -98,12 +100,12 @@ def compare(emu: tuple[int, dict, bytes], aws: tuple[int, dict, bytes]) -> dict:
 
 @dataclass
 class Job:
-    call: dict
+    call: dict[str, Any]
     method: str
     path: str
     headers: list[tuple[str, str]]
     body: bytes
-    emulator: tuple[int, dict, bytes]
+    emulator: tuple[int, dict[str, Any], bytes]
 
 
 class Shadow:
@@ -115,10 +117,10 @@ class Shadow:
         region: str | None,
         log: Path,
         max_calls: int = DEFAULT_MAX,
-        endpoint_for=None,
-        verify=True,
-        session=None,
-    ):
+        endpoint_for: Callable[[str], str] | None = None,
+        verify: bool | str = True,
+        session: Any = None,
+    ) -> None:
         self.session = session or realaccount.session(profile, region)
         self.region = self.session.region_name
         self.log = log
@@ -133,10 +135,18 @@ class Shadow:
         self._thread = threading.Thread(target=self._work, name="awsemu-shadow", daemon=True)
         self._thread.start()
 
-    def account(self) -> dict:
-        return realaccount.client(self.session, "sts").get_caller_identity()
+    def account(self) -> dict[str, Any]:
+        return cast(dict[str, Any], realaccount.client(self.session, "sts").get_caller_identity())
 
-    def offer(self, call: dict, method: str, path: str, headers, body: bytes, emulator) -> bool:
+    def offer(
+        self,
+        call: dict[str, Any],
+        method: str,
+        path: str,
+        headers: list[tuple[str, str]],
+        body: bytes,
+        emulator: tuple[int, dict[str, Any], bytes],
+    ) -> bool:
         """Queue a call if it may be sent (a configuration read, under the limit)."""
         op = call.get("operation") or ""
         # GetParameter(s) pass the read-only guard without decryption; here the body isn't
@@ -169,7 +179,7 @@ class Shadow:
             self._endpoints[service] = realaccount.client(self.session, service).meta.endpoint_url
         return self._endpoints[service]
 
-    def send(self, job: Job) -> tuple[int, dict, bytes]:
+    def send(self, job: Job) -> tuple[int, dict[str, Any], bytes]:
         from botocore.auth import S3SigV4Auth, SigV4Auth
         from botocore.awsrequest import AWSRequest
         from botocore.httpsession import URLLib3Session

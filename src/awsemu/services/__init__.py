@@ -42,7 +42,7 @@ class Service:
     """boto3's name for the service; the key in ``overview --json`` and ``awsemu ui``."""
     label: str
     """What ``overview`` calls its resources: "SQS queues"."""
-    names: Callable[[Any], list]
+    names: Callable[[Any], list[Any]]
     """Names (or ARNs) of the service's main resources, from a boto3 client."""
     details: Callable[[int, str], Any] | None = None
     """``(port, name) -> data`` for ``awsemu ui`` (never secret values)."""
@@ -60,16 +60,16 @@ class Service:
     """The seed file's section for this service (``queues``), if it has one."""
     apply: Callable[..., None] | None = None
     """``(seed, port, report)``: create or update what ``seed_section`` lists; never deletes."""
-    export: Callable[..., list[dict]] | None = None
+    export: Callable[..., list[dict[str, Any]]] | None = None
     """``(port, opts: seed.ExportOptions) -> entries`` of ``seed_section`` from the emulator."""
-    seed_import: Callable[..., list[dict]] | None = None
+    seed_import: Callable[..., list[dict[str, Any]]] | None = None
     """``(session, opts: seed.ImportOptions) -> entries`` of ``seed_section`` from a real account."""
-    cost: Callable[[dict], list[tuple[str, float]]] | None = None
+    cost: Callable[[dict[str, Any]], list[tuple[str, float]]] | None = None
     """``call -> [(price key, units)]`` for a call in the proxy's log; ``[]`` when it's free."""
     missing: Mapping[str, str] = field(default_factory=dict)
     """``{hook: why}`` for each hook this service doesn't have."""
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
         if not self.arn:
             object.__setattr__(self, "arn", self.name)
         if not self.alias:
@@ -114,7 +114,7 @@ class Listing:
 
     service: str
     label: str
-    items: list
+    items: list[Any]
     error: str | None = None
     """Why the service couldn't be listed; the others still are."""
 
@@ -148,9 +148,9 @@ def get(name: str) -> Service:
     raise KeyError(name)
 
 
-def pages(c, op: str, key: str, field: str | None = None, cap: int | None = None, **kwargs) -> list:
+def pages(c: Any, op: str, key: str, field: str | None = None, cap: int | None = None, **kwargs: Any) -> list[Any]:
     """Every ``key`` item of a paginated call (``field`` of each, if given), up to ``cap``."""
-    out: list = []
+    out: list[Any] = []
     for page in c.get_paginator(op).paginate(**kwargs):
         out += [x[field] if field else x for x in page.get(key, [])]
         if cap is not None and len(out) >= cap:
@@ -158,15 +158,15 @@ def pages(c, op: str, key: str, field: str | None = None, cap: int | None = None
     return out
 
 
-def clean(resp: dict) -> dict:
+def clean(resp: dict[str, Any]) -> dict[str, Any]:
     """A boto3 response without its ``ResponseMetadata``."""
     return {k: v for k, v in resp.items() if k != "ResponseMetadata"}
 
 
-def names_snapshot(kind: str, lister: Callable[[Any], list]) -> Callable[[Any], Snapshot]:
+def names_snapshot(kind: str, lister: Callable[[Any], list[Any]]) -> Callable[[Any], Snapshot]:
     """A ``watch`` hook that only notices resources appearing and disappearing."""
 
-    def collect(c) -> Snapshot:
+    def collect(c: Any) -> Snapshot:
         return {(kind, n): None for n in lister(c)}
 
     return collect

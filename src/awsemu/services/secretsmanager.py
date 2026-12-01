@@ -3,28 +3,33 @@
 from __future__ import annotations
 
 import json
+from typing import Any, TYPE_CHECKING
 
 from .. import clients
 from .. import realaccount
 from .. import seed as seedlib
 from ..awserrors import client_error, is_error
 from . import COMPLETE_MAX, Service, clean, names_snapshot, pages
+from ..arns import Arn
+
+if TYPE_CHECKING:
+    from ..seeding import Report
 
 
-def secrets(c) -> list[str]:
+def secrets(c: Any) -> list[str]:
     return pages(c, "list_secrets", "SecretList", "Name")
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     # Metadata only: values stay hidden in the UI.
     return clean(clients.client("secretsmanager", port).describe_secret(SecretId=name))
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     return clean(clients.client("secretsmanager", port).describe_secret(SecretId=full))
 
 
-def apply(seed, port, report):
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     sm = clients.client("secretsmanager", port)
     for s in seed.section("secrets"):
         name = s["name"]
@@ -52,7 +57,7 @@ def apply(seed, port, report):
             report.add("secret", name, "failed", clients.describe_error(exc))
 
 
-def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     if not opts.include_secrets:
         return []
     sm = clients.client("secretsmanager", port)
@@ -75,7 +80,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     return secrets
 
 
-def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     """``secrets`` of a real account (read-only), for ``awsemu seed import``."""
     sm = realaccount.client(sess, "secretsmanager")
     secrets = []
@@ -90,7 +95,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
     return secrets
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     return [("secretsmanager.api", 1)]
 
 

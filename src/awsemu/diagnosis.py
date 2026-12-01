@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from . import __version__, _meta, envvars, fidelity, health, project, runtime, settings
 from .paths import emulator_settings_file
@@ -36,7 +36,7 @@ class Diagnosis:
     def problems(self) -> int:
         return sum(c.result == "fail" for c in self.checks)
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return {"ok": self.problems == 0, "problems": self.problems, "checks": [asdict(c) for c in self.checks]}
 
 
@@ -44,7 +44,7 @@ def run(port: int) -> Diagnosis:
     """Every check, in the order doctor shows them."""
     diag = Diagnosis()
 
-    def add(name, ok, detail, fix=None, warn_only=False):
+    def add(name: str, ok: bool | None, detail: str, fix: str | None = None, warn_only: bool = False) -> None:
         result: Literal["ok", "warn", "fail"] = "ok" if ok is True else "warn" if warn_only or ok is None else "fail"
         diag.checks.append(Check(name, result, detail, fix if result != "ok" else None))
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any, TYPE_CHECKING
 
 from .. import clients
 from .. import realaccount
@@ -10,6 +11,10 @@ from .. import seed as seedlib
 from ..grants import arn, ensure_service_role
 from ..awserrors import client_error, is_error
 from . import COMPLETE_MAX, Service, clean, names_snapshot, pages
+from ..arns import Arn
+
+if TYPE_CHECKING:
+    from ..seeding import Report
 
 
 DEFAULT_ROLE_NAME = "awsemu-sfn-role"
@@ -19,25 +24,25 @@ def machine_arn(name: str) -> str:
     return name if name.startswith("arn:") else arn("states", f"stateMachine:{name}")
 
 
-def machines(c) -> list[str]:
+def machines(c: Any) -> list[str]:
     return pages(c, "list_state_machines", "stateMachines", "name")
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     s = clients.client("stepfunctions", port)
     machine = clean(s.describe_state_machine(stateMachineArn=machine_arn(name)))
     runs = s.list_executions(stateMachineArn=machine_arn(name), maxResults=10).get("executions", [])
     return {"StateMachine": machine, "Recent executions": runs}
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     s = clients.client("stepfunctions", port)
     if a.kind == "execution":
         return clean(s.describe_execution(executionArn=full))
     return clean(s.describe_state_machine(stateMachineArn=full))
 
 
-def apply(seed, port, report):
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     sf = clients.client("stepfunctions", port)
     for sm in seed.section("state_machines"):
         name = sm["name"]
@@ -77,7 +82,7 @@ def apply(seed, port, report):
             report.add("state_machine", name, "failed", clients.describe_error(exc))
 
 
-def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     sf = clients.client("stepfunctions", port)
     machines = []
     for page in sf.get_paginator("list_state_machines").paginate():
@@ -90,7 +95,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     return machines
 
 
-def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     """``state_machines`` of a real account (read-only), for ``awsemu seed import``."""
     sf = realaccount.client(sess, "stepfunctions")
     machines = []
@@ -109,7 +114,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
     return machines
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     """One state transition per execution started (real workflows have more)."""
     return [("stepfunctions.transition", 1)] if call["operation"] in ("StartExecution", "StartSyncExecution") else []
 

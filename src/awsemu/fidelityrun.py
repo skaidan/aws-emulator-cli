@@ -22,9 +22,10 @@ import socket
 import subprocess
 import tempfile
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal, cast
+from typing import Any, Literal, cast
 
 from .paths import cli_root
 from . import errors
@@ -109,15 +110,15 @@ class TestResult:
             self.agrees,
         )
 
-    def as_dict(self) -> dict:
-        return dump(self.outcome())
+    def as_dict(self) -> dict[str, Any]:
+        return cast(dict[str, Any], dump(self.outcome()))
 
 
 @dataclass
 class Suite:
     root: Path
     ref: str
-    manifest: list[dict] = field(default_factory=list)
+    manifest: list[dict[str, Any]] = field(default_factory=list)
 
 
 def _env(extra: dict[str, str] | None = None) -> dict[str, str]:
@@ -164,7 +165,7 @@ def local_suite(root: Path, ref: str | None = None) -> Suite:
     return Suite(root, ref or root.name, rows)
 
 
-def select(s: Suite, services: list[str], tests: list[str]) -> list[dict]:
+def select(s: Suite, services: list[str], tests: list[str]) -> list[dict[str, Any]]:
     """Manifest rows for SERVICES (a cross-service test counts for each of its services) and --test IDs."""
     rows = []
     wanted = {x.lower() for x in services}
@@ -191,7 +192,7 @@ def uv() -> str:
     return found
 
 
-def prepare(s: Suite, paths: list[str], log) -> None:
+def prepare(s: Suite, paths: list[str], log: Callable[[str], None]) -> None:
     """``uv sync``, with the test packages when the selected tests need them."""
     tool = uv()
     marker = s.root / ".awsemu-synced"
@@ -228,7 +229,7 @@ def _sync(tool: str, root: Path, extra: list[str]) -> None:
 def _free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
-        return sock.getsockname()[1]
+        return cast(int, sock.getsockname()[1])
 
 
 class Emulator:
@@ -238,7 +239,7 @@ class Emulator:
         self.command = command
         self.telemetry_off = telemetry_off
 
-    def __enter__(self):
+    def __enter__(self) -> Emulator:
         self.home = Path(tempfile.mkdtemp(prefix="awsemu-fidelity-"))
         self.port = _free_port()
         args = [*self.command, "-p", str(self.port)]
@@ -273,7 +274,7 @@ class Emulator:
     def endpoint(self) -> str:
         return f"https://127.0.0.1:{self.port}"
 
-    def __exit__(self, *exc):
+    def __exit__(self, *exc: Any) -> None:
         if self.proc.poll() is None:
             self.proc.terminate()
             try:
@@ -285,7 +286,7 @@ class Emulator:
         shutil.rmtree(self.home, ignore_errors=True)
 
 
-def run_one(s: Suite, row: dict, emulator_command: list[str], published: dict[str, str]) -> TestResult:
+def run_one(s: Suite, row: dict[str, Any], emulator_command: list[str], published: dict[str, str]) -> TestResult:
     tool = uv()
     with Emulator(emulator_command) as emu:
         report = emu.home / "report.json"
@@ -329,7 +330,7 @@ def run_one(s: Suite, row: dict, emulator_command: list[str], published: dict[st
     )
 
 
-def published_outcomes(scores: dict) -> dict[str, str]:
+def published_outcomes(scores: dict[str, Any]) -> dict[str, str]:
     return {
         u["unitId"]: u["outcome"]
         for u in scores.get("units", [])

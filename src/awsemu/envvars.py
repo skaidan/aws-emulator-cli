@@ -8,6 +8,7 @@ from __future__ import annotations
 import os
 import shlex
 from collections.abc import Iterable, Mapping
+from pathlib import Path
 
 from .paths import REGION, InstanceFiles
 
@@ -30,7 +31,7 @@ SHELLS = ("bash", "zsh", "fish", "powershell", "dotenv")
 EXTRAS = ("node", "java", "rust", "dotnet")
 
 
-def java_tool_options(current: str, truststore, password: str | None = None) -> str:
+def java_tool_options(current: str, truststore: str | Path, password: str | None = None) -> str:
     """Your JAVA_TOOL_OPTIONS (proxy settings, memory...) with our truststore instead of
     any other one (see awsemu.javatrust: it keeps trusting what Java trusted)."""
     kept = [o for o in shlex.split(current) if not o.startswith("-Djavax.net.ssl.trustStore")]
@@ -149,7 +150,7 @@ def detect_shell() -> str:
     return name if name in ("bash", "zsh", "fish") else "bash"
 
 
-def sdk_env(port: int, use_proxy: bool | None, extras) -> tuple[dict[str, str], list[str]]:
+def sdk_env(port: int, use_proxy: bool | None, extras: Iterable[str]) -> tuple[dict[str, str], list[str]]:
     """Variables that send the SDKs to the proxy, when asked (or set up in the project), and warnings to show.
 
     The proxy module (and its TLS/HTTP imports) is only loaded once a proxy is actually involved.

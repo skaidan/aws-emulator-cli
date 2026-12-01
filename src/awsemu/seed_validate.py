@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import difflib
+from collections.abc import Iterator
 from typing import Any
 
 from .seed_schema import (
@@ -19,7 +20,9 @@ from .seed_schema import (
 )
 
 
-def _node_lines(node, path: tuple = (), out: dict | None = None) -> dict[tuple, int]:
+def _node_lines(
+    node: Any, path: tuple[Any, ...] = (), out: dict[tuple[Any, ...], int] | None = None
+) -> dict[tuple[Any, ...], int]:
     """Map each path (keys / indexes) to the 1-based line where its value starts."""
     import yaml  # here, not at the top: the service registry imports this module
 
@@ -37,11 +40,11 @@ def _node_lines(node, path: tuple = (), out: dict | None = None) -> dict[tuple, 
 
 
 class _V:
-    def __init__(self, lines: dict[tuple, int]):
+    def __init__(self, lines: dict[tuple[Any, ...], int]):
         self.lines = lines
         self.problems: list[Problem] = []
 
-    def add(self, path: tuple, message: str) -> None:
+    def add(self, path: tuple[Any, ...], message: str) -> None:
         line = None
         for i in range(len(path), -1, -1):  # closest known line
             if path[:i] in self.lines:
@@ -49,14 +52,16 @@ class _V:
                 break
         self.problems.append(Problem(line, _fmt_path(path), message))
 
-    def keys(self, obj: dict, allowed: set[str], path: tuple) -> None:
+    def keys(self, obj: dict[str, Any], allowed: set[str], path: tuple[Any, ...]) -> None:
         for key in obj:
             if key not in allowed:
                 hint = difflib.get_close_matches(str(key), sorted(allowed), n=1)
                 extra = f" (did you mean '{hint[0]}'?)" if hint else f" (allowed: {', '.join(sorted(allowed))})"
                 self.add(path + (key,), f"unknown field{extra}")
 
-    def type(self, obj: dict, key: str, kinds, path: tuple, what: str) -> bool:
+    def type(
+        self, obj: dict[str, Any], key: str, kinds: type | tuple[type, ...], path: tuple[Any, ...], what: str
+    ) -> bool:
         if (
             key in obj
             and not isinstance(obj[key], kinds)
@@ -66,7 +71,7 @@ class _V:
             return False
         return True
 
-    def name(self, obj: dict, path: tuple, seen: dict[str, tuple]) -> str | None:
+    def name(self, obj: dict[str, Any], path: tuple[Any, ...], seen: dict[str, tuple[Any, ...]]) -> str | None:
         name = obj.get("name")
         if not isinstance(name, str) or not name:
             self.add(path + ("name",) if "name" in obj else path, "a non-empty 'name' is required")
@@ -77,7 +82,7 @@ class _V:
         return name
 
 
-def _key_spec(value) -> tuple[str, str] | None:
+def _key_spec(value: Any) -> tuple[str, str] | None:
     if not isinstance(value, str) or not value:
         return None
     name, _, kind = value.partition(":")
@@ -85,7 +90,7 @@ def _key_spec(value) -> tuple[str, str] | None:
     return (name, kind) if name and kind in KEY_TYPES else None
 
 
-def _validate(data: Any, lines: dict[tuple, int], seed: Seed) -> list[Problem]:
+def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[Problem]:
     v = _V(lines)
     if data is None:
         return [Problem(None, "", "the file is empty")]
@@ -99,7 +104,7 @@ def _validate(data: Any, lines: dict[tuple, int], seed: Seed) -> list[Problem]:
             v.add((section,), "must be a list")
             data[section] = []
 
-    def items(section):
+    def items(section: str) -> Iterator[tuple[tuple[Any, ...], dict[str, Any]]]:
         for i, obj in enumerate(data.get(section) or []):
             path = (section, i)
             if not isinstance(obj, dict):
@@ -109,7 +114,7 @@ def _validate(data: Any, lines: dict[tuple, int], seed: Seed) -> list[Problem]:
             yield path, obj
 
     # buckets
-    seen: dict[str, tuple] = {}
+    seen: dict[str, tuple[Any, ...]] = {}
     for path, b in items("buckets"):
         v.name(b, path, seen)
         if v.type(b, "objects", list, path, "a list"):
@@ -132,7 +137,7 @@ def _validate(data: Any, lines: dict[tuple, int], seed: Seed) -> list[Problem]:
                         v.add(op + ("from",), f"'{o['from']}' not found (relative to the seed file)")
 
     # queues
-    queue_names: dict[str, tuple] = {}
+    queue_names: dict[str, tuple[Any, ...]] = {}
     queues = list(items("queues"))
     for path, q in queues:
         name = v.name(q, path, queue_names)
@@ -237,7 +242,7 @@ def _validate(data: Any, lines: dict[tuple, int], seed: Seed) -> list[Problem]:
         v.type(p, "description", str, path, "text")
 
     # streams
-    stream_names: dict[str, tuple] = {}
+    stream_names: dict[str, tuple[Any, ...]] = {}
     for path, st in items("streams"):
         v.name(st, path, stream_names)
         if v.type(st, "shards", int, path, "a whole number") and "shards" in st and not 1 <= st["shards"] <= 500:
@@ -249,7 +254,7 @@ def _validate(data: Any, lines: dict[tuple, int], seed: Seed) -> list[Problem]:
         ):
             v.add(path + ("retention_hours",), "must be between 24 and 8760 (AWS limits)")
 
-    def known(kind: str, name: str, where: tuple) -> None:
+    def known(kind: str, name: str, where: tuple[Any, ...]) -> None:
         pools = {
             "sqs": queue_names,
             "kinesis": stream_names,
@@ -262,11 +267,11 @@ def _validate(data: Any, lines: dict[tuple, int], seed: Seed) -> list[Problem]:
                 f"{_fmt_path(where)}: '{name}' isn't in this seed; it must already exist when you apply it"
             )
 
-    topic_names: dict[str, tuple] = {
+    topic_names: dict[str, tuple[Any, ...]] = {
         t["name"]: () for t in data.get("topics") or [] if isinstance(t, dict) and isinstance(t.get("name"), str)
     }
-    function_names: dict[str, tuple] = {}
-    machine_names: dict[str, tuple] = {}
+    function_names: dict[str, tuple[Any, ...]] = {}
+    machine_names: dict[str, tuple[Any, ...]] = {}
 
     # functions
     functions = list(items("functions"))

@@ -24,8 +24,8 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from typing import Any, TextIO
 from urllib.parse import urlsplit
 
 from . import __version__
@@ -122,7 +122,7 @@ class Tool:
     title: str
     description: str
     properties: dict[str, Any]
-    run: Callable[[Server, dict], tuple[list[str], bool]]  # -> (awsemu args, parse JSON)
+    run: Callable[[Server, dict[str, Any]], tuple[list[str], bool]]  # -> (awsemu args, parse JSON)
     required: list[str] = field(default_factory=list)
     read_only: bool = True
     destructive: bool = False
@@ -130,7 +130,7 @@ class Tool:
     timeout: float = 120
     ok_codes: tuple[int, ...] = (0,)  # exit codes that aren't an error
 
-    def spec(self) -> dict:
+    def spec(self) -> dict[str, Any]:
         return {
             "name": self.name,
             "title": self.title,
@@ -151,19 +151,19 @@ class Tool:
         }
 
 
-def _str(desc: str, **extra) -> dict:
+def _str(desc: str, **extra: Any) -> dict[str, Any]:
     return {"type": "string", "description": desc, **extra}
 
 
-def _int(desc: str, **extra) -> dict:
+def _int(desc: str, **extra: Any) -> dict[str, Any]:
     return {"type": "integer", "description": desc, **extra}
 
 
-def _bool(desc: str) -> dict:
+def _bool(desc: str) -> dict[str, Any]:
     return {"type": "boolean", "description": desc}
 
 
-def _proxy_faults(_s, a):
+def _proxy_faults(_s: Server, a: dict[str, Any]) -> tuple[list[str], bool]:
     action = a.get("action", "list")
     rules = list(a.get("rules") or [])
     if action == "list":
@@ -175,7 +175,7 @@ def _proxy_faults(_s, a):
     return ["proxy", "faults", action, *rules], False
 
 
-def _env(_s, a):
+def _env(_s: Server, a: dict[str, Any]) -> tuple[list[str], bool]:
     args = ["env", "--shell", "dotenv"]
     for sdk in a.get("sdk") or []:
         args += ["--sdk", sdk]
@@ -391,7 +391,12 @@ BY_NAME = {t.name: t for t in TOOLS}
 
 
 class Server:
-    def __init__(self, port: int, cwd: Path | None = None, runner=None):
+    def __init__(
+        self,
+        port: int,
+        cwd: Path | None = None,
+        runner: Callable[[list[str], float], tuple[int, str, str]] | None = None,
+    ):
         self.port = port
         self.cwd = cwd or Path.cwd()
         self._runner = runner or self._run_awsemu
@@ -409,7 +414,7 @@ class Server:
             return 124, "", f"timed out after {timeout:.0f} s"
         return done.returncode, done.stdout, done.stderr
 
-    def call_tool(self, name: str, arguments: dict) -> dict:
+    def call_tool(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         tool = BY_NAME.get(name)
         if tool is None:
             raise KeyError(name)
@@ -440,7 +445,7 @@ class Server:
 
     # -- JSON-RPC
 
-    def handle(self, message: dict) -> dict | None:
+    def handle(self, message: dict[str, Any]) -> dict[str, Any] | None:
         method, mid = message.get("method"), message.get("id")
         params = message.get("params") or {}
         if mid is None:  # a notification: nothing to answer
@@ -472,14 +477,14 @@ class Server:
             return _error(mid, -32603, f"internal error: {exc}")
         return {"jsonrpc": "2.0", "id": mid, "result": result}
 
-    def serve(self, stdin=None, stdout=None) -> None:
+    def serve(self, stdin: Iterable[str] | None = None, stdout: TextIO | None = None) -> None:
         stdin = stdin or sys.stdin
         stdout = stdout or sys.stdout
         for line in stdin:
             line = line.strip()
             if not line:
                 continue
-            reply: dict | None
+            reply: dict[str, Any] | None
             try:
                 message = json.loads(line)
             except ValueError:
@@ -497,12 +502,12 @@ class Server:
                 stdout.flush()
 
 
-def _result(text: str, structured: dict | None, error: bool = False) -> dict:
-    out: dict = {"content": [{"type": "text", "text": text}], "isError": error}
+def _result(text: str, structured: dict[str, Any] | None, error: bool = False) -> dict[str, Any]:
+    out: dict[str, Any] = {"content": [{"type": "text", "text": text}], "isError": error}
     if structured is not None:
         out["structuredContent"] = structured
     return out
 
 
-def _error(mid, code: int, message: str) -> dict:
+def _error(mid: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": mid, "error": {"code": code, "message": message}}

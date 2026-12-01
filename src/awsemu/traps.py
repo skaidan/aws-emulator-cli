@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import configparser
 import os
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -39,7 +40,7 @@ class Finding:
     fix: str
 
 
-def _local_endpoint(env) -> tuple[str, str, int | None] | None:
+def _local_endpoint(env: Mapping[str, str]) -> tuple[str, str | None, int | None] | None:
     value = env.get("AWS_ENDPOINT_URL")
     if not value:
         return None
@@ -49,7 +50,7 @@ def _local_endpoint(env) -> tuple[str, str, int | None] | None:
     return url.scheme, url.hostname, url.port
 
 
-def endpoint(env, answers) -> list[Finding]:
+def endpoint(env: Mapping[str, str], answers: Callable[[int], str | None]) -> list[Finding]:
     """``AWS_ENDPOINT_URL`` problems. ``answers(port) -> str|None`` names what listens there."""
     found = _local_endpoint(env)
     if not found:
@@ -87,7 +88,7 @@ def endpoint(env, answers) -> list[Finding]:
     return out
 
 
-def ca_bundle(env, answers) -> list[Finding]:
+def ca_bundle(env: Mapping[str, str], answers: Callable[[int], str | None]) -> list[Finding]:
     """An ``AWS_CA_BUNDLE`` that can't verify the endpoint in use."""
     value = env.get("AWS_CA_BUNDLE")
     local = _local_endpoint(env)
@@ -133,7 +134,7 @@ def ca_bundle(env, answers) -> list[Finding]:
     return []
 
 
-def proxies(env) -> list[Finding]:
+def proxies(env: Mapping[str, str]) -> list[Finding]:
     """An HTTP(S) proxy without an exception for 127.0.0.1."""
     set_vars = [v for v in PROXY_VARS if env.get(v)]
     if not set_vars:
@@ -152,7 +153,7 @@ def proxies(env) -> list[Finding]:
     ]
 
 
-def no_proxy_value(env) -> str | None:
+def no_proxy_value(env: Mapping[str, str]) -> str | None:
     """``NO_PROXY`` with 127.0.0.1 and localhost added, if a proxy is set; else None."""
     if not any(env.get(v) for v in PROXY_VARS):
         return None
@@ -164,7 +165,7 @@ def no_proxy_value(env) -> str | None:
     return ",".join(entries)
 
 
-def hidden_config(env, home: Path | None = None) -> list[Finding]:
+def hidden_config(env: Mapping[str, str], home: Path | None = None) -> list[Finding]:
     """Settings of your own ~/.aws/config that don't apply while AWS_CONFIG_FILE is the emulator's."""
     own = env.get("AWS_CONFIG_FILE")
     try:
@@ -192,7 +193,12 @@ def hidden_config(env, home: Path | None = None) -> list[Finding]:
     return [Finding("your aws config", f"{path} [default] sets {', '.join(keys)}", fix)]
 
 
-def all_findings(port: int, env=None, answers=None, home: Path | None = None) -> list[Finding]:
+def all_findings(
+    port: int,
+    env: Mapping[str, str] | None = None,
+    answers: Callable[[int], str | None] | None = None,
+    home: Path | None = None,
+) -> list[Finding]:
     env = os.environ if env is None else env
     answers = answers or listening
     return [*endpoint(env, answers), *ca_bundle(env, answers), *proxies(env), *hidden_config(env, home)]

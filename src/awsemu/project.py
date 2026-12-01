@@ -22,11 +22,14 @@ from __future__ import annotations
 import difflib
 import os
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
 import tomllib
+from typing import Any, cast
+
 from . import errors
 from .paths import DEFAULT_PORT
 
@@ -35,7 +38,7 @@ VERSION_RE = re.compile(r"^v?\d+\.\d+\.\d+$")
 MODES = ("auto", "native", "docker")
 SDKS = ("node", "java", "rust", "dotnet")
 
-TYPES: dict[str, tuple] = {
+TYPES: dict[str, tuple[Any, ...]] = {
     "port": (int,),
     "mode": (str,),
     "auth": (bool,),
@@ -99,7 +102,7 @@ class Project:
         return self.path.parent
 
 
-def _read(path: Path) -> dict | None:
+def _read(path: Path) -> dict[str, Any] | None:
     """The settings table in ``path``, or None if this file has none."""
     try:
         with path.open("rb") as fh:
@@ -107,7 +110,7 @@ def _read(path: Path) -> dict | None:
     except tomllib.TOMLDecodeError as exc:
         raise ProjectError(f"{path}: invalid TOML: {exc}") from exc
     if path.name == "pyproject.toml":
-        return data.get("tool", {}).get("awsemu")
+        return cast(dict[str, Any] | None, data.get("tool", {}).get("awsemu"))
     return data
 
 
@@ -243,7 +246,7 @@ def set_value(key: str, value: str, path: Path | None = None) -> Path:
     return path
 
 
-def sdk_extras(extras=()) -> list[str]:
+def sdk_extras(extras: Iterable[str] = ()) -> list[str]:
     """The ``--sdk`` values given, or the project's ``sdk`` list when none were."""
     if extras:
         return list(extras)

@@ -84,7 +84,7 @@ class Call:
     bytes_in: int = 0
     bytes_out: int = 0
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -116,11 +116,11 @@ class _Tables:
 
 
 _tables: _Tables | None = None
-_rest: dict[str, list[tuple]] = {}
+_rest: dict[str, list[tuple[Any, ...]]] = {}
 _lock = threading.Lock()
 
 
-def _loader():
+def _loader() -> Any:
     import botocore.session
 
     return botocore.session.get_session().get_component("data_loader")
@@ -165,7 +165,7 @@ def tables() -> _Tables:
         return t
 
 
-def _rest_ops(service: str) -> list[tuple]:
+def _rest_ops(service: str) -> list[tuple[Any, ...]]:
     """``(method, regex, requirements, specificity, operation)`` for each operation of a REST service.
 
     Requirements are ``(where, name, value)``: literal query parameters of the URI
@@ -215,7 +215,7 @@ def _rest_ops(service: str) -> list[tuple]:
 
 def _match_rest(
     service: str, method: str, path: str, query: dict[str, str], headers: dict[str, str]
-) -> tuple[str, dict] | None:
+) -> tuple[str, dict[str, Any]] | None:
     try:
         ops = _rest_ops(service)
     except Exception:  # no model for this service
@@ -247,7 +247,7 @@ def _short(value: str) -> str:
     return value
 
 
-def _resource(params: dict) -> str:
+def _resource(params: dict[str, Any]) -> str:
     if "Bucket" in params and params.get("Key"):
         return f"{params['Bucket']}/{params['Key']}"
     for key in RESOURCE_KEYS:

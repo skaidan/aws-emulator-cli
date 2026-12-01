@@ -26,6 +26,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, cast
 
 from ._service_names import BOTO_TO_SCORE
 from .paths import cli_root
@@ -95,7 +96,7 @@ def _get(
             data = resp.read()
             if resp.headers.get("Content-Encoding") == "gzip":
                 data = gzip.decompress(data)
-            return data
+            return cast(bytes, data)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             raise FidelityError(f"not found: {url}") from exc
@@ -110,7 +111,7 @@ def cache_dir() -> Path:
     return cli_root() / "fidelity"
 
 
-def fetch(release: str = "latest", refresh: bool = False) -> tuple[str, dict]:
+def fetch(release: str = "latest", refresh: bool = False) -> tuple[str, dict[str, Any]]:
     """Return ``(tag, scores)`` for a release, downloading once and caching by tag."""
     tag = tag_for(release)
     if tag != "latest" and not refresh:
@@ -157,7 +158,7 @@ def parse_suite_version(body: str) -> str | None:
     return None
 
 
-def _save_release_info(tag: str, meta: dict) -> None:
+def _save_release_info(tag: str, meta: dict[str, Any]) -> None:
     info = {"tag": tag, "published_at": meta.get("published_at"), "suite": parse_suite_version(meta.get("body") or "")}
     cache_dir().mkdir(parents=True, exist_ok=True)
     (cache_dir() / f"{tag}.release.json").write_text(json.dumps(info), encoding="utf-8")
@@ -167,7 +168,7 @@ def suite_version(tag: str) -> str | None:
     """Fidelity tests version for a release fetched earlier (None if unknown)."""
     path = cache_dir() / f"{tag}.release.json"
     try:
-        return json.loads(path.read_text(encoding="utf-8")).get("suite")
+        return cast(str | None, json.loads(path.read_text(encoding="utf-8")).get("suite"))
     except (OSError, ValueError):
         return None
 
@@ -178,7 +179,7 @@ def list_releases(limit: int = 30) -> list[str]:
     return [r["tag_name"] for r in data if not r.get("draft")][:limit]
 
 
-def _load_gz(data: bytes) -> dict:
+def _load_gz(data: bytes) -> dict[str, Any]:
     try:
         scores = json.loads(gzip.decompress(data))
     except (OSError, ValueError) as exc:
@@ -208,14 +209,14 @@ class ServiceScore:
     total: int = 0
     multi_passed: int = 0
     multi_total: int = 0
-    failures: list[dict] = field(default_factory=list)
+    failures: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def percent(self) -> float | None:
         return 100.0 * self.passed / self.total if self.total else None
 
 
-def summarize(scores: dict) -> dict[str, ServiceScore]:
+def summarize(scores: dict[str, Any]) -> dict[str, ServiceScore]:
     out: dict[str, ServiceScore] = {}
     for unit in scores.get("units", []):
         outcome = unit.get("outcome")
@@ -263,11 +264,11 @@ def match_services(wanted: list[str], available: list[str]) -> tuple[list[str], 
     return list(dict.fromkeys(found)), unknown
 
 
-def describe_failure(unit: dict) -> dict[str, str]:
+def describe_failure(unit: dict[str, Any]) -> dict[str, str]:
     d = unit.get("detail") or {}
     expected, actual = d.get("expected") or {}, d.get("actual") or {}
 
-    def fmt(x: dict) -> str:
+    def fmt(x: dict[str, Any]) -> str:
         parts = [str(x[k]) for k in ("status", "errorCode") if x.get(k) is not None]
         return " ".join(parts) or (json.dumps(x)[:60] if x else "")
 
@@ -308,7 +309,7 @@ class ServiceChange:
         )
 
 
-def _outcomes(scores: dict) -> dict[str, tuple[str, list[str]]]:
+def _outcomes(scores: dict[str, Any]) -> dict[str, tuple[str, list[str]]]:
     out = {}
     for unit in scores.get("units", []):
         if unit.get("outcome") in ("pass", "fail"):
@@ -317,7 +318,7 @@ def _outcomes(scores: dict) -> dict[str, tuple[str, list[str]]]:
     return out
 
 
-def compare(before: dict, after: dict) -> dict[str, ServiceChange]:
+def compare(before: dict[str, Any], after: dict[str, Any]) -> dict[str, ServiceChange]:
     """Per service, what changed between two scores files (test by test, by unitId)."""
     a, b = _outcomes(before), _outcomes(after)
     sa, sb = summarize(before), summarize(after)
@@ -349,7 +350,7 @@ def compare(before: dict, after: dict) -> dict[str, ServiceChange]:
     return changes
 
 
-def pick_release(release: str | None, refresh: bool = False) -> tuple[str, dict, str | None]:
+def pick_release(release: str | None, refresh: bool = False) -> tuple[str, dict[str, Any], str | None]:
     """``(tag, scores, installed)``: --release, else the project's pin, else installed, else latest."""
     from . import project
 

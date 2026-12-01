@@ -11,6 +11,7 @@ import shutil
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any, cast
 
 from . import __version__, errors, services
 from . import seed as seedlib
@@ -59,9 +60,9 @@ def apply(seed: seedlib.Seed, port: int, say: Callable[[str], None] | None = Non
 
 def export(
     port: int, sections: set[str], objects_dir: Path | None, out_dir: Path, include_secrets: bool
-) -> tuple[dict, list[str]]:
+) -> tuple[dict[str, Any], list[str]]:
     """The emulator's ``sections`` as seed data, and notes on what was left out."""
-    data: dict = {"version": seedlib.VERSION}
+    data: dict[str, Any] = {"version": seedlib.VERSION}
     opts = seedlib.ExportOptions(objects_dir, out_dir, include_secrets)
     by_section = services.seed_sections()
     for section in seedlib.SECTIONS:
@@ -86,7 +87,7 @@ class SavedSnapshot:
     """Whether it holds secret values in plain text."""
     path: str = ""
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -94,9 +95,9 @@ def snapshots_dir() -> Path:
     return cli_root() / "snapshots"
 
 
-def snapshot_meta(folder: Path) -> dict:
+def snapshot_meta(folder: Path) -> dict[str, Any]:
     try:
-        return json.loads((folder / "snapshot.json").read_text(encoding="utf-8"))
+        return cast(dict[str, Any], json.loads((folder / "snapshot.json").read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return {}
 

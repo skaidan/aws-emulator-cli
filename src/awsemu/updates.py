@@ -13,6 +13,7 @@ import os
 import re
 import sys
 import time
+from pathlib import Path
 from dataclasses import dataclass
 
 from . import __version__, _meta
@@ -44,7 +45,7 @@ class Latest:
     notified_at: float = 0.0
 
 
-def _path():
+def _path() -> Path:
     return cli_root() / "updates.json"
 
 

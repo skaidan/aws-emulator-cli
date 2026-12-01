@@ -195,7 +195,8 @@ Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,16
 
 **Quality**
 
-- ⬜ mypy `strict` on the core and the adapters; coverage target from 65% to 80%.
+- ✅ mypy `strict` on the core and the adapters (`strict = true` in pyproject; the presentation layer — Click commands, Rich UI — keeps the old level through an override, since Click's decorators are untyped)
+- ⬜ coverage target from 65% to 80%.
 - ⬜ Property-based tests (Hypothesis) for the parsers: fault rules, durations, seeds and redaction.
 - ⬜ Mutation testing (mutmut) on the core once, to find tests that don't really check anything.
 - ✅ An architecture test (import-linter, `lint-imports` in CI) that stops the core importing Click or Rich, and commands importing each other. The command-to-command exceptions left are listed in `pyproject.toml`, to remove with **Layers**.

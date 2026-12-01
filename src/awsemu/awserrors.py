@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 
 def error_code(exc: Exception) -> str:
     """The AWS error code of a botocore error (or the class name)."""
@@ -21,7 +23,7 @@ def client_error() -> type[Exception]:
     """
     from botocore.exceptions import ClientError
 
-    return ClientError
+    return cast(type[Exception], ClientError)
 
 
 def is_error(exc: Exception, *codes: str) -> bool:

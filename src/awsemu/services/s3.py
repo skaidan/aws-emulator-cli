@@ -4,23 +4,28 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import Any, TYPE_CHECKING
 
 from .. import clients
 from .. import realaccount
 from .. import seed as seedlib
 from ..awserrors import client_error, is_error
 from . import COMPLETE_MAX, Service, Snapshot, clean, pages
+from ..arns import Arn
+
+if TYPE_CHECKING:
+    from ..seeding import Report
 
 UI_OBJECTS = 50  # objects shown by `awsemu ui`
 WATCH_CAP = 1000  # objects counted per bucket by `awsemu watch`
 PAGING = {"PageSize": 1000}  # sends MaxBuckets, so ListBuckets returns a token
 
 
-def buckets(c) -> list[str]:
+def buckets(c: Any) -> list[str]:
     return pages(c, "list_buckets", "Buckets", "Name", PaginationConfig=PAGING)
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     s3 = clients.client("s3", port)
     resp = s3.list_objects_v2(Bucket=name, MaxKeys=UI_OBJECTS)
     objects = [
@@ -30,7 +35,7 @@ def details(port, name):
     return {"Bucket": name, f"Objects (first {UI_OBJECTS})": objects, "More": bool(resp.get("IsTruncated"))}
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     bucket, _, key = a.resource.partition("/")
     s3 = clients.client("s3", port)
     if key:
@@ -40,7 +45,7 @@ def describe(a, port, full):
     return {"Bucket": bucket, "Objects (first 1000)": count, **clean(s3.get_bucket_location(Bucket=bucket))}
 
 
-def watch(c) -> Snapshot:
+def watch(c: Any) -> Snapshot:
     out: Snapshot = {}
     for b in pages(c, "list_buckets", "Buckets", PaginationConfig=PAGING):
         try:
@@ -51,7 +56,7 @@ def watch(c) -> Snapshot:
     return out
 
 
-def s3_paths(c, incomplete: str) -> list[str]:
+def s3_paths(c: Any, incomplete: str) -> list[str]:
     scheme = "s3://" if incomplete.startswith("s3://") else ""
     text = incomplete[len(scheme) :]
     if "/" not in text:
@@ -65,7 +70,7 @@ def s3_paths(c, incomplete: str) -> list[str]:
 INLINE_LIMIT = 64 * 1024
 
 
-def apply(seed, port, report):
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     s3 = clients.client("s3", port)
     for b in seed.section("buckets"):
         name = b["name"]
@@ -93,11 +98,11 @@ def apply(seed, port, report):
             report.add("bucket", name, "failed", clients.describe_error(exc))
 
 
-def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     s3 = clients.client("s3", port)
     buckets = []
     for b in pages(s3, "list_buckets", "Buckets", PaginationConfig=PAGING):
-        entry: dict = {"name": b["Name"]}
+        entry: dict[str, Any] = {"name": b["Name"]}
         objects = []
         for page in s3.get_paginator("list_objects_v2").paginate(Bucket=b["Name"]):
             for o in page.get("Contents", []):
@@ -124,7 +129,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     return buckets
 
 
-def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     """``buckets`` of a real account (read-only), for ``awsemu seed import``."""
     s3 = realaccount.client(sess, "s3")
     buckets = []
@@ -157,7 +162,7 @@ PUT_CLASS = {  # billed like PUT; every other request like GET
 }
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     op = call["operation"]
     if op in FREE_OPERATIONS:
         return []
