@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 from decimal import Decimal
-from typing import Any
+from typing import Any, TYPE_CHECKING
 
 
 from .. import clients, errors
@@ -13,6 +13,10 @@ from .. import realaccount
 from .. import seed as seedlib
 from ..awserrors import client_error, is_error
 from . import COMPLETE_MAX, Service, Snapshot, pages
+from ..arns import Arn
+
+if TYPE_CHECKING:
+    from ..seeding import Report
 
 UI_ITEMS = 20  # items shown by `awsemu ui`
 WATCH_CAP = 10000  # items counted per table by `awsemu watch`
@@ -21,7 +25,7 @@ WATCH_CAP = 10000  # items counted per table by `awsemu watch`
 # Plain JSON <-> DynamoDB's attribute-value format.
 
 
-def to_attr(value: Any) -> dict:
+def to_attr(value: Any) -> dict[str, Any]:
     if value is None:
         return {"NULL": True}
     if isinstance(value, bool):
@@ -46,18 +50,18 @@ def to_attr(value: Any) -> dict:
     raise TypeError(f"can't store {type(value).__name__} in DynamoDB")
 
 
-def to_item(data: dict) -> dict:
+def to_item(data: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise errors.UsageError("an item must be a JSON object")
     return {k: to_attr(v) for k, v in data.items()}
 
 
-def _num(text: str):
+def _num(text: str) -> int | float:
     d = Decimal(text)
     return int(d) if d == d.to_integral_value() and "e" not in text.lower() and "." not in text else float(d)
 
 
-def from_attr(attr: dict) -> Any:
+def from_attr(attr: dict[str, Any]) -> Any:
     ((kind, value),) = attr.items()
     if kind == "S":
         return value
@@ -82,13 +86,13 @@ def from_attr(attr: dict) -> Any:
     raise ValueError(f"unknown attribute type {kind}")
 
 
-def from_item(item: dict) -> dict:
+def from_item(item: dict[str, Any]) -> dict[str, Any]:
     return {k: from_attr(v) for k, v in item.items()}
 
 
-def tables(c) -> list[str]:
+def tables(c: Any) -> list[str]:
     names: list[str] = []
-    kwargs: dict = {}
+    kwargs: dict[str, Any] = {}
     while True:
         page = c.list_tables(**kwargs)
         names += page.get("TableNames", [])
@@ -97,18 +101,18 @@ def tables(c) -> list[str]:
         kwargs["ExclusiveStartTableName"] = page["LastEvaluatedTableName"]
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     d = clients.client("dynamodb", port)
     table = d.describe_table(TableName=name)["Table"]
     items = [from_item(i) for i in d.scan(TableName=name, Limit=UI_ITEMS).get("Items", [])]
     return {"Table": table, f"Items (first {UI_ITEMS})": items}
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     return clients.client("dynamodb", port).describe_table(TableName=a.rest.split("/", 1)[0])["Table"]
 
 
-def watch(c) -> Snapshot:
+def watch(c: Any) -> Snapshot:
     out: Snapshot = {}
     for page in c.get_paginator("list_tables").paginate():
         for name in page.get("TableNames", []):
@@ -128,7 +132,7 @@ def watch(c) -> Snapshot:
     return out
 
 
-def apply(seed, port, report):
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     ddb = clients.client("dynamodb", port)
     for t in seed.section("tables"):
         name = t["name"]
@@ -158,7 +162,9 @@ def apply(seed, port, report):
                 result = "created"
             items = seedlib.load_items(t, seed.base_dir)
             for i in range(0, len(items), 25):
-                pending: dict | None = {name: [{"PutRequest": {"Item": to_item(it)}} for it in items[i : i + 25]]}
+                pending: dict[str, Any] | None = {
+                    name: [{"PutRequest": {"Item": to_item(it)}} for it in items[i : i + 25]]
+                }
                 while pending:
                     pending = ddb.batch_write_item(RequestItems=pending).get("UnprocessedItems") or None
             if items and result == "unchanged":
@@ -168,7 +174,7 @@ def apply(seed, port, report):
             report.add("table", name, "failed", clients.describe_error(exc))
 
 
-def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     ddb = clients.client("dynamodb", port)
     tables = []
     for page in ddb.get_paginator("list_tables").paginate():
@@ -190,7 +196,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     return tables
 
 
-def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     """``tables`` of a real account (read-only), for ``awsemu seed import``."""
     ddb = realaccount.client(sess, "dynamodb")
     tables = []
@@ -214,7 +220,7 @@ WRITES = {"PutItem", "UpdateItem", "DeleteItem", "BatchWriteItem"}
 READS = {"GetItem", "Query", "Scan", "BatchGetItem"}
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     """One request unit per call, two for transactions (big items take more: awsemu.cost)."""
     op = call["operation"]
     if op in WRITES or op == "TransactWriteItems":

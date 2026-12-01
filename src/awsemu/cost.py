@@ -21,7 +21,7 @@ import json
 from dataclasses import dataclass, field
 from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal, cast
 
 from . import services
 from .jsontypes import dump
@@ -50,7 +50,7 @@ PRICES: dict[str, tuple[float, str]] = {
     "ssm.standard": (0.0, "standard parameter call"),
 }
 # Priced services awsemu has no registry module for (the others: each service's ``cost`` hook).
-OTHER: dict[str, Callable[[dict], list[tuple[str, float]]]] = {
+OTHER: dict[str, Callable[[dict[str, Any]], list[tuple[str, float]]]] = {
     "kms": lambda call: [("kms.request", 1)],
     "cloudwatch": lambda call: [("cloudwatch.put_metric", 1)] if call["operation"] == "PutMetricData" else [],
     "sts": lambda call: [],  # no request charge
@@ -111,22 +111,25 @@ class Estimate:
             out[line.service] = out.get(line.service, 0.0) + line.cost
         return out
 
-    def as_dict(self, runs: int = 1) -> dict:
-        return dump(
-            CostEstimate(
-                estimate=True,
-                region=REGION,
-                prices_as_of=PRICES_AS_OF,
-                calls=self.calls,
-                runs=runs,
-                total_usd=round(self.total * runs, 6),
-                lines=[
-                    CostLine(x.service, x.item, x.units * runs, x.price, x.unit_label, round(x.cost * runs, 6))
-                    for x in self.lines
-                ],
-                not_priced=self.unpriced,
-                excludes=["free tier", "storage", "data transfer", "provisioned capacity", "discounts"],
-            )
+    def as_dict(self, runs: int = 1) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            dump(
+                CostEstimate(
+                    estimate=True,
+                    region=REGION,
+                    prices_as_of=PRICES_AS_OF,
+                    calls=self.calls,
+                    runs=runs,
+                    total_usd=round(self.total * runs, 6),
+                    lines=[
+                        CostLine(x.service, x.item, x.units * runs, x.price, x.unit_label, round(x.cost * runs, 6))
+                        for x in self.lines
+                    ],
+                    not_priced=self.unpriced,
+                    excludes=["free tier", "storage", "data transfer", "provisioned capacity", "discounts"],
+                )
+            ),
         )
 
 
@@ -139,7 +142,7 @@ def load_prices(path: Path | None) -> dict[str, tuple[float, str]]:
     return prices
 
 
-def estimate(calls: list[dict], prices: dict[str, tuple[float, str]] | None = None) -> Estimate:
+def estimate(calls: list[dict[str, Any]], prices: dict[str, tuple[float, str]] | None = None) -> Estimate:
     prices = prices or PRICES
     units: dict[tuple[str, str], float] = {}
     out = Estimate()

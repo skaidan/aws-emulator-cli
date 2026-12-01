@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 DEFAULT_PORT = 9297
 DEFAULT_HOST = "127.0.0.1"
@@ -118,7 +119,7 @@ def known_ports() -> list[int]:
     return sorted(ports)
 
 
-def __getattr__(name: str):
+def __getattr__(name: str) -> Any:
     # default_port moved to awsemu.project in 0.14; keep the old import working until 0.16.
     if name == "default_port":
         import warnings

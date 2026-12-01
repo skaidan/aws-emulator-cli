@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Any, TypeVar
 
 T = TypeVar("T")
 
@@ -44,6 +44,6 @@ def poll(
             delay = min(delay, max_interval)
 
 
-def until(condition: Callable[[], bool], *, timeout: float, interval: float = 0.2, **kwargs) -> bool:
+def until(condition: Callable[[], bool], *, timeout: float, interval: float = 0.2, **kwargs: Any) -> bool:
     """``poll`` for a yes/no condition: True as soon as it holds, False on timeout."""
     return bool(poll(lambda: True if condition() else None, timeout=timeout, interval=interval, **kwargs))

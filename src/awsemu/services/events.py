@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from typing import Any, TYPE_CHECKING
 
 from .. import clients
 from .. import realaccount
@@ -10,24 +11,28 @@ from .. import seed as seedlib
 from ..grants import allow_lambda, allow_queue, arn, ensure_service_role
 from ..awserrors import client_error, is_error
 from . import COMPLETE_MAX, Service, clean, names_snapshot, pages
+from ..arns import Arn
+
+if TYPE_CHECKING:
+    from ..seeding import Report
 
 
-def buses(c) -> list[str]:
+def buses(c: Any) -> list[str]:
     return [b["Name"] for b in c.list_event_buses().get("EventBuses", [])]
 
 
-def rules(c) -> list[str]:
+def rules(c: Any) -> list[str]:
     return pages(c, "list_rules", "Rules", "Name")
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     """``name`` is an event bus (that's what overview lists): the bus and its rules."""
     ev = clients.client("events", port)
     found = ev.list_rules(EventBusName=name).get("Rules", [])
     return {"Bus": clean(ev.describe_event_bus(Name=name)), "Rules": found}
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     ev = clients.client("events", port)
     if a.kind == "event-bus":
         return clean(ev.describe_event_bus(Name=a.rest))
@@ -37,7 +42,7 @@ def describe(a, port, full):
     return rule
 
 
-def _target(kind: str, name: str, rule_arn: str, port: int) -> dict:
+def _target(kind: str, name: str, rule_arn: str, port: int) -> dict[str, Any]:
     sid = f"awsemu-events-{rule_arn.rsplit('/', 1)[-1]}"
     if kind == "sqs":
         return {"Arn": allow_queue(clients.client("sqs", port), name, "events.amazonaws.com", rule_arn, sid)}
@@ -56,7 +61,7 @@ def _target(kind: str, name: str, rule_arn: str, port: int) -> dict:
     return {"Arn": arn("kinesis", f"stream/{name}"), "RoleArn": role}
 
 
-def apply(seed, port, report):
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     ev = clients.client("events", port)
     for r in seed.section("rules"):
         name, bus = r["name"], r.get("bus", "default")
@@ -94,7 +99,7 @@ def apply(seed, port, report):
                     raise
                 rule_arn = ev.put_rule(**wanted)["RuleArn"]
                 result = "created"
-            existing: dict[str, dict] = {}
+            existing: dict[str, dict[str, Any]] = {}
             for page in ev.get_paginator("list_targets_by_rule").paginate(Rule=name, EventBusName=bus):
                 existing |= {t["Id"]: t for t in page.get("Targets", [])}
             desired, labels = [], []
@@ -121,7 +126,7 @@ def apply(seed, port, report):
             report.add("rule", name, "failed", clients.describe_error(exc))
 
 
-def target_from_arn(value: str) -> dict | None:
+def target_from_arn(value: str) -> dict[str, Any] | None:
     parts = value.split(":", 5)
     if len(parts) < 6:
         return None
@@ -139,7 +144,7 @@ def target_from_arn(value: str) -> dict | None:
     return None
 
 
-def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     ev = clients.client("events", port)
     rules = []
     buses = [b["Name"] for b in ev.list_event_buses().get("EventBuses", [])] or ["default"]
@@ -175,7 +180,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     return rules
 
 
-def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     """``rules`` of a real account (read-only), for ``awsemu seed import``."""
     ev = realaccount.client(sess, "events")
     local_targets = {
@@ -189,7 +194,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
         for r in page.get("Rules", []):
             if r.get("ManagedBy"):
                 continue
-            rule: dict = {"name": r["Name"]}
+            rule: dict[str, Any] = {"name": r["Name"]}
             if r.get("EventPattern"):
                 rule["pattern"] = json.loads(r["EventPattern"])
             elif r.get("ScheduleExpression"):
@@ -219,7 +224,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
     return rules
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     return [("events.put", 1)] if call["operation"] == "PutEvents" else []
 
 

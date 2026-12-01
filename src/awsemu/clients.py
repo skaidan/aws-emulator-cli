@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import configparser
 from functools import lru_cache
+from typing import Any
 
 from . import _meta
 from .envvars import AUTH_OFF_KEYS as _AUTH_OFF_KEYS  # used with --auth off
@@ -39,7 +40,7 @@ def ensure_running(port: int) -> InstanceFiles:
 
 
 @lru_cache(maxsize=8)
-def _session_for(key: str, secret: str):
+def _session_for(key: str, secret: str) -> Any:
     try:
         import boto3
     except ImportError as exc:  # pragma: no cover
@@ -49,7 +50,7 @@ def _session_for(key: str, secret: str):
     return boto3.session.Session(aws_access_key_id=key, aws_secret_access_key=secret, region_name=REGION)
 
 
-def _session(port: int):
+def _session(port: int) -> Any:
     # Keyed by the credentials, not the port: the emulator makes new keys on every start.
     return _session_for(*read_credentials(port))
 
@@ -69,21 +70,21 @@ REAL_ACCOUNT_CONFIG = {
 }
 
 
-def emulator_config(**overrides):
+def emulator_config(**overrides: Any) -> Any:
     """The botocore ``Config`` for clients of an emulator, with ``overrides`` on top."""
     from botocore.config import Config
 
     return Config(**{**EMULATOR_CONFIG, **overrides})
 
 
-def real_account_config(**overrides):
+def real_account_config(**overrides: Any) -> Any:
     """The botocore ``Config`` for read-only clients of a real account."""
     from botocore.config import Config
 
     return Config(**{**REAL_ACCOUNT_CONFIG, **overrides})
 
 
-def client(service: str, port: int, endpoint_url: str | None = None, ca: str | None = None):
+def client(service: str, port: int, endpoint_url: str | None = None, ca: str | None = None) -> Any:
     """A boto3 client for the emulator on ``port`` (or, with ``endpoint_url``/``ca``, the
     proxy in front of it: same credentials, another address and certificate)."""
     files = ensure_running(port)

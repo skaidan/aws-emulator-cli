@@ -41,6 +41,7 @@ import threading
 import time
 import uuid
 from dataclasses import asdict, dataclass
+from typing import Any
 from . import errors
 
 STATUS_BY_CODE = {
@@ -122,7 +123,7 @@ class Fault:
     def exhausted(self) -> bool:
         return (self.times is not None and self.hits >= self.times) or self.expired
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         data = asdict(self)
         remaining = self.remaining_s()
         data["remaining_s"] = None if remaining is None else round(remaining, 1)

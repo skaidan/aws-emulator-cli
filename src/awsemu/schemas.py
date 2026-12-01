@@ -21,28 +21,28 @@ from typing import Any
 
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
 
-S: dict = {"type": "string"}
-S_NULL: dict = {"type": ["string", "null"]}
-INT: dict = {"type": "integer"}
-INT_NULL: dict = {"type": ["integer", "null"]}
-N: dict = {"type": "number"}
-N_NULL: dict = {"type": ["number", "null"]}
-B: dict = {"type": "boolean"}
-B_NULL: dict = {"type": ["boolean", "null"]}
-STRINGS: dict = {"type": "array", "items": S}
-AWS_OBJECTS: dict = {"type": "array", "items": {"type": "object"}}
+S: dict[str, Any] = {"type": "string"}
+S_NULL: dict[str, Any] = {"type": ["string", "null"]}
+INT: dict[str, Any] = {"type": "integer"}
+INT_NULL: dict[str, Any] = {"type": ["integer", "null"]}
+N: dict[str, Any] = {"type": "number"}
+N_NULL: dict[str, Any] = {"type": ["number", "null"]}
+B: dict[str, Any] = {"type": "boolean"}
+B_NULL: dict[str, Any] = {"type": ["boolean", "null"]}
+STRINGS: dict[str, Any] = {"type": "array", "items": S}
+AWS_OBJECTS: dict[str, Any] = {"type": "array", "items": {"type": "object"}}
 
 
-def obj(required: dict[str, Any], optional: dict[str, Any] | None = None, **extra) -> dict:
+def obj(required: dict[str, Any], optional: dict[str, Any] | None = None, **extra: Any) -> dict[str, Any]:
     """An object with these fields (all required, plus optional ones); extra fields allowed."""
     return {"type": "object", "required": sorted(required), "properties": {**required, **(optional or {})}, **extra}
 
 
-def array(items: dict) -> dict:
+def array(items: dict[str, Any]) -> dict[str, Any]:
     return {"type": "array", "items": items}
 
 
-def from_type(tp: Any) -> dict:
+def from_type(tp: Any) -> dict[str, Any]:
     """The schema of a type: dataclasses (every field required, except OPTIONAL ones, which are
     left out when unset: see :func:`awsemu.jsontypes.dump`),
     ``str``/``int``/``float``/``bool``, ``X | None``, ``Literal``, ``list[X]`` and ``dict[str, X]``."""
@@ -78,7 +78,7 @@ def from_type(tp: Any) -> dict:
     raise TypeError(f"no JSON Schema for {tp!r}: write it by hand in awsemu.schemas")
 
 
-def _instance() -> dict:
+def _instance() -> dict[str, Any]:
     from .runtime import Instance
 
     return from_type(Instance)
@@ -149,7 +149,7 @@ STATUS = _instance()
 CALL = from_type(_call_record())
 DIFFERENCE = from_type(_difference())
 
-SCHEMAS: dict[str, dict] = {
+SCHEMAS: dict[str, dict[str, Any]] = {
     "status": STATUS,
     "status-all": array(STATUS),
     "overview": {
@@ -304,6 +304,6 @@ COMMANDS: dict[str, str] = {
 }
 
 
-def document(name: str, base_url: str) -> dict:
+def document(name: str, base_url: str) -> dict[str, Any]:
     """The published schema: ``$schema``, ``$id`` and a title around :data:`SCHEMAS` [name]."""
     return {"$schema": DRAFT, "$id": f"{base_url}/{name}.schema.json", "title": COMMANDS[name], **SCHEMAS[name]}

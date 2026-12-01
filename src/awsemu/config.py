@@ -13,13 +13,16 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from . import project
 from .paths import DEFAULT_PORT
+
+if TYPE_CHECKING:
+    from .runtime import StartOptions
 
 ENV_VARS = {"port": "AWSEMU_PORT"}
 """Settings that an environment variable can set."""
@@ -49,7 +52,7 @@ class Value:
     source: str
     """``command line``, ``environment (AWSEMU_PORT)``, ``awsemu.toml, line 3``, ``default``…"""
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -140,14 +143,14 @@ def resolve(flags: Mapping[str, Any] | None = None) -> dict[str, Value]:
 def start_options(
     port: int,
     *,
-    mode=None,
-    auth=None,
-    telemetry=None,
-    idle_timeout=None,
-    image=None,
-    memory=None,
-    extra_args=(),
-):
+    mode: str | None = None,
+    auth: bool | None = None,
+    telemetry: bool | None = None,
+    idle_timeout: int | None = None,
+    image: str | None = None,
+    memory: str | None = None,
+    extra_args: Iterable[str] = (),
+) -> StartOptions:
     """``runtime.StartOptions``: explicit value > environment > project file > default."""
     from .runtime import StartOptions
 

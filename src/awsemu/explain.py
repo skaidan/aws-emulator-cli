@@ -15,6 +15,7 @@ The answer is a judgement from evidence, never a certainty:
 from __future__ import annotations
 
 import re
+from typing import Any
 
 from . import check as chk
 
@@ -52,7 +53,7 @@ ADVICE = {
 }
 
 
-def _matches(answer: str | None, call: dict) -> bool:
+def _matches(answer: str | None, call: dict[str, Any]) -> bool:
     """Does a test's "emulator answered" text (``400 ValidationException``) match this call?"""
     if not answer:
         return False
@@ -63,9 +64,11 @@ def _matches(answer: str | None, call: dict) -> bool:
     return bool(status) and status in tokens and not error
 
 
-def explain(call: dict, index: chk.Index, release: str, suite: str, with_issues: bool = True) -> dict:
+def explain(
+    call: dict[str, Any], index: chk.Index, release: str, suite: str, with_issues: bool = True
+) -> dict[str, Any]:
     service, operation = call.get("service") or "", call.get("operation") or ""
-    out: dict = {
+    out: dict[str, Any] = {
         "call": {
             k: call.get(k)
             for k in ("id", "time", "service", "operation", "resource", "status", "error", "fault", "request_id")
@@ -81,7 +84,7 @@ def explain(call: dict, index: chk.Index, release: str, suite: str, with_issues:
         "advice": "",
     }
 
-    def done(verdict: str) -> dict:
+    def done(verdict: str) -> dict[str, Any]:
         out["verdict"], out["advice"] = verdict, ADVICE[verdict]
         return out
 

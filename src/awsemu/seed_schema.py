@@ -82,7 +82,7 @@ class ImportOptions:
     region: str
     account: str
     """The real account's id: its ARNs are rewritten to the emulator's."""
-    data: dict
+    data: dict[str, Any]
     """The sections imported so far, so a section keeps only targets that exist locally."""
     notes: list[str] = field(default_factory=list)
 
@@ -94,7 +94,7 @@ class Seed:
     source: str = "seed"
     warnings: list[str] = field(default_factory=list)
 
-    def section(self, name: str) -> list[dict]:
+    def section(self, name: str) -> list[dict[str, Any]]:
         return self.data.get(name) or []
 
     def count(self) -> dict[str, int]:
@@ -104,7 +104,7 @@ class Seed:
 # --------------------------------------------------------------------------- lines
 
 
-def _fmt_path(path: tuple) -> str:
+def _fmt_path(path: tuple[Any, ...]) -> str:
     out = ""
     for part in path:
         out += f"[{part}]" if isinstance(part, int) else (f".{part}" if out else str(part))

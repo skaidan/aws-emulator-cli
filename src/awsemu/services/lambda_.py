@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from typing import Any, TYPE_CHECKING
 
 from .. import clients, errors
 from ..awserrors import is_error
@@ -22,6 +23,10 @@ from .. import seed as seedlib
 from ..grants import arn
 
 from . import COMPLETE_MAX, Service, names_snapshot, pages
+from ..arns import Arn
+
+if TYPE_CHECKING:
+    from ..seeding import Report
 
 
 # --------------------------------------------------------------------------- packaging
@@ -147,7 +152,7 @@ def package(source: Path, runtime: str | None, deps: bool = True, say: Callable[
     return build_zip(source, python_dependencies(source, runtime, say) if deps else None)
 
 
-def fingerprint(source: Path) -> tuple:
+def fingerprint(source: Path) -> tuple[Any, ...]:
     """What changes when a packaged file is saved, added or removed (cheap to poll)."""
     files = [(source, source.name)] if source.is_file() else _files(source)
     out = []
@@ -193,11 +198,11 @@ def guess_handler_and_runtime(source: Path) -> tuple[str | None, str | None]:
     return None, None
 
 
-def ensure_role(iam) -> str:
+def ensure_role(iam: Any) -> str:
     return ensure_service_role(iam, DEFAULT_ROLE_NAME, "lambda.amazonaws.com", "Created by awsemu for Lambda functions")
 
 
-def wait_function(lam, waiter_name: str, name: str) -> None:
+def wait_function(lam: Any, waiter_name: str, name: str) -> None:
     """Wait until the function is ready (no-op if this botocore lacks the waiter)."""
     try:
         waiter = lam.get_waiter(waiter_name)
@@ -206,7 +211,7 @@ def wait_function(lam, waiter_name: str, name: str) -> None:
     waiter.wait(FunctionName=name, WaiterConfig={"Delay": 1, "MaxAttempts": 60})
 
 
-def function_exists(lam, name: str) -> bool:
+def function_exists(lam: Any, name: str) -> bool:
     try:
         lam.get_function(FunctionName=name)
         return True
@@ -216,20 +221,20 @@ def function_exists(lam, name: str) -> bool:
         raise
 
 
-def functions(c) -> list[str]:
+def functions(c: Any) -> list[str]:
     return pages(c, "list_functions", "Functions", "FunctionName")
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     return clients.client("lambda", port).get_function(FunctionName=name)["Configuration"]
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     return details(port, a.rest.split(":", 1)[0])
 
 
-def _function_config(fn: dict, handler: str | None, runtime: str | None) -> dict:
-    config: dict = {}
+def _function_config(fn: dict[str, Any], handler: str | None, runtime: str | None) -> dict[str, Any]:
+    config: dict[str, Any] = {}
     if handler:
         config["Handler"] = handler
     if runtime:
@@ -242,7 +247,7 @@ def _function_config(fn: dict, handler: str | None, runtime: str | None) -> dict
     return config
 
 
-def _config_changes(current: dict, wanted: dict) -> dict:
+def _config_changes(current: dict[str, Any], wanted: dict[str, Any]) -> dict[str, Any]:
     changed = {}
     for key, value in wanted.items():
         if key == "Environment":
@@ -267,7 +272,7 @@ TRIGGER_ACTIONS = {  # what Lambda needs to read each kind of source (AWS checks
 }
 
 
-def _allow_role_to_read(lam, iam, function: str, kind: str, source_arn: str, label: str) -> None:
+def _allow_role_to_read(lam: Any, iam: Any, function: str, kind: str, source_arn: str, label: str) -> None:
     """Give the function's role the permissions to poll ``source_arn``."""
     role_arn = lam.get_function_configuration(FunctionName=function)["Role"]
     policy = {
@@ -278,7 +283,7 @@ def _allow_role_to_read(lam, iam, function: str, kind: str, source_arn: str, lab
     iam.put_role_policy(RoleName=role_arn.rsplit("/", 1)[-1], PolicyName=name, PolicyDocument=json.dumps(policy))
 
 
-def _apply_triggers(fn: dict, lam, port: int) -> list[str]:
+def _apply_triggers(fn: dict[str, Any], lam: Any, port: int) -> list[str]:
     """Event source mappings from SQS queues and Kinesis streams to the function."""
     wanted = fn.get("triggers") or []
     if not wanted:
@@ -320,7 +325,7 @@ def _apply_triggers(fn: dict, lam, port: int) -> list[str]:
     return changes
 
 
-def apply(seed, port, report):
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     lam = clients.client("lambda", port)
     for fn in seed.section("functions"):
         name = fn["name"]
@@ -388,7 +393,7 @@ def _download_code(location: str, dest: Path, port: int) -> None:
     dest.write_bytes(data)
 
 
-def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     lam = clients.client("lambda", port)
     functions = []
     for page in lam.get_paginator("list_functions").paginate():
@@ -442,7 +447,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     return functions
 
 
-def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     """``functions`` of a real account (read-only), for ``awsemu seed import``."""
     opts.notes.append("functions aren't imported: their code isn't read from the account")
     return []
@@ -451,7 +456,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
 MEMORY_GB = 0.125  # what the cost estimate assumes
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     """Requests, plus duration from the proxy's latency (which errs high: it includes the emulator's)."""
     if call["operation"] not in ("Invoke", "InvokeWithResponseStream", "InvokeAsync"):
         return []

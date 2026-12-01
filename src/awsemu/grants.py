@@ -4,6 +4,7 @@ one service needs to send to a queue or invoke a function."""
 from __future__ import annotations
 
 import json
+from typing import Any, cast
 
 from .awserrors import client_error, is_error
 from .paths import ACCOUNT_ID, REGION
@@ -13,10 +14,10 @@ def arn(service: str, resource: str) -> str:
     return f"arn:aws:{service}:{REGION}:{ACCOUNT_ID}:{resource}"
 
 
-def ensure_service_role(iam, role_name: str, service: str, description: str) -> str:
+def ensure_service_role(iam: Any, role_name: str, service: str, description: str) -> str:
     """Return the ARN of ``role_name``, creating it with a trust policy for ``service``."""
     try:
-        return iam.get_role(RoleName=role_name)["Role"]["Arn"]
+        return cast(str, iam.get_role(RoleName=role_name)["Role"]["Arn"])
     except client_error() as exc:
         if not is_error(exc, "NoSuchEntity"):
             raise
@@ -24,9 +25,8 @@ def ensure_service_role(iam, role_name: str, service: str, description: str) -> 
         "Version": "2012-10-17",
         "Statement": [{"Effect": "Allow", "Principal": {"Service": service}, "Action": "sts:AssumeRole"}],
     }
-    return iam.create_role(RoleName=role_name, AssumeRolePolicyDocument=json.dumps(trust), Description=description)[
-        "Role"
-    ]["Arn"]
+    created = iam.create_role(RoleName=role_name, AssumeRolePolicyDocument=json.dumps(trust), Description=description)
+    return cast(str, created["Role"]["Arn"])
 
 
 def queue_policy_allowing(queue_arn: str, service: str, source_arn: str, sid: str, existing: str | None = None) -> str:
@@ -53,7 +53,7 @@ def queue_policy_allowing(queue_arn: str, service: str, source_arn: str, sid: st
     return json.dumps(policy)
 
 
-def allow_queue(sqs, queue: str, service: str, source_arn: str, sid: str) -> str:
+def allow_queue(sqs: Any, queue: str, service: str, source_arn: str, sid: str) -> str:
     """Grant ``service`` permission to send to ``queue`` (name or URL); returns the queue ARN."""
     from .services.sqs import queue_url
 
@@ -63,10 +63,10 @@ def allow_queue(sqs, queue: str, service: str, source_arn: str, sid: str) -> str
         QueueUrl=url,
         Attributes={"Policy": queue_policy_allowing(attrs["QueueArn"], service, source_arn, sid, attrs.get("Policy"))},
     )
-    return attrs["QueueArn"]
+    return cast(str, attrs["QueueArn"])
 
 
-def allow_lambda(lam, function: str, service: str, source_arn: str, sid: str) -> str:
+def allow_lambda(lam: Any, function: str, service: str, source_arn: str, sid: str) -> str:
     """Grant ``service`` permission to invoke ``function``; returns the function ARN."""
     fn_arn = lam.get_function(FunctionName=function)["Configuration"]["FunctionArn"]
     try:
@@ -80,4 +80,4 @@ def allow_lambda(lam, function: str, service: str, source_arn: str, sid: str) ->
     except client_error() as exc:
         if not is_error(exc, "ResourceConflict"):
             raise
-    return fn_arn
+    return cast(str, fn_arn)

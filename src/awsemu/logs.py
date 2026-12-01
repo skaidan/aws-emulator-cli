@@ -8,6 +8,7 @@ interface; every other field is shown generically. The emulator logs in the
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,7 +29,7 @@ class LogLine:
     def is_json(self) -> bool:
         return self.data is not None
 
-    def _first(self, keys) -> str | None:
+    def _first(self, keys: Iterable[str]) -> str | None:
         if not self.data:
             return None
         nested = self.data.get("fields")
@@ -105,7 +106,7 @@ def _short(value: Any) -> str:
     return text if len(text) <= 120 else text[:117] + "..."
 
 
-def find_startup(lines) -> dict[str, Any] | None:
+def find_startup(lines: Iterable[str]) -> dict[str, Any] | None:
     """Return the startup line's fields (endpoint_url, ca_file, ...) if present."""
     for line in lines:
         entry = parse(line)

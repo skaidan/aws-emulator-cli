@@ -6,6 +6,7 @@ import socket
 import ssl
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -59,7 +60,9 @@ def check(port: int, timeout: float = 2.0) -> Health:
         return Health(port, True, False, str(getattr(exc, "reason", exc)))
 
 
-def wait_healthy(port: int, timeout: float = 30.0, interval: float = 0.5, abort=None) -> Health:
+def wait_healthy(
+    port: int, timeout: float = 30.0, interval: float = 0.5, abort: Callable[[], str | None] | None = None
+) -> Health:
     """Poll until healthy or ``timeout`` seconds. ``abort()`` returning a string stops early."""
     from .waiting import poll
 

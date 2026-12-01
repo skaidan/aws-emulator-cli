@@ -45,22 +45,22 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
-from .seed_schema import (  # noqa: F401  (re-exported: ``seedlib.X`` and ``from .seed import X`` keep working)
-    FIELDS,
-    KEY_TYPES,
-    PARAM_TYPES,
-    SECTIONS,
-    STARTING_POSITIONS,
-    TARGET_KINDS,
-    VERSION,
-    ExportOptions,
-    ImportOptions,
-    Problem,
-    Seed,
-    SeedError,
-    _fmt_path,
+from .seed_schema import (  # (re-exported: ``seedlib.X`` and ``from .seed import X`` keep working)
+    FIELDS as FIELDS,
+    KEY_TYPES as KEY_TYPES,
+    PARAM_TYPES as PARAM_TYPES,
+    SECTIONS as SECTIONS,
+    STARTING_POSITIONS as STARTING_POSITIONS,
+    TARGET_KINDS as TARGET_KINDS,
+    VERSION as VERSION,
+    ExportOptions as ExportOptions,
+    ImportOptions as ImportOptions,
+    Problem as Problem,
+    Seed as Seed,
+    SeedError as SeedError,
+    _fmt_path as _fmt_path,
 )
 from .seed_validate import _key_spec, _node_lines, _validate
 
@@ -100,7 +100,7 @@ def load_file(path: str | Path) -> Seed:
 # --------------------------------------------------------------------------- helpers for apply
 
 
-def read_definition(sm: dict, base_dir: Path) -> dict:
+def read_definition(sm: dict[str, Any], base_dir: Path) -> dict[str, Any]:
     """A state machine's definition: inline, or from a .json/.yaml file."""
     import yaml
 
@@ -108,7 +108,7 @@ def read_definition(sm: dict, base_dir: Path) -> dict:
     if isinstance(definition, dict):
         return definition
     text = (base_dir / definition).read_text(encoding="utf-8")
-    return yaml.safe_load(text) if definition.endswith((".yaml", ".yml")) else json.loads(text)
+    return cast(dict[str, Any], yaml.safe_load(text) if definition.endswith((".yaml", ".yml")) else json.loads(text))
 
 
 def key_spec(value: str) -> tuple[str, str]:
@@ -121,7 +121,7 @@ def secret_string(value: Any) -> str:
     return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
-def parameter_value(p: dict) -> tuple[str, str]:
+def parameter_value(p: dict[str, Any]) -> tuple[str, str]:
     """``(value, type)`` for a parameter entry."""
     value = p["value"]
     if isinstance(value, list):
@@ -129,7 +129,7 @@ def parameter_value(p: dict) -> tuple[str, str]:
     return str(value), p.get("type", "String")
 
 
-def object_payloads(obj: dict, base_dir: Path) -> list[tuple[str, bytes | Path]]:
+def object_payloads(obj: dict[str, Any], base_dir: Path) -> list[tuple[str, bytes | Path]]:
     """Expand one ``objects`` entry into ``[(key, bytes-or-file-path)]``."""
     key = obj["key"]
     if "content" in obj:
@@ -143,7 +143,7 @@ def object_payloads(obj: dict, base_dir: Path) -> list[tuple[str, bytes | Path]]
     return [(prefix + p.relative_to(src).as_posix(), p) for p in sorted(src.rglob("*")) if p.is_file()]
 
 
-def load_items(t: dict, base_dir: Path) -> list[dict]:
+def load_items(t: dict[str, Any], base_dir: Path) -> list[dict[str, Any]]:
     import yaml
 
     items = list(t.get("items") or [])
@@ -157,16 +157,16 @@ def load_items(t: dict, base_dir: Path) -> list[dict]:
     return items
 
 
-def dump(data: dict) -> str:
+def dump(data: dict[str, Any]) -> str:
     """YAML for ``seed export``: readable, key order kept, unicode as-is."""
     import yaml
 
-    class _Dumper(yaml.SafeDumper):
+    class _Dumper(yaml.SafeDumper):  # type: ignore[misc]  # untyped third-party base class
         pass
 
-    def str_presenter(dumper, value):
+    def str_presenter(dumper: Any, value: str) -> Any:
         style = "|" if "\n" in value else None
         return dumper.represent_scalar("tag:yaml.org,2002:str", value, style=style)
 
     _Dumper.add_representer(str, str_presenter)
-    return yaml.dump(data, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=100)
+    return cast(str, yaml.dump(data, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=100))

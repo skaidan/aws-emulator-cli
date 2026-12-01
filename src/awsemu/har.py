@@ -8,21 +8,23 @@ resource, error and fault go in a ``_awsemu`` field of each entry, which HAR vie
 from __future__ import annotations
 
 import base64
+from collections.abc import Iterable
 from http import HTTPStatus
 from urllib.parse import parse_qsl, urlsplit
+from typing import Any
 
 from . import __version__
 
 
-def _headers(pairs) -> list[dict]:
+def _headers(pairs: Iterable[tuple[str, str]] | None) -> list[dict[str, Any]]:
     return [{"name": k, "value": v} for k, v in pairs or []]
 
 
-def _find(pairs, name: str, default: str = "") -> str:
+def _find(pairs: Iterable[tuple[str, str]] | None, name: str, default: str = "") -> str:
     return next((v for k, v in pairs or [] if k.lower() == name), default)
 
 
-def entry(call: dict, base_url: str) -> dict:
+def entry(call: dict[str, Any], base_url: str) -> dict[str, Any]:
     req = call.get("request") or {}
     resp = call.get("response") or {}
     path = req.get("path") or call["path"]
@@ -90,7 +92,7 @@ def entry(call: dict, base_url: str) -> dict:
     }
 
 
-def _decoded(body: dict) -> str:
+def _decoded(body: dict[str, Any]) -> str:
     if "base64" in body:
         try:
             return base64.b64decode(body["base64"]).decode("utf-8", "replace")
@@ -99,7 +101,7 @@ def _decoded(body: dict) -> str:
     return ""
 
 
-def har(calls: list[dict], base_url: str) -> dict:
+def har(calls: list[dict[str, Any]], base_url: str) -> dict[str, Any]:
     return {
         "log": {
             "version": "1.2",

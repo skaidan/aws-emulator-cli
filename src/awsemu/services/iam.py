@@ -2,20 +2,22 @@
 
 from __future__ import annotations
 
+from typing import Any
 
 from .. import clients, errors
 from . import Service, pages
+from ..arns import Arn
 
 
-def roles(c) -> list[str]:
+def roles(c: Any) -> list[str]:
     return pages(c, "list_roles", "Roles", "RoleName")
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     return clients.client("iam", port).get_role(RoleName=name)["Role"]
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     iam = clients.client("iam", port)
     name = a.rest.rsplit("/", 1)[-1]
     if a.kind == "role":
@@ -27,7 +29,7 @@ def describe(a, port, full):
     raise errors.AwsemuError(f"IAM resource type '{a.kind}' isn't supported by describe")
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     return []  # IAM has no request charge
 
 

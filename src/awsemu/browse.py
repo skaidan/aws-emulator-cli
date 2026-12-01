@@ -12,7 +12,7 @@ from typing import Any
 from .services import all_services, collect
 
 
-def resources(port: int) -> list[dict]:
+def resources(port: int) -> list[dict[str, Any]]:
     """``[{"service", "label", "items": [names], "error"}]`` for every service in overview."""
     return [asdict(x) for x in collect(port)]
 
@@ -25,7 +25,7 @@ def details(port: int, service: str, name: str) -> Any:
     return DETAILS[service](port, name)
 
 
-def proxy_calls(port: int, position: int = 0, last: int = 500) -> tuple[list[dict], int, bool]:
+def proxy_calls(port: int, position: int = 0, last: int = 500) -> tuple[list[dict[str, Any]], int, bool]:
     """New calls in the proxy's log since ``position`` (a byte offset).
 
     Returns ``(calls, new_position, proxy_running)``. From position 0 it returns the

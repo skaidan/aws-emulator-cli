@@ -15,6 +15,8 @@ went through the proxy are seen.
 
 from __future__ import annotations
 
+from typing import Any
+
 import functools
 from dataclasses import dataclass, field
 
@@ -164,13 +166,15 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
 
 @dataclass
 class Policy:
-    document: dict
+    document: dict[str, Any]
     actions: dict[str, set[str]] = field(default_factory=dict)  # action -> resources
     skipped: list[str] = field(default_factory=list)  # operations that need no permission or are unknown
     calls: int = 0
 
 
-def build(calls: list[dict], region: str = "*", account: str = "*", services: set[str] | None = None) -> Policy:
+def build(
+    calls: list[dict[str, Any]], region: str = "*", account: str = "*", services: set[str] | None = None
+) -> Policy:
     """The policy for ``calls``. Calls that failed, injected faults included, count too:
     the code made them, so it needs the permission."""
     actions: dict[str, set[str]] = {}

@@ -2,26 +2,31 @@
 
 from __future__ import annotations
 
+from typing import Any, TYPE_CHECKING
 
 from .. import clients
 from .. import realaccount
 from .. import seed as seedlib
 from ..awserrors import client_error, is_error
 from . import COMPLETE_MAX, Service, names_snapshot, pages
+from ..arns import Arn
+
+if TYPE_CHECKING:
+    from ..seeding import Report
 
 
-def parameters(c) -> list[str]:
+def parameters(c: Any) -> list[str]:
     return pages(c, "describe_parameters", "Parameters", "Name")
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     p = clients.client("ssm", port).get_parameter(Name=name, WithDecryption=False)["Parameter"]
     if p.get("Type") == "SecureString":
         p["Value"] = "****"
     return p
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     name = "/" + a.rest if not a.rest.startswith("/") else a.rest
     s = clients.client("ssm", port)
     try:
@@ -30,7 +35,7 @@ def describe(a, port, full):
         return s.get_parameter(Name=a.rest)["Parameter"]
 
 
-def apply(seed, port, report):
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     ssm = clients.client("ssm", port)
     for p in seed.section("parameters"):
         name = p["name"]
@@ -55,7 +60,7 @@ def apply(seed, port, report):
             report.add("parameter", name, "failed", clients.describe_error(exc))
 
 
-def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     ssm = clients.client("ssm", port)
     params = []
     described = []
@@ -85,7 +90,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     return params
 
 
-def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     """``parameters`` of a real account (read-only), for ``awsemu seed import``."""
     ssm = realaccount.client(sess, "ssm")
     params = []
@@ -113,7 +118,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
     return params
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     return []  # standard parameters have no request charge
 
 

@@ -16,6 +16,7 @@ import subprocess
 import tempfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import Any
 
 from . import fidelity as fid
 from .runtime import IS_WINDOWS, RuntimeErrorWithHint, detect_arch
@@ -84,7 +85,7 @@ def parse_versions(data: bytes) -> list[str]:
         raise InstallError(f"versions.json isn't JSON: {exc}") from exc
     found: set[str] = set()
 
-    def walk(x) -> None:
+    def walk(x: Any) -> None:
         if isinstance(x, str):
             m = LISTED_RE.match(x)
             if m:
@@ -241,7 +242,7 @@ class Versions:
     pinned: str | None
     """The project's ``emulator_version``."""
 
-    def as_dict(self) -> dict:
+    def as_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 

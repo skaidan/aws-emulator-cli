@@ -8,6 +8,7 @@ Failures raise :class:`awsemu.errors.AwsemuError` subclasses (message and ``hint
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any, cast
 
 from . import config, envvars, health, project, runtime, seeding
 from . import faults as faultlib
@@ -96,7 +97,7 @@ def stop(port: int | None = None, *, force: bool = False) -> bool:
     return "not running" not in runtime.stop(port, force=force)
 
 
-def restart(port: int | None = None, **start_kwargs) -> runtime.State:
+def restart(port: int | None = None, **start_kwargs: Any) -> runtime.State:
     """Stop and start again (the emulator's state is emptied); keeps the previous mode unless ``mode`` is given."""
     port = _port(port)
     if start_kwargs.get("seed") is not None:
@@ -156,7 +157,7 @@ def start_proxy(
     faults: tuple[str, ...] | list[str] | None = None,
     bodies: bool | None = None,
     tls: bool = True,
-) -> dict:
+) -> dict[str, Any]:
     """Start the proxy in the background in front of the emulator (``listen`` 0: any free port).
 
     ``faults`` and ``bodies`` default to the project's. Returns the proxy's state."""
@@ -180,24 +181,27 @@ def stop_proxy(port: int | None = None) -> bool:
     return px.stop(_port(port))
 
 
-def _rules(method: str, port: int | None, rules: tuple[str, ...] = ()) -> list[dict]:
+def _rules(method: str, port: int | None, rules: tuple[str, ...] = ()) -> list[dict[str, Any]]:
     for rule in rules:
         faultlib.parse(rule)
     state = px.need_running(_port(port))
-    return px.admin(state, method, "faults", None if method == "GET" else {"rules": list(rules)})["rules"]
+    return cast(
+        list[dict[str, Any]],
+        px.admin(state, method, "faults", None if method == "GET" else {"rules": list(rules)})["rules"],
+    )
 
 
-def faults(port: int | None = None) -> list[dict]:
+def faults(port: int | None = None) -> list[dict[str, Any]]:
     """The running proxy's fault rules (``spec``, ``hits``, ``active``...)."""
     return _rules("GET", port)
 
 
-def add_faults(*rules: str, port: int | None = None) -> list[dict]:
+def add_faults(*rules: str, port: int | None = None) -> list[dict[str, Any]]:
     """Add fault rules; returns all of them."""
     return _rules("POST", port, rules)
 
 
-def set_faults(*rules: str, port: int | None = None) -> list[dict]:
+def set_faults(*rules: str, port: int | None = None) -> list[dict[str, Any]]:
     """Replace every fault rule; returns them."""
     return _rules("PUT", port, rules)
 
@@ -207,6 +211,6 @@ def clear_faults(port: int | None = None) -> None:
     px.admin(px.need_running(_port(port)), "DELETE", "faults")
 
 
-def calls(port: int | None = None, *, last: int | None = None) -> list[dict]:
+def calls(port: int | None = None, *, last: int | None = None) -> list[dict[str, Any]]:
     """The calls the proxy logged (the ``last`` ones, if given); empty if there is no log."""
     return [] if last == 0 else px.read_calls(px.ProxyFiles(_port(port)).calls, last)

@@ -7,6 +7,7 @@ import os
 import signal
 import subprocess
 from pathlib import Path
+from typing import Any
 
 from . import health, logs, waiting
 from .paths import InstanceFiles
@@ -75,10 +76,10 @@ def cleanup_instance_files(port: int) -> bool:
 
 def _popen_detached(
     cmd: list[str], log_file: Path, append: bool = False, env: dict[str, str] | None = None
-) -> subprocess.Popen:
+) -> subprocess.Popen[Any]:
     log_file.parent.mkdir(parents=True, exist_ok=True)
     with log_file.open("a" if append else "w", encoding="utf-8") as fh:
-        kwargs: dict = {"stdout": fh, "stderr": subprocess.STDOUT, "stdin": subprocess.DEVNULL, "env": env}
+        kwargs: dict[str, Any] = {"stdout": fh, "stderr": subprocess.STDOUT, "stdin": subprocess.DEVNULL, "env": env}
         if IS_WINDOWS:  # pragma: no cover
             # Own process group, so Ctrl+Break can be sent to it (and only to it).
             kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
@@ -91,7 +92,7 @@ def _popen_detached(
 
 # Background processes awsemu started and left running (the emulator, the proxy). Holding
 # them keeps Python from warning "subprocess is still running" when the Popen is collected.
-_DETACHED: list[subprocess.Popen] = []
+_DETACHED: list[subprocess.Popen[Any]] = []
 
 
 @atexit.register
@@ -103,10 +104,10 @@ def _forget_detached() -> None:
     _DETACHED.clear()
 
 
-def _wait_for_startup(log_file: Path, proc: subprocess.Popen, timeout: float) -> dict | None:
+def _wait_for_startup(log_file: Path, proc: subprocess.Popen[Any], timeout: float) -> dict[str, Any] | None:
     """Wait for the ``emulator server information`` line (used with ``-p 0``)."""
 
-    def started() -> dict | None:
+    def started() -> dict[str, Any] | None:
         if log_file.exists():
             info = logs.find_startup(tail(log_file, 200))
             if info:

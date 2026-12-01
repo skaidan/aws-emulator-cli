@@ -24,7 +24,7 @@ import json
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol, cast
 from pathlib import Path
 
 from . import errors
@@ -51,7 +51,7 @@ def latest_suite_version() -> str | None:
     cached = fid.cache_dir() / "suite-tags.json"
     try:
         if time.time() - cached.stat().st_mtime < MAIN_MAX_AGE:
-            return json.loads(cached.read_text(encoding="utf-8")).get("latest")
+            return cast(str | None, json.loads(cached.read_text(encoding="utf-8")).get("latest"))
     except (OSError, ValueError):
         pass
     try:
@@ -69,7 +69,7 @@ def manifest_path(ref: str) -> Path:
     return fid.cache_dir() / f"manifest-{ref.replace('/', '_')}.jsonl.gz"
 
 
-def load_manifest(ref: str = "main", refresh: bool = False) -> list[dict]:
+def load_manifest(ref: str = "main", refresh: bool = False) -> list[dict[str, Any]]:
     """Rows of ``manifest.jsonl`` at a git ref of the tests repository (cached)."""
     cached = manifest_path(ref)
     fresh = cached.exists() and (ref != "main" or time.time() - cached.stat().st_mtime < MAIN_MAX_AGE)
@@ -91,7 +91,7 @@ def load_manifest(ref: str = "main", refresh: bool = False) -> list[dict]:
     return rows
 
 
-def parse_manifest(data: bytes) -> list[dict]:
+def parse_manifest(data: bytes) -> list[dict[str, Any]]:
     rows = []
     for n, line in enumerate(data.decode("utf-8").splitlines(), 1):
         if not line.strip():
@@ -108,7 +108,7 @@ def parse_manifest(data: bytes) -> list[dict]:
     return rows
 
 
-def read_manifest_file(path: Path) -> list[dict]:
+def read_manifest_file(path: Path) -> list[dict[str, Any]]:
     data = path.read_bytes()
     if path.suffix == ".gz":
         data = gzip.decompress(data)
@@ -129,7 +129,7 @@ class Test:
     labels: list[str] = field(default_factory=list)
     path: str | None = None
     group: str | None = None  # manifest "service": "dynamodb", "apigateway__cloudformation"...
-    detail: dict = field(default_factory=dict)
+    detail: dict[str, Any] = field(default_factory=dict)
 
     @property
     def single_service(self) -> bool:
@@ -137,7 +137,7 @@ class Test:
 
 
 class Index:
-    def __init__(self, scores: dict, manifest: list[dict]):
+    def __init__(self, scores: dict[str, Any], manifest: list[dict[str, Any]]):
         rows = {r["check_id"]: r for r in manifest}
         known = {op.split(":", 1)[0] for r in manifest for op in r["operations"]}
         known |= {s for r in manifest for s in r.get("service", "").split("__") if s}
@@ -285,11 +285,11 @@ class Difference:
     test: Test
     at_operation: bool
     matches_usage: bool
-    issues: list = field(default_factory=list)  # awsemu.issues.Issue, most severe first
+    issues: list[Any] = field(default_factory=list)  # awsemu.issues.Issue, most severe first
     fixed_in: str | None = None  # a newer release where this test passes
 
-    def as_dict(self, suite_ref: str) -> dict:
-        return dump(self.out(suite_ref))
+    def as_dict(self, suite_ref: str) -> dict[str, Any]:
+        return cast(dict[str, Any], dump(self.out(suite_ref)))
 
     def out(self, suite_ref: str) -> DifferenceOut:
         desc = fid.describe_failure({"unitId": self.test.id, "detail": self.test.detail})
@@ -358,8 +358,8 @@ class Report:
     def with_differences(self) -> list[OperationReport]:
         return [o for o in self.operations if o.differences]
 
-    def as_dict(self, limit: int | None = None) -> dict:
-        return dump(self.out(limit))
+    def as_dict(self, limit: int | None = None) -> dict[str, Any]:
+        return cast(dict[str, Any], dump(self.out(limit)))
 
     def out(self, limit: int | None = None) -> ReportOut:
         return ReportOut(
@@ -433,7 +433,9 @@ def find_operations(result: sc.ScanResult, index: Resolver) -> dict[str, list[sc
 CALLS_SOURCE = "proxy calls"
 
 
-def scan_from_calls(calls: list[dict], index: Index, label: str = "calls.jsonl") -> tuple[sc.ScanResult, list[str]]:
+def scan_from_calls(
+    calls: list[dict[str, Any]], index: Index, label: str = "calls.jsonl"
+) -> tuple[sc.ScanResult, list[str]]:
     """The operations the proxy saw, as if a scan had found them (one "file" per service).
 
     Also returns the operations that have no fidelity tests (they were called, so they're
@@ -535,7 +537,7 @@ def attach_issues(report: Report, refresh: bool = False) -> None:
     report.issues_checked = True
 
 
-def attach_fixes(report: Report, latest_tag: str, latest_scores: dict) -> None:
+def attach_fixes(report: Report, latest_tag: str, latest_scores: dict[str, Any]) -> None:
     """Mark differences whose test passes in a newer release (an upgrade fixes them)."""
     if latest_tag == report.release:
         return
@@ -547,7 +549,9 @@ def attach_fixes(report: Report, latest_tag: str, latest_scores: dict) -> None:
     report.latest = latest_tag
 
 
-def load_index(release: str | None, manifest_ref: str | None = None, refresh: bool = False):
+def load_index(
+    release: str | None, manifest_ref: str | None = None, refresh: bool = False
+) -> tuple[str, str, Index, str | None]:
     """``(release tag, tests version, Index, installed version)`` for check and explain."""
     tag, scores, installed = fid.pick_release(release, refresh)
     suite = fid.suite_version(tag) or (None if manifest_ref else latest_suite_version()) or "main"

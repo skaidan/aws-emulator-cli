@@ -2,27 +2,32 @@
 
 from __future__ import annotations
 
+from typing import Any, TYPE_CHECKING
 
 from .. import clients
 from .. import realaccount
 from .. import seed as seedlib
 from ..awserrors import client_error, is_error
 from . import COMPLETE_MAX, Service, names_snapshot, pages
+from ..arns import Arn
+
+if TYPE_CHECKING:
+    from ..seeding import Report
 
 
-def streams(c) -> list[str]:
+def streams(c: Any) -> list[str]:
     return pages(c, "list_streams", "StreamNames")
 
 
-def details(port, name):
+def details(port: int, name: str) -> Any:
     return clients.client("kinesis", port).describe_stream_summary(StreamName=name)["StreamDescriptionSummary"]
 
 
-def describe(a, port, full):
+def describe(a: Arn, port: int, full: str) -> Any:
     return details(port, a.rest)
 
 
-def apply(seed, port, report):
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     k = clients.client("kinesis", port)
     for st in seed.section("streams"):
         name, shards = st["name"], st.get("shards", 1)
@@ -56,7 +61,7 @@ def apply(seed, port, report):
             report.add("stream", name, "failed", clients.describe_error(exc))
 
 
-def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     k = clients.client("kinesis", port)
     streams = []
     for page in k.get_paginator("list_streams").paginate():
@@ -71,7 +76,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     return streams
 
 
-def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     """``streams`` of a real account (read-only), for ``awsemu seed import``."""
     k = realaccount.client(sess, "kinesis")
     streams = []
@@ -87,7 +92,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
     return streams
 
 
-def cost(call) -> list[tuple[str, float]]:
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
     if call["operation"] not in ("PutRecord", "PutRecords"):
         return []
     return [("kinesis.put_unit", max(1.0, float(call.get("bytes_in") or 0) / 25_000))]

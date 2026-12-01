@@ -46,9 +46,10 @@ from __future__ import annotations
 
 import os
 import socket
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING, cast
 
 import pytest
 
@@ -56,10 +57,11 @@ from . import envvars, health, project, runtime
 from .paths import InstanceFiles
 
 if TYPE_CHECKING:
+    from .proxy import ProxyServer
     from .seed import Seed
 
 
-def pytest_addoption(parser):
+def pytest_addoption(parser: pytest.Parser) -> None:
     group = parser.getgroup("awsemu", "AWS Emulator (awsemu)")
     group.addoption("--awsemu-seed", metavar="FILE", help="Seed applied when the emulator starts.")
     group.addoption("--awsemu-port", type=int, metavar="N", help="Port for the emulator (default: a free one).")
@@ -81,7 +83,7 @@ def pytest_addoption(parser):
     parser.addini("awsemu_proxy", "Send every test's calls through the proxy (true/false).", default="false")
 
 
-def pytest_configure(config):
+def pytest_configure(config: pytest.Config) -> None:
     config.addinivalue_line("markers", "awsemu: test uses the AWS Emulator (informational)")
 
 
@@ -104,7 +106,7 @@ class Emulator:
         """The variables the fixture put in ``os.environ``."""
         return envvars.emulator_env(self.port, _project_sdk())
 
-    def client(self, service: str):
+    def client(self, service: str) -> Any:
         """A boto3 client for ``service`` wired to this emulator."""
         from .clients import client
 
@@ -139,7 +141,7 @@ class ProxyHandle:
     created (the start of the test, for ``aws_faults`` and ``aws_calls``).
     """
 
-    def __init__(self, server, port: int, since: int = 0):
+    def __init__(self, server: ProxyServer, port: int, since: int = 0) -> None:
         self._server = server
         self._port = port
         self._since = since
@@ -178,7 +180,7 @@ class ProxyHandle:
         return [r.spec for r in self._server.faults.rules()]
 
     @property
-    def calls(self) -> list[dict]:
+    def calls(self) -> list[dict[str, Any]]:
         """Calls since the start of the test: dicts with service, operation, resource,
         status, error, latency_ms, fault… (as in ``awsemu proxy calls --json``)."""
         return self._server.calls_after(self._since, limit=10**9)
@@ -187,10 +189,10 @@ class ProxyHandle:
         """``["dynamodb:PutItem", "sqs:SendMessage", …]``, in order."""
         return [f"{c['service']}:{c['operation']}" for c in self.calls]
 
-    def errors(self) -> list[dict]:
+    def errors(self) -> list[dict[str, Any]]:
         return [c for c in self.calls if c["error"]]
 
-    def client(self, service: str):
+    def client(self, service: str) -> Any:
         """A boto3 client for ``service`` that goes through the proxy."""
         from .clients import client
 
@@ -205,14 +207,14 @@ def _project_sdk() -> list[str]:
 def _free_port() -> int:
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+        return cast(int, s.getsockname()[1])
 
 
 def _wait_port_closed(port: int, timeout: float = 5.0) -> None:
     health.wait_port_closed(port, timeout)
 
 
-def _load_seed(path: Path):
+def _load_seed(path: Path) -> Seed:
     from . import seed as seedlib
 
     try:
@@ -244,7 +246,7 @@ def _start(port: int, mode: str) -> None:
         pytest.fail(f"awsemu: the emulator didn't become healthy: {status.detail}\n{tail}", pytrace=False)
 
 
-def _setting(config, option: str, ini: str):
+def _setting(config: pytest.Config, option: str, ini: str) -> Any:
     value = config.getoption(option)
     if value not in (None, False):
         return value
@@ -253,7 +255,7 @@ def _setting(config, option: str, ini: str):
 
 
 @pytest.fixture(scope="session")
-def aws_emulator(request):
+def aws_emulator(request: pytest.FixtureRequest) -> Iterator[Emulator]:
     config = request.config
     proj = project.load()
 
@@ -310,7 +312,7 @@ def aws_emulator(request):
                 runtime.stop(port, force=True)
 
 
-def _proxy_wanted(config) -> bool:
+def _proxy_wanted(config: pytest.Config) -> bool:
     if config.getoption("--awsemu-proxy"):
         return True
     if str(config.getini("awsemu_proxy")).lower() in ("1", "true", "yes"):
@@ -320,7 +322,7 @@ def _proxy_wanted(config) -> bool:
 
 
 @pytest.fixture(scope="session")
-def aws_proxy(request, aws_emulator):
+def aws_proxy(request: pytest.FixtureRequest, aws_emulator: Emulator) -> Iterator[ProxyHandle]:
     """A proxy (in this process) in front of the test emulator."""
     from . import faults
     from . import proxy as px
@@ -348,20 +350,20 @@ def aws_proxy(request, aws_emulator):
 
 
 @pytest.fixture(autouse=True)
-def _awsemu_session_proxy(request):
+def _awsemu_session_proxy(request: pytest.FixtureRequest) -> None:
     """With --awsemu-proxy, start the proxy for tests that use the emulator."""
     if "aws_emulator" in request.fixturenames and _proxy_wanted(request.config):
         request.getfixturevalue("aws_proxy")
 
 
-def _through_proxy(aws_proxy, monkeypatch) -> ProxyHandle:
+def _through_proxy(aws_proxy: ProxyHandle, monkeypatch: pytest.MonkeyPatch) -> ProxyHandle:
     for key, value in aws_proxy.env.items():
         monkeypatch.setenv(key, value)
     return ProxyHandle(aws_proxy._server, aws_proxy._port, since=aws_proxy._server.count)
 
 
 @pytest.fixture
-def aws_faults(aws_proxy, monkeypatch):
+def aws_faults(aws_proxy: ProxyHandle, monkeypatch: pytest.MonkeyPatch) -> Iterator[ProxyHandle]:
     """This test's calls go through the proxy; add fault rules with ``.add(...)``."""
     handle = _through_proxy(aws_proxy, monkeypatch)
     before = aws_proxy._server.faults.rules()
@@ -372,13 +374,13 @@ def aws_faults(aws_proxy, monkeypatch):
 
 
 @pytest.fixture
-def aws_calls(aws_proxy, monkeypatch):
+def aws_calls(aws_proxy: ProxyHandle, monkeypatch: pytest.MonkeyPatch) -> ProxyHandle:
     """This test's calls go through the proxy; read them with ``.calls``/``.operations()``."""
     return _through_proxy(aws_proxy, monkeypatch)
 
 
 @pytest.fixture
-def aws_emulator_fresh(aws_emulator):
+def aws_emulator_fresh(aws_emulator: Emulator) -> Emulator:
     """The session emulator, restarted and re-seeded before this test."""
     aws_emulator.reset()
     return aws_emulator
