@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- `awsemu check --iam` is faster on projects with many operations: it loaded the AWS service model again for every operation.
 - Every call through the proxy waited about 40 ms (Nagle's algorithm met the client's delayed ACK, because the response headers and body are separate writes). The proxy now sets `TCP_NODELAY`: the latency it adds for a small call went from about 42 ms to under 1 ms.
 - The schema of `awsemu issues --json` said `created` is always a string; it is `null` when the issue file's name has no date. The schema now allows it, as the output always did.
 - `check` and `fidelity run` failed with the tests repository's release 1.0.2, whose manifest adds wire fixtures without `check_id`; those rows are skipped for now.

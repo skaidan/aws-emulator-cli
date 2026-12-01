@@ -13,6 +13,7 @@ answers: that part is for the person who files it.
 from __future__ import annotations
 
 import datetime as dt
+import functools
 import json
 from dataclasses import dataclass
 from urllib.parse import urlencode
@@ -84,6 +85,7 @@ class Draft:
         return f"{ISSUE_FORM}?{urlencode(params)}"
 
 
+@functools.cache  # a fresh botocore session and model load cost ~40 ms
 def _model(service: str):
     try:
         import botocore.session

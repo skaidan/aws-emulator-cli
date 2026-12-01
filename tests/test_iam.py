@@ -75,6 +75,20 @@ def test_prefixes():
     assert ip.action("dynamodbstreams", "GetRecords") == "dynamodb:GetRecords"
 
 
+def test_prefix_loads_the_model_once(monkeypatch):
+    import botocore.session
+
+    loads = []
+    real = botocore.session.get_session
+    monkeypatch.setattr(botocore.session, "get_session", lambda: loads.append(1) or real())
+    ip.prefix.cache_clear()
+    try:
+        assert ip.prefix("sqs") == ip.prefix("sqs") == "sqs"
+        assert len(loads) == 1
+    finally:
+        ip.prefix.cache_clear()
+
+
 def test_command(runner, isolated_home, tmp_path):
     files = px.ProxyFiles(9297)
     files.dir.mkdir(parents=True)
