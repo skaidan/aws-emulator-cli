@@ -1143,3 +1143,154 @@ def test_cognito_pool_user_token(emu, monkeypatch):
     out = run(emu, "cognito", "token", pool, "me@example.com", "--password", "Pw123456!", "--export").output
     assert out.startswith("export COGNITO_ID_TOKEN=") and "export COGNITO_ACCESS_TOKEN=" in out
     assert run(emu, "cognito", "token", pool, "me@example.com", "--password", "wrong", ok=False).exit_code == 1
+
+
+def test_cognito_seed_users_identity_pool_and_credentials(emu, tmp_path, monkeypatch):
+    """A seed with a pool, users and an identity pool -> token -> credentials that act as the authenticated role."""
+    import boto3
+
+    monkeypatch.setenv("REAL_ANA_PASSWORD", "Passw0rd!ana")
+    seed = tmp_path / "pools.yaml"
+    seed.write_text(
+        "user_pools:\n"
+        "  - name: real-shop\n"
+        "    users:\n"
+        "      - {email: ana@example.com, password_env: REAL_ANA_PASSWORD, attributes: {name: Ana}}\n"
+        "      - {email: bob@example.com, password: Passw0rd!bob}\n"
+        "    identity_pool: true\n"
+    )
+    out = run(emu, "seed", "apply", str(seed)).output
+    assert "real-shop-ids" in out and "failed" not in out
+    again = run(emu, "seed", "apply", str(seed)).output  # idempotent: the pool and identity pool stay
+    assert "unchanged" in again and "created" not in again
+    users = json.loads(run(emu, "cognito", "users", "real-shop", "--json").output)
+    assert sorted(u["email"] for u in users) == ["ana@example.com", "bob@example.com"]
+    assert all(u["status"] == "CONFIRMED" for u in users)
+    run(emu, "cognito", "token", "real-shop", "ana@example.com", "--password", "Passw0rd!ana", "--json")
+
+    creds = json.loads(
+        run(
+            emu, "cognito", "credentials", "real-shop", "ana@example.com", "--password", "Passw0rd!ana", "--json"
+        ).output
+    )
+    files = InstanceFiles(emu)
+    sts = boto3.client(
+        "sts",
+        region_name="us-east-1",
+        endpoint_url=files.endpoint_url,
+        verify=str(files.ca),
+        aws_access_key_id=creds["accessKeyId"],
+        aws_secret_access_key=creds["secretKey"],
+        aws_session_token=creds["sessionToken"],
+    )
+    assert "assumed-role/real-shop-authenticated/" in sts.get_caller_identity()["Arn"]
+    monkeypatch.setenv("SHELL", "/bin/bash")
+    exported = run(
+        emu, "cognito", "credentials", "real-shop", "bob@example.com", "--password", "Passw0rd!bob", "--export"
+    ).output
+    assert exported.startswith("export AWS_ACCESS_KEY_ID=") and "export AWS_SESSION_TOKEN=" in exported
+
+    # export: the pool and its identity pool come back, users don't (their passwords can't be read)
+    saved = tmp_path / "saved.yaml"
+    out = run(emu, "seed", "export", "-o", str(saved), "-s", "user_pools").output
+    text = saved.read_text()
+    assert "real-shop" in text and "identity_pool: true" in text
+    assert "ana@example.com" not in text and "Passw0rd" not in text
+    assert "user(s) of real-shop" in out
+    run(emu, "seed", "validate", str(saved))
+
+
+def test_cognito_credentials_without_identity_pool_and_fixture(emu):
+    from awsemu import pytest_plugin as plugin
+
+    created = json.loads(run(emu, "cognito", "pool", "create", "real-plain", "--json").output)
+    run(emu, "cognito", "user", "add", created["userPoolId"], "me@example.com", "--password", "Passw0rd!me")
+    result = run(emu, "cognito", "credentials", "real-plain", "me@example.com", "--password", "Passw0rd!me", ok=False)
+    assert result.exit_code == 1 and "no identity pool trusts real-plain" in result.output
+
+    user = plugin._cognito_user(plugin.Emulator(port=emu), "real-fixture", None, None)
+    assert user.id_token.count(".") == 2 and user.access_token
+    same = plugin._cognito_user(plugin.Emulator(port=emu), "real-fixture", user.email, "Passw0rd!new")
+    assert same.pool_id == user.pool_id and same.client_id == user.client_id
+
+
+def test_cognito_lambda_triggers(emu, tmp_path):
+    """The triggers docs/services.md says the emulator invokes (and that it needs the invoke permission)."""
+    import base64
+
+    from botocore.exceptions import ClientError
+
+    idp, lam = client("cognito-idp", emu), client("lambda", emu)
+    for name, body in {
+        "awsemu-trig-ok": (
+            "def handler(event, context):\n"
+            "    if event['triggerSource'].startswith('PreSignUp'):\n"
+            "        event['response']['autoConfirmUser'] = True\n"
+            "    if event['triggerSource'].startswith('TokenGeneration'):\n"
+            "        event['response']['claimsOverrideDetails'] = {'claimsToAddOrOverride': {'team': 'blue'}}\n"
+            "    return event\n"
+        ),
+        "awsemu-trig-fail": "def handler(event, context):\n    raise Exception('TRIGGER ' + event['triggerSource'])\n",
+    }.items():
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder / "app.py").write_text(body)
+        run(emu, "lambda", "deploy", name, str(folder))
+        lam.add_permission(
+            FunctionName=name,
+            StatementId="cognito",
+            Action="lambda:InvokeFunction",
+            Principal="cognito-idp.amazonaws.com",
+        )
+    arn = {
+        n: lam.get_function(FunctionName=n)["Configuration"]["FunctionArn"]
+        for n in ("awsemu-trig-ok", "awsemu-trig-fail")
+    }
+    flows = ["ALLOW_USER_PASSWORD_AUTH"]
+
+    def pool(name, **triggers):
+        pid = idp.create_user_pool(PoolName=name, LambdaConfig=triggers, AutoVerifiedAttributes=["email"])["UserPool"][
+            "Id"
+        ]
+        cid = idp.create_user_pool_client(UserPoolId=pid, ClientName="app", ExplicitAuthFlows=flows)["UserPoolClient"][
+            "ClientId"
+        ]
+        return pid, cid
+
+    pw = "Passw0rd!x"
+    pid, cid = pool("real-trig-ok", PreSignUp=arn["awsemu-trig-ok"], PreTokenGeneration=arn["awsemu-trig-ok"])
+    assert idp.sign_up(ClientId=cid, Username="a@b.co", Password=pw)["UserConfirmed"] is True  # PreSignUp
+    auth = idp.initiate_auth(
+        ClientId=cid, AuthFlow="USER_PASSWORD_AUTH", AuthParameters={"USERNAME": "a@b.co", "PASSWORD": pw}
+    )
+    payload = auth["AuthenticationResult"]["IdToken"].split(".")[1]
+    claims = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+    assert claims["team"] == "blue"  # PreTokenGeneration
+
+    def sign_in(pid, cid, user):
+        return idp.initiate_auth(
+            ClientId=cid, AuthFlow="USER_PASSWORD_AUTH", AuthParameters={"USERNAME": user, "PASSWORD": pw}
+        )
+
+    def attempt(trigger, prepare, act):
+        pid, cid = pool(f"real-trig-{trigger}")
+        prepare(pid, cid)
+        idp.update_user_pool(
+            UserPoolId=pid, LambdaConfig={trigger: arn["awsemu-trig-fail"]}, AutoVerifiedAttributes=["email"]
+        )
+        with pytest.raises(ClientError) as err:
+            act(pid, cid)
+        assert err.value.response["Error"]["Code"] == "UserLambdaValidationException", trigger
+        assert f"TRIGGER {trigger}" in str(err.value)
+
+    def make_user(pid, cid):
+        idp.admin_create_user(UserPoolId=pid, Username="u@b.co", MessageAction="SUPPRESS")
+        idp.admin_set_user_password(UserPoolId=pid, Username="u@b.co", Password=pw, Permanent=True)
+
+    def sign_up(pid, cid):
+        idp.sign_up(ClientId=cid, Username="u@b.co", Password=pw, UserAttributes=[{"Name": "email", "Value": "u@b.co"}])
+
+    attempt("PreAuthentication", make_user, lambda pid, cid: sign_in(pid, cid, "u@b.co"))
+    attempt("PostConfirmation", sign_up, lambda pid, cid: idp.admin_confirm_sign_up(UserPoolId=pid, Username="u@b.co"))
+    attempt("UserMigration", lambda pid, cid: None, lambda pid, cid: sign_in(pid, cid, "new@b.co"))
+    attempt("CustomMessage", lambda pid, cid: None, sign_up)

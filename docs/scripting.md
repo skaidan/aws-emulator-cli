@@ -343,6 +343,14 @@ A list of APIs; `kind` is `REST`, `HTTP` or `WEBSOCKET`. `invokeUrls` has one UR
 
 `expiresIn` is in seconds; `refreshToken` is absent if the emulator sends none. These are secrets: don't log them.
 
+### `awsemu cognito credentials POOL USER --json`
+
+```json
+{"accessKeyId": "EMULATOR…", "secretKey": "…", "sessionToken": "…", "identityId": "us-east-1:…", "expiration": "2026-12-02T01:00:00+01:00"}
+```
+
+Temporary credentials of the pool's identity pool (see [services](services.md#cognito-user-pools)); `expiration` is ISO 8601 and absent if the emulator sends none. These are secrets: don't log them.
+
 ### AWS resources, as AWS returns them
 
 | Command | Output |

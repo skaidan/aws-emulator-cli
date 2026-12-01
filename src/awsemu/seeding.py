@@ -25,6 +25,7 @@ APPLY_ORDER = (
     "streams",
     "secrets",
     "parameters",
+    "user_pools",
     "functions",
     "apis",
     "state_machines",

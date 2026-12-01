@@ -66,6 +66,23 @@ The fixture returns an object with:
 
 `aws_emulator_fresh` is the same emulator, restarted before each test that asks for it. It's slower (a few seconds per test), so use it only where you need to start from scratch.
 
+### Cognito users
+
+`aws_cognito_user` is a factory for signed-in users of a Cognito user pool on the session emulator:
+
+```python
+def test_profile_needs_a_token(aws_cognito_user):
+    user = aws_cognito_user()                       # pool "test", a made-up email and password
+    resp = requests.get(URL, headers={"Authorization": user.id_token})
+    assert resp.status_code == 200
+
+def test_two_users_of_one_pool(aws_cognito_user):
+    ana = aws_cognito_user(pool="shop", email="ana@example.com")
+    bob = aws_cognito_user(pool="shop")
+```
+
+`aws_cognito_user(pool="test", email=None, password=None)` creates the pool and its app client `app` (no secret) when they aren't there, adds a confirmed user (or sets the password of one that exists) and signs it in. It returns an object with `email`, `password`, `pool_id`, `client_id`, `id_token` and `access_token`. A made-up password meets AWS's default policy. Pools and users stay until the emulator stops (or `aws_emulator_fresh` restarts it). For a pool with users from a seed, use `user_pools:` in [the seed](seeds.md) and `awsemu cognito token`.
+
 `aws_faults`, `aws_calls` and `aws_proxy` put [a proxy](proxy.md#in-pytest) between the test and the emulator: to inject faults and to see the calls.
 
 ### Options

@@ -270,11 +270,40 @@ awsemu cognito token shop me@example.com       # ID and access tokens and when t
 eval "$(awsemu cognito token shop me@example.com --password 'Pw123456!' --export)"
 curl -H "Authorization: Bearer $COGNITO_ID_TOKEN" https://…
 awsemu cognito token shop me@example.com --json    # {idToken, accessToken, refreshToken, expiresIn, tokenType}
+eval "$(awsemu cognito credentials shop me@example.com --password 'Pw123456!' --export)"   # AWS_* variables: now you act as that user
+awsemu cognito credentials shop me@example.com --json   # {accessKeyId, secretKey, sessionToken, identityId, expiration}
 ```
 
 A pool is an id (`us-east-1_ab12`) or its name, when only one pool has it; `--client` picks the app client by id or name when a pool has more than one. `user add` creates the user without sending any email (`MessageAction=SUPPRESS`), marks the email verified and sets a permanent password, so the user is `CONFIRMED` and can sign in at once; if the password breaks the pool's policy (AWS's default: 8 or more characters with upper and lower case, a number and a symbol) the user isn't left behind. `--password` ends up in your shell history; leave it out to be asked. `token` uses `ADMIN_USER_PASSWORD_AUTH`; a user that must first answer a challenge (`NEW_PASSWORD_REQUIRED`, for a user made with a temporary password) gets an error that names it. `--export` prints `COGNITO_ID_TOKEN`, `COGNITO_ACCESS_TOKEN` and `COGNITO_REFRESH_TOKEN` for your shell (detected from `$SHELL`).
 
-The emulator signs tokens with the issuer `https://127.0.0.1:PORT/POOLID` and serves the keys at `https://127.0.0.1:PORT/POOLID/.well-known/jwks.json` (and `openid-configuration` next to it; the certificate is the instance's CA), so an API that validates JWTs can point at that issuer. The ID token has `sub`, `email`, `email_verified`, `cognito:username` and `aud` (the client id). User pools score 94.4% in the fidelity suite. Which Lambda triggers the emulator invokes is not checked yet; the next part lists them. Pools show in `overview`, `ui`, `describe` (`userpool/ID` ARNs) and shell completion. Not there yet: pools and users in [seeds](seeds.md), identity pools (`cognito credentials`) and a pytest fixture.
+The emulator signs tokens with the issuer `https://127.0.0.1:PORT/POOLID` and serves the keys at `https://127.0.0.1:PORT/POOLID/.well-known/jwks.json` (and `openid-configuration` next to it; the certificate is the instance's CA), so an API that validates JWTs can point at that issuer. The ID token has `sub`, `email`, `email_verified`, `cognito:username` and `aud` (the client id). User pools score 94.4% in the fidelity suite. Pools, clients and users can be in [seeds](seeds.md) (`user_pools:`), with an identity pool. Pools show in `overview`, `ui`, `describe` (`userpool/ID` ARNs) and shell completion.
+
+**Identity pools and credentials.** `credentials` signs the user in, finds the identity pool that trusts the pool (`identity_pool: true` in the seed creates `POOL-ids` and the role `POOL-authenticated`), calls `GetId` and `GetCredentialsForIdentity` with the ID token, and prints the temporary `AccessKeyId`, `SecretKey` and `SessionToken` (`--export` prints `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` and `AWS_SESSION_TOKEN` for your shell, `--json` the fields above). The credentials act as the role: `sts get-caller-identity` shows `assumed-role/POOL-authenticated/…`, and the role has no permissions until you attach a policy to it (IAM `attach_role_policy`). A pool no identity pool trusts gets the error `no identity pool trusts POOL`. The `--export` variables replace your emulator credentials in that shell: use a subshell, or open a new one, to go back.
+
+**In pytest**, the `aws_cognito_user` fixture is a factory (see [testing](testing.md#cognito-users)):
+
+```python
+def test_api(aws_cognito_user):
+    user = aws_cognito_user()                       # pool "test", a made-up email and password
+    other = aws_cognito_user(pool="shop", email="ana@example.com", password="Passw0rd!x")
+    call_api(headers={"Authorization": user.id_token})
+```
+
+**Lambda triggers.** Checked on emulator 1.0.961 (2026-12-01) by pointing a pool at a function that raises (a trigger that runs fails the call with `UserLambdaValidationException`) and at one that changes the event. The function needs `lambda add-permission` for `cognito-idp.amazonaws.com`, as in AWS, or the call fails with `UnexpectedLambdaException` (`AccessDeniedException`).
+
+| Trigger | Invoked | Notes |
+| --- | --- | --- |
+| PreSignUp | yes | on `SignUp` and `AdminCreateUser`; `autoConfirmUser` in the response confirms the user |
+| PostConfirmation | yes | on `AdminConfirmSignUp` |
+| PreAuthentication | yes | on `InitiateAuth` and `AdminInitiateAuth` |
+| PreTokenGeneration (V1) | yes | `claimsOverrideDetails` adds or changes claims in the ID token |
+| CustomMessage | partly | on `SignUp` when the pool auto-verifies email; not on `AdminCreateUser` or `AdminConfirmSignUp` |
+| UserMigration | yes | on sign-in with a user that doesn't exist |
+| PostAuthentication | no | a failing function doesn't fail the sign-in |
+| DefineAuthChallenge, CreateAuthChallenge, VerifyAuthChallengeResponse | no | custom auth (`CUSTOM_AUTH`) answers `NotImplemented` |
+| PostConfirmation after `ConfirmSignUp` (code), PreTokenGeneration V2, CustomEmailSender, CustomSMSSender | not checked | |
+
+Seeds don't set triggers (create the pool with `aws cognito-idp` or boto3 for that). User pools score 94.4% in the fidelity suite. Not there yet: importing pools from a real account.
 
 ## Step Functions
 

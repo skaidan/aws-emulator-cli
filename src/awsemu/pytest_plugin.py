@@ -26,6 +26,14 @@ Fixtures:
 - ``aws_calls`` (function): the same, to assert on the calls your code made,
   without faults: ``assert "sqs:SendMessage" in aws_calls.operations()``.
 - ``aws_proxy`` (session): the proxy itself (a :class:`ProxyHandle`).
+- ``aws_cognito_user`` (function): a factory for confirmed Cognito users, signed in::
+
+      def test_api(aws_cognito_user):
+          user = aws_cognito_user()          # pool "test", a made-up email and password
+          call_api(headers={"Authorization": user.id_token})
+
+  ``aws_cognito_user(pool="test", email=None, password=None)`` creates the pool and
+  its client ``app`` if they aren't there, and returns a :class:`CognitoUser`.
 
 Settings (command line > ``pytest.ini``/``pyproject`` ini > ``awsemu.toml``):
 
@@ -46,7 +54,7 @@ from __future__ import annotations
 
 import os
 import socket
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TYPE_CHECKING, cast
@@ -132,6 +140,37 @@ class Emulator:
         _wait_port_closed(self.port)
         _start(self.port, self.mode)
         self.apply_seed()
+
+
+@dataclass
+class CognitoUser:
+    """What ``aws_cognito_user(...)`` returns: a confirmed user, already signed in."""
+
+    email: str
+    password: str
+    pool_id: str
+    client_id: str
+    id_token: str
+    access_token: str
+
+
+def _cognito_user(emulator: Emulator, pool: str, email: str | None, password: str | None) -> CognitoUser:
+    """Make (or reuse) the pool, its client ``app`` and a confirmed user, and sign it in."""
+    import secrets
+
+    from .services import cognito
+
+    idp = emulator.client("cognito-idp")
+    found, _ = cognito.ensure_pool(idp, pool)
+    client_id, _ = cognito.ensure_client(idp, found, cognito.DEFAULT_CLIENT)
+    email = email or f"user-{secrets.token_hex(4)}@example.com"
+    password = password or f"Aa1!{secrets.token_hex(6)}"  # meets AWS's default policy
+    if cognito.user_exists(idp, found.id, email):
+        idp.admin_set_user_password(UserPoolId=found.id, Username=email, Password=password, Permanent=True)
+    else:
+        cognito.add_user(idp, found.id, email, password)
+    tokens = cognito.sign_in(idp, found, client_id, email, password)
+    return CognitoUser(email, password, found.id, client_id, tokens["IdToken"], tokens["AccessToken"])
 
 
 class ProxyHandle:
@@ -384,3 +423,13 @@ def aws_emulator_fresh(aws_emulator: Emulator) -> Emulator:
     """The session emulator, restarted and re-seeded before this test."""
     aws_emulator.reset()
     return aws_emulator
+
+
+@pytest.fixture
+def aws_cognito_user(aws_emulator: Emulator) -> Callable[..., CognitoUser]:
+    """A factory: ``aws_cognito_user(pool="test", email=None, password=None)`` -> :class:`CognitoUser`."""
+
+    def make(pool: str = "test", email: str | None = None, password: str | None = None) -> CognitoUser:
+        return _cognito_user(aws_emulator, pool, email, password)
+
+    return make

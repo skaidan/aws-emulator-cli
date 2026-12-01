@@ -1,6 +1,6 @@
 # Seeds: reproducible starting data
 
-The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules and API Gateway APIs) so you can recreate it with one command.
+The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users) so you can recreate it with one command.
 
 ```bash
 awsemu seed apply seed.yaml          # apply to an emulator that's already running
@@ -108,9 +108,21 @@ apis:
     openapi: ./api/legacy.yaml
     type: rest                 # rest or http (default http)
     stage: dev                 # REST only: deployed to this stage (default dev)
+
+user_pools:
+  - name: shop
+    clients: [web]             # app clients, no secret (default: one called "app")
+    users:
+      - email: ana@example.com
+        password_env: SHOP_ANA_PASSWORD   # read from the environment when you apply
+        attributes: {name: Ana}           # optional
+      - {email: bob@example.com, password: "Passw0rd!x"}   # or the password itself
+    identity_pool: true        # optional: an identity pool for this pool, with an authenticated role
 ```
 
 `apis` match by name. `function:` creates an HTTP API with a `$default` route and stage (re-applying reports `unchanged`, or `updated` when the function changed). `openapi:` imports the definition under the seed's `name` (it replaces the file's `info.title`); a REST API is deployed to `stage`, an HTTP API gets the `$default` stage with auto-deploy. Applying again overwrites an imported API with the file and deploys it again, so it always reports `updated`. HTTP APIs import JSON only, so awsemu converts YAML. Nothing is deleted. `seed export` writes the `function:` form and notes the APIs it leaves out (export those with `aws apigateway get-export`).
+
+`user_pools` match by name, and so do their clients (`name/client`) and users (`name/email`). A new pool gets the clients you list (`app` if you list none) with password, refresh-token and admin sign-in flows. A user is created confirmed, with its email verified, no email sent and a permanent password (so `awsemu cognito token` works at once). Give exactly one of `password` (plain text in the seed, like `secrets`, so keep such seeds out of version control) or `password_env` (the name of an environment variable; applying fails for that user when it isn't set). A user that exists gets its password and attributes set again and reports `updated`, so applying always resets the passwords to the seed's; nothing is deleted (users and clients you leave out stay). `identity_pool: true` creates the identity pool `NAME-ids`, which trusts every client of the pool and lets only signed-in users in, and the role `NAME-authenticated` (trust: `cognito-identity.amazonaws.com`, `sts:AssumeRoleWithWebIdentity`) for its authenticated identities; `awsemu cognito credentials` then turns a user's token into credentials for that role. `seed export` (and so `snapshot save`) writes pools, clients and `identity_pool: true`, but not users: their passwords can't be read, so a restore couldn't sign them in. A note says how many users each pool had; list them under `users:` yourself. `seed import` leaves user pools out: their users are personal data.
 
 Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) are relative to the seed file.
 
@@ -133,6 +145,8 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `rules` | `name`, `bus`, `description`, one of `pattern` or `schedule`, `enabled`, `targets` (at most 5) | `name`, `pattern` or `schedule` |
 | `rules[].targets` | one of `sqs`, `lambda`, `sns`, `stepfunctions` or `kinesis`, `input` | one of the five |
 | `apis` | `name`, one of `function` or `openapi`, `type` (`rest`, `http`), `stage` (REST) | `name`, `function` or `openapi` |
+| `user_pools` | `name`, `clients` (names), `users`, `identity_pool` | `name` |
+| `user_pools[].users` | `email`, one of `password` or `password_env`, `attributes` | `email` and one of the two |
 
 ## Validation
 
@@ -233,6 +247,7 @@ awsemu seed apply seed.yaml
 | `rules` | patterns, schedules, targets that are imported too | other targets (noted) |
 | `functions` | — | everything: their code isn't read |
 | `apis` | — | everything: definitions can hold secrets (integration headers, stage variables) |
+| `user_pools` | — | everything: users are personal data and passwords can't be read |
 
 How it's kept read-only and away from the wrong account:
 

@@ -109,18 +109,7 @@ def user_add(c: Ctx, pool: str, email: str, password: str | None, attrs: tuple[s
     idp = _idp(c)
     found = svc.resolve(idp, pool)
     secret = _password(password, confirm=True)
-    attributes = {"email": email, "email_verified": "true", **extra}
-    idp.admin_create_user(
-        UserPoolId=found.id,
-        Username=email,
-        UserAttributes=[{"Name": k, "Value": v} for k, v in attributes.items()],
-        MessageAction="SUPPRESS",
-    )
-    try:
-        idp.admin_set_user_password(UserPoolId=found.id, Username=email, Password=secret, Permanent=True)
-    except Exception:
-        idp.admin_delete_user(UserPoolId=found.id, Username=email)  # don't leave a user nobody can sign in as
-        raise
+    svc.add_user(idp, found.id, email, secret, extra)
     ui.success(f"Added {email} to {found.name}")
 
 
@@ -177,19 +166,7 @@ def token(c: Ctx, pool: str, user: str, password: str | None, client_ref: str | 
     found = svc.resolve(idp, pool)
     client_id = svc.default_client(idp, found, client_ref)
     secret = _password(password, confirm=False)
-    resp = idp.admin_initiate_auth(
-        UserPoolId=found.id,
-        ClientId=client_id,
-        AuthFlow="ADMIN_USER_PASSWORD_AUTH",
-        AuthParameters={"USERNAME": user, "PASSWORD": secret},
-    )
-    result = resp.get("AuthenticationResult")
-    if not result:
-        challenge = resp.get("ChallengeName", "an unknown challenge")
-        raise svc.CognitoError(
-            f"{user} must answer {challenge} before it gets tokens",
-            "Users from 'awsemu cognito user add' have a permanent password and no challenge.",
-        )
+    result = svc.sign_in(idp, found, client_id, user, secret)
     out = TokenOut(
         result["IdToken"],
         result["AccessToken"],
@@ -208,3 +185,45 @@ def token(c: Ctx, pool: str, user: str, password: str | None, client_ref: str | 
         click.echo(f"id_token      {out.idToken}")
         click.echo(f"access_token  {out.accessToken}")
         click.echo(f"expires_in    {out.expiresIn}s")
+
+
+@cognito.command(name="credentials")
+@click.argument("pool", shell_complete=complete("userpool"))
+@click.argument("user")
+@click.option("--password", default=None, help=PASSWORD_HELP)
+@click.option("--client", "client_ref", default=None, help="App client id or name (default: the pool's only client).")
+@click.option("--export", "export", is_flag=True, help="Print AWS_ACCESS_KEY_ID… as shell variables, for eval.")
+@json_option
+@pass_ctx
+@handle_errors
+def credentials(
+    c: Ctx, pool: str, user: str, password: str | None, client_ref: str | None, export: bool, as_json: bool
+):
+    """Sign a user in and exchange its token for temporary AWS credentials.
+
+    The pool needs an identity pool that trusts it (`identity_pool: true` in a seed).
+
+    \b
+      awsemu cognito credentials shop me@example.com
+      eval "$(awsemu cognito credentials shop me@example.com --password 'Pw123456!' --export)"
+      aws sts get-caller-identity       # now acting as the pool's authenticated role
+    """
+    idp = _idp(c)
+    found = svc.resolve(idp, pool)
+    client_id = svc.default_client(idp, found, client_ref)
+    result = svc.sign_in(idp, found, client_id, user, _password(password, confirm=False))
+    out = svc.credentials(client("cognito-identity", c.port), found, result["IdToken"])
+    if as_json:
+        ui.print_json(dump(out))
+    elif export:
+        variables = {
+            "AWS_ACCESS_KEY_ID": out.accessKeyId,
+            "AWS_SECRET_ACCESS_KEY": out.secretKey,
+            "AWS_SESSION_TOKEN": out.sessionToken,
+        }
+        click.echo(envvars.render(variables, envvars.detect_shell(), unset_real=False), nl=False)
+    else:
+        click.echo(f"AccessKeyId    {out.accessKeyId}")
+        click.echo(f"SecretKey      {out.secretKey}")
+        click.echo(f"SessionToken   {out.sessionToken}")
+        click.echo(f"Expiration     {out.expiration or ''}")
