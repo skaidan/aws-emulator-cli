@@ -679,8 +679,9 @@ def test_scan_walks_folders_and_files(tmp_path, monkeypatch):
 def test_scan_skips_what_it_cannot_or_should_not_read(tmp_path):
     code = 'boto3.client("sqs")\n'
     (tmp_path / "a_broken.py").symlink_to(tmp_path / "nowhere.py")
-    (tmp_path / "b_huge.py").write_text(code + "#" * (sc.MAX_BYTES - len(code) + 1))
-    (tmp_path / "c_limit.py").write_text(code + "#" * (sc.MAX_BYTES - len(code)))
+    # write_bytes: on Windows write_text turns \n into \r\n, one byte over the limit
+    (tmp_path / "b_huge.py").write_bytes((code + "#" * (sc.MAX_BYTES - len(code) + 1)).encode())
+    (tmp_path / "c_limit.py").write_bytes((code + "#" * (sc.MAX_BYTES - len(code))).encode())
     (tmp_path / "d_bytes.py").write_bytes(b'x = "\xff\xfe"\nboto3.client("sns")\n')
     (tmp_path / "e_other.txt").write_text(code)
     result = sc.scan([tmp_path], KNOWN)

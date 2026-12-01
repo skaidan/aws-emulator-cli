@@ -656,6 +656,7 @@ def test_render_unset_every_shell_exactly():
     [("/bin/zsh", "zsh"), ("/usr/bin/fish", "fish"), ("/bin/bash", "bash"), ("/bin/tcsh", "bash"), (None, "bash")],
 )
 def test_detect_shell(monkeypatch, shell_var, expected):
+    monkeypatch.setattr(envvars, "os", types.SimpleNamespace(**{**vars(os), "name": "posix"}))  # also on Windows
     if shell_var:
         monkeypatch.setenv("SHELL", shell_var)
     else:
@@ -674,6 +675,7 @@ def test_emulator_env_extras_and_the_proxy_bypass(isolated_home, monkeypatch):
     monkeypatch.delenv("HTTPS_PROXY", raising=False)
     assert "NO_PROXY" not in envvars.emulator_env(9297)
     monkeypatch.setenv("HTTPS_PROXY", "http://corp:3128")
+    monkeypatch.setattr(envvars, "os", types.SimpleNamespace(**{**vars(os), "name": "posix"}))  # also on Windows
     env = envvars.emulator_env(9297)
     assert env["NO_PROXY"] == env["no_proxy"] == "127.0.0.1,localhost"
     windows = types.SimpleNamespace(**{**vars(os), "name": "nt"})  # only envvars sees this "os"
