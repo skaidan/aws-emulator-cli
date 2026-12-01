@@ -27,76 +27,180 @@
   fidelity/<tag>.json.gz          ← cached fidelity scores per emulator release
 ```
 
+## Layers
+
+Three layers; each one only imports from the ones below it.
+
+```
+  presentation   cli.py, commands/, ui.py, tui.py, context.py, completion.py
+        │          Click commands, Rich tables, --json, the Textual app
+        ▼
+  core           everything else in src/awsemu/ that doesn't touch the outside
+        │          pure logic; returns dataclasses (Diagnosis, Instance, Listing, ...)
+        ▼
+  adapters       clients.py, processes.py, runtime_docker.py, health.py, realaccount.py,
+                 proxy.py (network), files (settings.py, project.py, paths.py)
+                   boto3, processes, Docker, files, the network
+```
+
+The same core result feeds the table, `--json`, the MCP server and the pytest plugin, so they can't drift apart.
+
+Two things are enforced, not just agreed:
+
+- **import-linter** (`lint-imports`, CI's `lint` job, contracts in `[tool.importlinter]` of `pyproject.toml`): only the presentation layer imports Click, Rich or the commands, and commands don't import each other. Shared code goes in `commands/_common.py` or the core. Four command-to-command imports are left as listed exceptions in `pyproject.toml` (printing a seed report, following the calls log, `snapshot restore` running `restart`).
+- **mypy `strict`** on the core and the adapters; the presentation layer has an override, because Click's decorators are untyped.
+
+### Commands load lazily
+
+`cli.py` has `LAZY_COMMANDS`, a table `"name": "module:attribute"`. `LazyGroup` imports a command's module only when it runs (or when its help is needed), so `awsemu --version` and `awsemu env` don't pay for the proxy, YAML or Rich. `tests/test_cli_lazy.py` checks every entry loads.
+
+### The service registry
+
+`services/__init__.py` holds everything awsemu knows about one AWS service in one place. Each module in `services/` declares a `SERVICE = Service(...)`; `ORDER` lists the modules (and the order of `overview`, `watch` and the UI) and `registry()` loads them on first use. A `Service` has:
+
+| Field | Feeds |
+| --- | --- |
+| `name`, `label`, `names` | `overview` and the UI's resource list |
+| `details` | what `awsemu ui` shows for one resource |
+| `arn`, `describe` | `awsemu describe` |
+| `alias`, `watch` | `awsemu watch` (a snapshot to compare) |
+| `completions` | shell completion of resource names, by kind |
+| `seed_section`, `apply` | `seed apply`: create what the section lists |
+| `export` | `seed export` and `snapshot save` |
+| `seed_import` | `seed import`, read-only, from a real account |
+| `cost` | `proxy cost` |
+| `missing` | a hook the service doesn't have, with the reason |
+
+`tests/test_services_registry.py` fails if a hook is neither there nor explained. IAM actions stay in `iampolicy.py` on purpose (they also cover services outside the registry), and there are no per-service MCP tools: the MCP server runs awsemu commands.
+
+### One of each
+
+| One... | is | in |
+| --- | --- | --- |
+| boto3 client factory | `client(service, port)`, cached per process | `clients.py` |
+| runtime interface | `Runtime` with `Native` and `Docker`, in `RUNTIMES`; `start` and `stop` do the common part (ports, state, health) once | `runtime.py` |
+| configuration model | `resolve()` gives each setting with its source (flag, environment, project file, default); `awsemu config explain` prints it | `config.py` |
+| error hierarchy | `AwsemuError` and subclasses with a message, a hint and an exit code | `errors.py`, `exitcodes.py` |
+| wait helper | `poll(check, timeout=...)` | `waiting.py` |
+
+### The proxy pipeline
+
+`pipeline.py` is what the proxy does with one request. Steps can answer it; observers only watch, and run before the answer goes out. A new feature is a function appended to `ProxyServer.steps` or `.observers`.
+
+```
+request -> identify -> inject_faults -> forward -> [record -> shadow] -> response
+           (awscalls)  (faults)         (upstream)   observers
+```
+
+`cost` isn't a step: it reads the calls log afterwards.
+
+### Seeds
+
+Four modules: `seed_schema.py` (constants, types, `SeedError`), `seed_validate.py` (validation with line and field path), `seed.py` (YAML parsing with a line map, and dump) and `seeding.py` (apply and export through the registry, snapshots; no printing). Each service's part lives in its `services/<name>.py` hooks.
+
+### The public surface
+
+`awsemu.api`, the pytest plugin and `awsemu.containers.AwsEmulatorContainer` are the Python surface covered by the stability promise ([scripting.md](scripting.md), [deprecations.md](deprecations.md)); `tests/test_public_api.py` pins it. The other modules are internal.
+
 ## Modules
 
 ```
 src/awsemu/
+  Identity, errors, paths
   _meta.py          project identity (package, repository, command): the one place to rename
   exitcodes.py      exit codes 0-3, part of the stable interface
-  errors.py         AwsemuError (message, hint, exit code) and its subclasses; context.handle_errors prints them
-  cli.py            the root command: global options, aliases and prefixes, and the list of
-                    commands (LAZY_COMMANDS), each imported only when it runs or --help lists it
-  context.py        global --port and error handling (botocore → message + hint)
-  runtime.py        start/stop/status: one Runtime per mode (Native, Docker) behind start/stop,
-                    --port 0, the emulator's command lines (re-exports the two modules below)
+  errors.py         AwsemuError (message, hint, exit code) and its subclasses
+  paths.py          paths and constants (port, region, account 000000000000)
+  deprecation.py    renamed options and settings keep working, with a warning
+  traps.py          setup traps: environment settings that quietly break SDK calls
+  updates.py        newer emulator and awsemu releases, oldest supported emulator
+  __main__.py       python -m awsemu
+
+  Presentation
+  cli.py            the root command: global options, aliases and prefixes, LAZY_COMMANDS, LazyGroup
+  commands/         one module per command group (listed below)
+  context.py        global --port and error handling (botocore and AwsemuError -> message + hint)
+  completion.py     shell completion of resource names (silent and fast when the emulator is down)
+  ui.py             output with Rich, or plain text if it's missing or with --plain
+  tui.py            the Textual app (optional 'ui' extra)
+
+  Lifecycle (core and adapters)
+  runtime.py        Runtime, Native, Docker, RUNTIMES: start/stop/status, --port 0, command lines
+                    (re-exports the two modules below)
   processes.py      pid liveness, detached launch, stop and startup wait, log tail, stale-file cleanup
   runtime_docker.py docker availability checks, running CLI containers, Dockerfile, image build
-  diagnosis.py      what awsemu doctor checks, as a Diagnosis (the command prints it)
   health.py         /__admin/health check with the instance's ca.pem; waiting for health or a closed port
   waiting.py        poll(check, timeout=...): the one polling loop with a deadline
+  diagnosis.py      what awsemu doctor checks, as a Diagnosis
   envvars.py        environment variables and their syntax per shell
-  clients.py        explicit boto3 clients per port; the client configuration for the emulator and for
-                    real accounts; error hints (hint_for)
   logs.py           parsing of the emulator's JSON log
   settings.py       editing config.toml while keeping comments
-  seed.py           seed format: YAML parsing with a line map, the value helpers and dump (no AWS calls;
-                    re-exports the two modules below)
-  seed_schema.py    the format's constants, types and SeedError (no yaml)
-  seed_validate.py  validation of a parsed seed, with line and field path
-  seeding.py        apply and export a seed through the service registry (no printing)
-  grants.py         wiring services together: ARNs, service roles, queue policies, Lambda permissions
   project.py        awsemu.toml / [tool.awsemu]: upward lookup, validation, per-file cache
   config.py         one configuration model: flag > environment > project file > default, with the
                     source of each value (awsemu config explain)
-  pytest_plugin.py  pytest plugin (pytest11 entry point): aws_emulator and aws_emulator_fresh
-  fidelity.py       download and cache of scores.json.gz from emulator releases; per-service
-                    scores; compare (test by test between two releases)
-  scan.py           static scan of a project: SDK calls (Python, JS, Java, Go) and Terraform,
-                    CloudFormation/SAM and CDK resources; service name mapping
-  _service_names.py boto3 name -> score-file name, where they differ by more than hyphens
-  check.py          manifest.jsonl download and cache; index of fidelity tests by operation;
-                    the report of known differences, with issues and fixes in the latest release
-  issues.py         the emulator's issue files (issues/ in aws/aws-emulator): listing, parsing,
-                    partial downloads cached by blob id
   install.py        versioned packages, versions.json, GPG verification, apt/rpm install plan
-  awscalls.py       recognise an AWS call from its HTTP request (service, operation, resource,
-                    error code), from botocore's service models
-  faults.py         fault rules (parse, decide) and AWS errors in each protocol's format
-  proxy.py          the HTTPS proxy: certificates, forwarding, calls log, admin API, background
-                    process (state.json), client environment
-  pipeline.py       what the proxy does with one request: steps (identify, faults, forward) that
-                    can answer it, then observers (record, shadow) before the answer goes out.
-                    A new feature is a function appended to ProxyServer.steps or .observers
-  completion.py     resource-name completion (silent and fast when the emulator doesn't answer)
-  browse.py         data for awsemu ui (list and describe), with no Textual dependency
-  tui.py            the Textual app (optional 'ui' extra)
-  paths.py          paths and constants (port, region, account 000000000000)
-  ui.py             output with Rich, or plain text if it's missing or with --plain
-  commands/         one module per command group: lifecycle (start, stop, restart, up, down,
-                    init, status), env (env, exec, shell, aws, whoami), logs_, doctor, image,
-                    config, ui, completion_; one per service: overview, s3, sqs, dynamodb, sns,
-                    lambda_, secrets (secrets + ssm), events, kinesis, sfn, describe, call;
-                    and seed, snapshot, compose, fidelity, watch, check, issues, install, proxy,
-                    report, explain, iam, mcp
+  javatrust.py      a Java truststore that trusts the emulator and what Java already trusted
+
+  AWS access
+  clients.py        the boto3 client factory (emulator, proxy, real account); error hints (hint_for)
+  realaccount.py    reading a real AWS account, read-only (seed import, shadow mode)
+  awserrors.py      recognise AWS error answers (error_code, is_error, client_error)
+  arns.py           parse ARNs (used by describe)
   services/         the service registry: one module per service (s3, sqs, dynamodb, sns, lambda_,
                     secretsmanager, ssm, kinesis, events, stepfunctions, logs, iam), each a Service
-                    with its hooks (names, details, describe, watch, completions, seed apply, export
-                    and import, cost) and the service's own logic (Lambda packaging, DynamoDB items)
-  arns.py           parse ARNs (used by describe)
-  awserrors.py      recognise AWS error answers (error_code, is_error, client_error)
-  commands/_common.py  AliasedGroup, KEY=VALUE and JSON arguments, error codes
+                    with its hooks, and the service's own logic (Lambda packaging, DynamoDB items)
+  grants.py         wiring services together: ARNs, service roles, queue policies, Lambda permissions
+  browse.py         data for awsemu ui (list and describe), with no Textual dependency
+
+  Seeds
+  seed_schema.py    the format's constants, types and SeedError (no yaml)
+  seed_validate.py  validation of a parsed seed, with line and field path
+  seed.py           YAML parsing with a line map, value helpers and dump (re-exports the two above)
+  seeding.py        apply and export a seed, snapshots, through the registry (no printing)
+
+  Proxy
+  proxy.py          the HTTPS proxy: certificates, forwarding, calls log, admin API, background
+                    process (state.json), client environment
+  pipeline.py       steps (identify, faults, forward) and observers (record, shadow)
+  awscalls.py       recognise an AWS call from its HTTP request, from botocore's service models
+  faults.py         fault rules (parse, decide) and AWS errors in each protocol's format
+  shadow.py         shadow mode: the same read-only calls to a real account, compared
+  redact.py         masking secrets and credentials before they're stored
+  har.py            the calls as a HAR file
+  cost.py           what the logged calls would cost on AWS (prices per key)
+  explain.py        explain a failed call: an emulator difference, or your code?
+  report.py         a draft emulator issue from one call in the log
+  iampolicy.py      the IAM policy a set of calls needs (ARN templates, action names)
+  iamcheck.py       IAM actions your code needs that your infrastructure doesn't grant
+
+  Will it work?
+  fidelity.py       download and cache of scores.json.gz from emulator releases; per-service
+                    scores; compare (test by test between two releases)
+  fidelityrun.py    run AWS's fidelity tests against the emulator on this machine
+  scan.py           static scan of a project: SDK calls (Python, JS, Java, Go) and Terraform,
+                    CloudFormation/SAM and CDK resources
+  _service_names.py boto3 name -> score-file name, where they differ by more than hyphens
+  check.py          manifest.jsonl download and cache; fidelity tests by operation; the report
+                    of known differences, with issues and fixes in the latest release
+  issues.py         the emulator's issue files: listing, parsing, partial downloads cached by blob id
+
+  Public surface and integrations
+  api.py            the public Python API (start, stop, env, seed, snapshot, proxy, faults, calls)
+  pytest_plugin.py  pytest plugin (pytest11 entry point): aws_emulator and aws_emulator_fresh
+  containers.py     Testcontainers module: AwsEmulatorContainer
+  mcp.py            the MCP server for coding agents (runs awsemu commands)
+  jsontypes.py      helpers for typed --json outputs (stdlib only)
+  schemas.py        JSON Schemas of the --json outputs (generated from types, or by hand)
+
+  commands/         lifecycle (start, stop, restart, up, down, init, status), env (env, exec,
+                    shell, aws, whoami), logs_, doctor, image, config, install, completion_, ui,
+                    watch, overview, describe, call; one per service: s3, sqs, dynamodb, sns,
+                    lambda_, secrets (secrets + ssm), events, kinesis, sfn; and seed, snapshot,
+                    compose, fidelity, check, issues, proxy, report, explain, iam, mcp
+    _common.py      AliasedGroup, KEY=VALUE and JSON arguments, error codes
 action.yml          composite GitHub Action (verified package, awsemu, seed, variables)
-scripts/            gen_reference.py (docs/reference.md), rename.py (package/repository rename)
+scripts/            gen_reference.py (docs/reference.md), gen_schemas.py (docs/schemas/),
+                    bench_proxy.py, rename.py (package/repository rename)
 ```
 
 ## Design decisions
@@ -109,9 +213,9 @@ scripts/            gen_reference.py (docs/reference.md), rename.py (package/rep
 
 **Rich optional at runtime.** If it's missing, the output is plain text. Useful in minimal images and in CI.
 
-**Expected errors without a traceback.** `handle_errors` turns `RuntimeErrorWithHint` and any botocore error (including the subclasses it generates per code, such as `NoSuchBucket`) into one error line and a hint. Anything else does show a traceback: it's a bug.
+**Expected errors without a traceback.** `handle_errors` turns `AwsemuError` and any botocore error (including the subclasses it generates per code, such as `NoSuchBucket`) into one error line and a hint. Anything else does show a traceback: it's a bug.
 
-**Idempotent seeds that never delete.** `seed apply` compares before writing (secrets, parameters, queue attributes and subscriptions) so repeating it doesn't create needless versions or changes, and it removes nothing that isn't in the seed: `reset --seed` is there to start from scratch. Validation is a separate layer (`seed.py`) that runs in full before touching the emulator.
+**Idempotent seeds that never delete.** `seed apply` compares before writing (secrets, parameters, queue attributes and subscriptions) so repeating it doesn't create needless versions or changes, and it removes nothing that isn't in the seed: `reset --seed` is there to start from scratch. Validation is a separate module (`seed_validate.py`) that runs in full before touching the emulator.
 
 **One precedence order.** Flag > environment variable > `awsemu.toml` > default, in every command. That's why `start`'s options have no Click default: `None` means "you didn't say" and lets the project setting through.
 
@@ -135,5 +239,8 @@ scripts/            gen_reference.py (docs/reference.md), rename.py (package/rep
 - Service commands are tested with a fake boto3 client (`tests/test_services.py`).
 - `tests/test_real.py` runs against the real emulator (`AWSEMU_REAL_TESTS=1`), in the `real-emulator` CI job.
 - The `docker` job tests `image build`, `start --docker` and `compose` with the real emulator, the `testcontainers` job the Python, Java and Node modules against the image, and the `action` job uses the repository's own GitHub Action.
+
+- CI's `lint` job runs ruff, mypy (`strict` on the core and the adapters) and `lint-imports` (the layer contracts above). The `test` job measures coverage with a minimum (`fail_under` in `pyproject.toml`).
+- Every `--json` output is checked against its JSON Schema (`tests/test_json_contract.py`), and `tests/test_services_registry.py` checks every service implements every hook.
 
 More details in [CONTRIBUTING.md](../CONTRIBUTING.md).
