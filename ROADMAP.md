@@ -200,7 +200,7 @@ Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,16
 - ✅ Property-based tests (Hypothesis) for the parsers: fault rules, durations, seeds and redaction. They found 9 problems in fault rules and durations, 2 in seeds and 4 in redaction (2 of them secret leaks).
 - ⬜ Mutation testing (mutmut) on the core once, to find tests that don't really check anything.
 - ✅ An architecture test (import-linter, `lint-imports` in CI) that stops the core importing Click or Rich, and commands importing each other. The command-to-command exceptions left are listed in `pyproject.toml`, to remove with **Layers**.
-- ⬜ Update `docs/architecture.md` with the new layers and the service registry, and a "how to add a service" guide in CONTRIBUTING.md.
+- ✅ Update `docs/architecture.md` with the new layers and the service registry, and a "how to add a service" guide in CONTRIBUTING.md. Done: layers, registry, pipeline and the module list are current, and the guide is a checked numbered list.
 
 ## v0.15 — More services
 

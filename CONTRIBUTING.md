@@ -27,7 +27,7 @@ ruff check src tests scripts          # lint: bug-finding rules (pyproject.toml)
 ruff format src tests scripts         # the format, applied
 mypy                                  # types, on src/
 lint-imports                          # architecture: the core imports no Click, Rich or commands, and commands don't import each other (pyproject.toml)
-pytest --cov                          # tests, with coverage (CI requires 65%)
+pytest --cov                          # tests, with coverage (72% locally; CI combines with the real-emulator tests: 80%)
 python scripts/gen_reference.py       # docs/reference.md, after changing commands or options
 python scripts/gen_schemas.py         # docs/schemas/, after changing a --json output (src/awsemu/schemas.py)
 ```
@@ -72,13 +72,15 @@ Variables to trigger odd cases: `FAKE_EMULATOR_CRASH=1` (exits with code 1) and 
    - offer `--json` on listings (`@json_option`) and `--yes` on anything that deletes (`@yes_option`), and give every option a `help` text (a test checks it);
    - JSON: `snake_case` for awsemu's own summaries, AWS's field names for AWS resources; add the format to `docs/scripting.md` and a test to `tests/test_json_contract.py`;
    - exit with the constants in `exitcodes.py`, never bare numbers;
-   - add `shell_complete=complete("<kind>")` to arguments that take resource names (the kinds come from the services' `completions`);
-   - for roles, queue policies, Lambda permissions or expected errors (`is_error(exc, "ResourceNotFound")`), use `commands/_common.py`.
+   - add `shell_complete=complete("<kind>")` to arguments that take resource names (the kinds are the keys of the services' `completions`);
+   - for roles, queue policies, Lambda permissions or expected errors (`is_error(exc, "ResourceNotFound")`), use `commands/_common.py` and `grants.py`;
+   - **a command must not import another command** (`lint-imports` fails in CI). Code two commands share goes in `commands/_common.py` or, better, in the core.
 2. Register it in `LAZY_COMMANDS` in `cli.py` (`"name": "module:attribute"`); `tests/test_cli_lazy.py` checks it loads.
-3. Describe the service in the registry: write `src/awsemu/services/<service>.py` with a `SERVICE = Service(...)` (copy `services/kinesis.py`) and add the module to `ORDER` in `services/__init__.py`. Its hooks feed `overview` (`names`), `awsemu ui` (`details`), `describe` (`arn`, `describe`), `watch` (`alias`, `watch`) shell completion (`completions`) and `awsemu proxy cost` (`cost`: the price keys of a call, prices in `awsemu/cost.py`); a hook you don't write goes in `missing` with the reason. Add its ARN format to `resource_arn` in `iampolicy.py` (and any action whose IAM name differs from the operation), so `awsemu iam policy` doesn't fall back to `"*"`. `tests/test_services_registry.py` checks every hook is there or explained. In tests, fake the emulator by patching `awsemu.clients.client`.
-4. Tests with `FakeClient` (see `tests/test_services.py`) and, if you can, a test in `tests/test_real.py`.
-5. If it makes sense in a seed, add the section in `seed.py` (fields and validation), then the service's `seed_section`, `apply`, `export` and `seed_import` (read-only, from a real account) hooks in `services/<name>.py` and the section's place in `APPLY_ORDER` (`seeding.py`), and extend `examples/seed.yaml`.
-6. Document it: a section in `docs/services.md` (and `docs/seeds.md` if relevant), a line in the README, and regenerate the reference (below).
+3. Describe the service in the registry: write `src/awsemu/services/<service>.py` with a `SERVICE = Service(...)` (copy `services/kinesis.py`) and add the module to `ORDER` in `services/__init__.py`. Its hooks feed `overview` (`names`), `awsemu ui` (`details`), `describe` (`arn`, `describe`), `watch` (`alias`, `watch`), shell completion (`completions`) and `awsemu proxy cost` (`cost`: the price keys of a call, prices in `awsemu/cost.py`); a hook you don't write goes in `missing` with the reason. `tests/test_services_registry.py` checks every hook is there or explained.
+4. Add its ARN format to `resource_arn` in `iampolicy.py` (and any action whose IAM name differs from the operation), so `awsemu iam policy` doesn't fall back to `"*"`.
+5. If it makes sense in a seed: add the section name to `SECTIONS` in `seed_schema.py` and its fields and validation in `seed_validate.py`; write the service's `seed_section`, `apply`, `export` and `seed_import` (read-only, from a real account) hooks in `services/<name>.py`; add the section's place in `APPLY_ORDER` (`seeding.py`); and extend `examples/seed.yaml`.
+6. Tests: use `FakeClient` (see `tests/test_services.py`) and patch the module's `client` (`patch_client`) to fake the emulator. Add a test to `tests/test_real.py` too, so the service counts towards the coverage measured with the real emulator.
+7. Document it: a section in `docs/services.md` (and `docs/seeds.md` if relevant), a line in the README, and regenerate the reference and the schemas (below).
 
 ## Documentation
 
