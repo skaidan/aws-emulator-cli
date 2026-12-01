@@ -15,6 +15,7 @@ went through the proxy are seen.
 
 from __future__ import annotations
 
+import functools
 from dataclasses import dataclass, field
 
 # IAM prefix when the botocore signing name/endpoint prefix isn't it
@@ -109,6 +110,7 @@ STAR_ONLY = {
 }
 
 
+@functools.cache  # a fresh botocore session and model load cost ~40 ms
 def prefix(service: str) -> str:
     try:
         import botocore.session
