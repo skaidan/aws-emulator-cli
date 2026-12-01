@@ -1,6 +1,13 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 — 2026-12-01
+
+Completes the v0.14 milestone (deep refactor: architecture and performance).
+
+### Changed
+
+- **Quality gates**: mypy `strict` on the core and the adapters; coverage counts subprocesses and CI requires 80% combined with the real-emulator tests (84% today); property-based tests (Hypothesis) for fault rules, durations, seeds and redaction; one mutation-testing pass (mutmut) on the core, 97.3% of 5,358 mutants killed. `hypothesis` is a new `dev` dependency. These found the fixes below.
+- **Docs for contributors**: `docs/architecture.md` describes the layers, the service registry and the proxy pipeline; CONTRIBUTING.md's "Adding a service" checklist is up to date.
 
 ### Fixed
 
