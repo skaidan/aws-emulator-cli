@@ -163,3 +163,69 @@ def test_config_line_in_pyproject(proj_dir):
 
     (proj_dir / "pyproject.toml").write_text('[project]\nname = "x"\nport = 1\n\n[tool.awsemu]\nport = 9361\n')
     assert config.resolve()["port"].source == "pyproject.toml [tool.awsemu], line 6"
+
+
+# --- found by mutation testing (mutmut) ---------------------------------------------
+
+
+def test_config_value_names_and_defaults(proj_dir, monkeypatch):
+    from awsemu import config
+
+    v = config.resolve({"mode": "docker"})
+    assert [value.name for value in v.values()] == list(v)
+    assert v["mode"].name == "mode" and v["image"].source == "default" and v["memory"].source == "default"
+    monkeypatch.setenv("AWSEMU_PORT", "9355")
+    assert config.resolve()["port"].name == "port"
+    monkeypatch.delenv("AWSEMU_PORT")
+    (proj_dir / "awsemu.toml").write_text('seed = "data/seed.json"\nmemory = "1g"\n')
+    v = config.resolve()
+    assert isinstance(v["seed"].value, str) and v["seed"].value.endswith("seed.json")
+    assert v["seed"].name == "seed" and v["memory"].value == "1g"
+
+
+def test_a_setting_the_file_makes_true_counts_even_without_a_line_to_point_at(proj_dir):
+    from awsemu import config
+
+    (proj_dir / "awsemu.toml").write_text('"proxy" = true\n')  # quoted key: no line found
+    v = config.resolve()["proxy"]
+    assert (v.value, v.source) == (True, "awsemu.toml")
+
+
+@pytest.mark.parametrize(
+    "env, enabled, expected",
+    [
+        ("off", None, "(EMULATOR_TELEMETRY=off in this shell)"),
+        (None, None, "(its default, on)"),
+        (None, True, "(on in its config.toml)"),
+        (None, False, "(off in its config.toml)"),
+    ],
+)
+def test_telemetry_says_why_it_is_not_set(proj_dir, monkeypatch, env, enabled, expected):
+    from awsemu import config, settings
+
+    monkeypatch.delenv("EMULATOR_TELEMETRY", raising=False)
+    if env:
+        monkeypatch.setenv("EMULATOR_TELEMETRY", env)
+    monkeypatch.setattr(settings, "telemetry_enabled", lambda: enabled)
+    assert config.resolve()["telemetry"].source == f"not set: the emulator decides {expected}"
+
+
+def test_start_options_take_explicit_values_then_the_file(proj_dir):
+    from awsemu import config
+
+    opts = config.start_options(
+        9000,
+        mode="docker",
+        auth=False,
+        telemetry=False,
+        idle_timeout=5,
+        image="img:1",
+        memory="4g",
+        extra_args=("--a",),
+    )
+    assert (opts.port, opts.mode, opts.auth, opts.telemetry) == (9000, "docker", False, False)
+    assert (opts.idle_timeout, opts.image, opts.memory, opts.extra_args) == (5, "img:1", "4g", ["--a"])
+    (proj_dir / "awsemu.toml").write_text('memory = "1g"\nidle_timeout = 7\ntelemetry = true\n')
+    opts = config.start_options(9000)
+    assert (opts.memory, opts.idle_timeout, opts.telemetry, opts.extra_args) == ("1g", 7, True, [])
+    assert config.start_options(9000, memory="3g").memory == "3g"

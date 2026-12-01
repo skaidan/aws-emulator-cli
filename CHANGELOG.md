@@ -6,6 +6,7 @@
 
 - **Redaction** (`--bodies` logs, HAR files): keys like `ExpirationToken`, `RotationSecret` and `DurationPassword`, and XML tags with attributes or a namespace prefix (`<SecretString encoding="x">`, `<ns:SecretString>`) or a CDATA value, weren't masked; a JSON body nested too deeply to read is now stored as `***`, and a URL that can't be parsed has its whole query masked instead of crashing.
 - **Fault rules**: now rejected with a clear error instead of misread or crashing: `latency:500` without a unit, a status outside 400-599 after a code (`Throttling:99`), `x0`, latency over 1 hour, `for` over 1 year, huge or malformed numbers (`@1.2.3`), and non-ASCII digits. Durations shown for an unlimited value no longer crash.
+- **Fault rules**: `x1000000000`, the largest count the error message promises, was rejected.
 - **Seeds**: `version: true` and `version: 1.0` were accepted; a path with a NUL byte or an over-long name crashed instead of being reported as not found.
 
 ## 0.14.4 — 2026-12-01

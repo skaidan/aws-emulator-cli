@@ -53,6 +53,19 @@ CI jobs: `tests` (Linux, macOS and Windows; Python 3.11 and 3.13), `real-emulato
 
 The `Emulator watch` workflow (`.github/workflows/emulator-watch.yml`) runs every day: when AWS has published an emulator release we haven't tested, it installs it with `awsemu install` and runs the real-emulator tests. A failure opens an issue labelled `emulator-compat` (or comments on the open one), and the next release that passes closes it. Run it by hand from the Actions tab to test the latest release now.
 
+### Mutation testing
+
+To find tests that run code without really checking it, run [mutmut](https://mutmut.readthedocs.io) on the core: it changes the code in small ways (`<` to `<=`, a message reworded, an argument dropped) and runs the tests; a change that no test notices is a *survivor*, and usually a missing assertion.
+
+```bash
+pip install mutmut          # not in the dev extra: it is run by hand, rarely
+mutmut run                  # about 15 minutes with 16 cores; a rerun only redoes what changed
+mutmut results              # the survivors (add --all true for everything)
+mutmut show <name>          # the change a survivor made, as a diff
+```
+
+The scope is in `[tool.mutmut]` of `pyproject.toml`: `faults`, `redact`, `awscalls`, `config`, `envvars`, `pipeline`, `seed_validate`, `iampolicy`, `scan` and `check` (about 5,400 changes). It is not in CI: too slow. mutmut works in a copy (`mutants/`, ignored by git), so don't run the tests from there. Many survivors are harmless (a log text, an argument that doesn't change the result, `split(":", 1)` where there is one colon); write a test only when a survivor shows behaviour nobody checks.
+
 Don't put `[tool.awsemu]` in this repository's `pyproject.toml`: the tests would pick it up as project settings.
 
 Every test runs with its own temporary `HOME`, so it never touches your `~/.aws`.
