@@ -10,6 +10,7 @@ from awsemu.cli import cli
 from awsemu.commands.apigw import split_args
 from awsemu.services import apigateway as svc
 from awsemu.services.apigateway import Api
+from tests.conftest import aws_error
 from tests.test_services import FakeClient
 
 LAMBDA_URI = (
@@ -241,3 +242,130 @@ def test_registry_hooks(fakes):
 
     with pytest.raises(errors.AwsemuError):
         svc.describe(parse_arn("arn:aws:apigateway:us-east-1::/restapis"), 9297, "x")
+
+
+# --------------------------------------------------------------------------- seeds
+
+
+def seed_of(text, tmp_path):
+    from awsemu import seed
+
+    (tmp_path / "api.yaml").write_text("openapi: 3.0.1\ninfo: {title: whatever}\npaths: {}\n")
+    return seed.load_text(text, "seed.yaml", tmp_path)
+
+
+def apply_seed(monkeypatch, seed, **clients_by_service):
+    from awsemu.seeding import Report
+
+    fakes = {"apigateway": FakeClient(), "apigatewayv2": FakeClient(), "lambda": FakeClient(), **clients_by_service}
+    monkeypatch.setattr("awsemu.clients.client", lambda service, port: fakes[service])
+    report = Report()
+    svc.apply(seed, 9297, report)
+    return report.rows, fakes
+
+
+FN = {"Configuration": {"FunctionArn": "arn:aws:lambda:us-east-1:000000000000:function:orders-handler"}}
+
+
+def quick(uri):
+    return FakeClient(
+        get_apis=[{"Items": [{"ApiId": "h1", "Name": "orders", "ProtocolType": "HTTP"}]}],
+        get_routes=[{"Items": [{"RouteKey": "$default"}]}],
+        get_integrations=[{"Items": [{"IntegrationType": "AWS_PROXY", "IntegrationUri": uri}]}],
+    )
+
+
+def test_apply_function_creates_a_quick_api_and_the_permission(monkeypatch, tmp_path):
+    seed = seed_of("apis:\n  - {name: orders, function: orders-handler}\n", tmp_path)
+    lam = FakeClient(get_function=FN)
+    v2 = FakeClient(get_apis=[{"Items": []}])
+    rows, _ = apply_seed(monkeypatch, seed, **{"lambda": lam, "apigatewayv2": v2})
+    assert rows == [["api", "orders", "created", "HTTP -> orders-handler"]]
+    assert v2.calls == [
+        ("create_api", {"Name": "orders", "ProtocolType": "HTTP", "Target": FN["Configuration"]["FunctionArn"]})
+    ]
+    permission = dict(lam.calls)["add_permission"]
+    assert permission["Principal"] == "apigateway.amazonaws.com" and permission["StatementId"] == "awsemu-apigw-orders"
+
+
+def test_apply_function_unchanged_updated_and_permission_conflict(monkeypatch, tmp_path):
+    seed = seed_of("apis:\n  - {name: orders, function: orders-handler}\n", tmp_path)
+    lam = FakeClient(
+        get_function=FN, add_permission=lambda **kw: (_ for _ in ()).throw(aws_error("ResourceConflictException"))
+    )
+    v2 = quick("arn:aws:lambda:us-east-1:000000000000:function:orders-handler")
+    rows, _ = apply_seed(monkeypatch, seed, **{"lambda": lam, "apigatewayv2": v2})
+    assert rows == [["api", "orders", "unchanged", ""]]  # the permission was already there
+    assert not [c for c in v2.calls if c[0] in ("create_api", "update_api")]
+
+    v2 = quick("arn:aws:lambda:us-east-1:000000000000:function:old")
+    rows, _ = apply_seed(monkeypatch, seed, **{"lambda": FakeClient(get_function=FN), "apigatewayv2": v2})
+    assert rows == [["api", "orders", "updated", "-> orders-handler"]]
+    assert v2.calls[-1] == ("update_api", {"ApiId": "h1", "Target": FN["Configuration"]["FunctionArn"]})
+
+
+def test_apply_function_failure_is_reported_not_raised(monkeypatch, tmp_path):
+    seed = seed_of("apis:\n  - {name: orders, function: nope}\n", tmp_path)
+    rows, _ = apply_seed(monkeypatch, seed)  # the fake Lambda has no such function: get_function returns {}
+    assert rows[0][:3] == ["api", "orders", "failed"]
+
+
+def test_apply_rest_openapi_imports_then_deploys_and_overwrites(monkeypatch, tmp_path):
+    seed = seed_of("apis:\n  - {name: legacy, openapi: api.yaml, type: rest, stage: prod}\n", tmp_path)
+    rest = FakeClient(get_rest_apis=[{"items": []}], import_rest_api={"id": "r1"})
+    rows, _ = apply_seed(monkeypatch, seed, apigateway=rest)
+    assert rows == [["api", "legacy", "created", "REST, stage prod"]]
+    ops = dict(rest.calls)
+    assert json.loads(ops["import_rest_api"]["body"])["info"]["title"] == "legacy"  # named as the seed says
+    assert ops["create_deployment"] == {"restApiId": "r1", "stageName": "prod"}
+
+    rest = FakeClient(get_rest_apis=[{"items": [{"id": "r9", "name": "legacy"}]}])
+    rows, _ = apply_seed(monkeypatch, seed, apigateway=rest)
+    assert rows[0][2] == "updated"
+    assert [c[0] for c in rest.calls] == ["put_rest_api", "create_deployment"]
+    assert rest.calls[0][1]["mode"] == "overwrite" and rest.calls[1][1]["restApiId"] == "r9"
+
+
+def test_apply_http_openapi_imports_and_ensures_the_default_stage(monkeypatch, tmp_path):
+    seed = seed_of("apis:\n  - {name: legacy, openapi: api.yaml}\n", tmp_path)
+    v2 = FakeClient(get_apis=[{"Items": []}], import_api={"ApiId": "h1"}, get_stages=[{"Items": []}])
+    rows, _ = apply_seed(monkeypatch, seed, apigatewayv2=v2)
+    assert rows == [["api", "legacy", "created", "HTTP"]]
+    assert v2.calls[-1] == ("create_stage", {"ApiId": "h1", "StageName": "$default", "AutoDeploy": True})
+
+    v2 = FakeClient(
+        get_apis=[{"Items": [{"ApiId": "h2", "Name": "legacy"}]}], get_stages=[{"Items": [{"StageName": "$default"}]}]
+    )
+    rows, _ = apply_seed(monkeypatch, seed, apigatewayv2=v2)
+    assert rows[0][2] == "updated"
+    assert [c[0] for c in v2.calls] == ["reimport_api"]  # the stage is there: not created again
+
+
+def test_export_keeps_quick_apis_and_notes_the_rest(monkeypatch, tmp_path):
+    from awsemu import seed
+
+    v2 = FakeClient(
+        get_apis=[
+            {
+                "Items": [
+                    {"ApiId": "h1", "Name": "orders", "ProtocolType": "HTTP"},
+                    {"ApiId": "h2", "Name": "chat", "ProtocolType": "WEBSOCKET"},
+                ]
+            }
+        ],
+        get_routes=[{"Items": [{"RouteKey": "$default"}]}],
+        get_integrations=[
+            {"Items": [{"IntegrationType": "AWS_PROXY", "IntegrationUri": LAMBDA_URI.split("/functions/")[1][:-12]}]}
+        ],
+    )
+    rest = FakeClient(get_rest_apis=[{"items": [{"id": "r1", "name": "shop"}]}])
+    monkeypatch.setattr(
+        "awsemu.clients.client", lambda service, port: {"apigatewayv2": v2, "apigateway": rest}[service]
+    )
+    opts = seed.ExportOptions(tmp_path / "objects", tmp_path, False)
+    assert svc.export(9297, opts) == [{"name": "orders", "function": "orders"}]
+    assert [n.split(" (")[0] for n in opts.notes] == ["skipped API chat", "skipped API shop"]
+    # Without --objects-dir the function isn't exported, so neither is the API that needs it.
+    opts = seed.ExportOptions(None, tmp_path, False)
+    assert svc.export(9297, opts) == []
+    assert "skipped API orders (its function orders needs --objects-dir" in opts.notes[0]

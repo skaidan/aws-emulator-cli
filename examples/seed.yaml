@@ -56,3 +56,9 @@ parameters:
   - {name: /shop/env, value: local}
   - {name: /shop/allowed-origins, value: ["http://localhost:3000", "http://127.0.0.1:3000"]}
   - {name: /shop/signing-key, value: local-signing-key, type: SecureString}
+
+apis:
+  # Imported definition (YAML or JSON), deployed to the 'dev' stage:  awsemu api invoke shop-api GET /health
+  - {name: shop-api, openapi: ./api/shop.yaml, type: rest}
+  # With a function in the seed, one line gives an HTTP API that sends every route to it:
+  #   - {name: orders, function: orders-handler}

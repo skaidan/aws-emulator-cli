@@ -230,7 +230,7 @@ def test_example_seed_is_valid():
     example = Path(__file__).resolve().parents[1] / "examples" / "seed.yaml"
     s = seed.load_file(example)
     assert s.warnings == []
-    assert s.count() == {"buckets": 1, "queues": 3, "tables": 2, "topics": 1, "secrets": 2, "parameters": 3}
+    assert s.count() == {"buckets": 1, "queues": 3, "tables": 2, "topics": 1, "secrets": 2, "parameters": 3, "apis": 1}
 
 
 def test_pure_python_loader_still_loads_and_reports_line(monkeypatch):

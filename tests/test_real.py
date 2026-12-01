@@ -611,6 +611,7 @@ def _results(output):
             "function",
             "state_machine",
             "rule",
+            "api",
         ):
             out[(parts[0], parts[1])] = parts[2]
     return out
@@ -644,6 +645,79 @@ def test_seed_apply_is_idempotent_and_works(emu, tmp_path):
     assert third[("parameter", "/seed/host")] == "updated"
     assert third[("parameter", "/seed/key")] == "unchanged"
     assert run(emu, "ssm", "get", "/seed/host").output.strip() == "db.local"
+
+
+def test_seed_apis_both_forms_invoke_and_reapply(emu, tmp_path):
+    """A quick-create HTTP API, a REST import and an HTTP import: invoke each, re-apply, point one elsewhere."""
+    lambda_uri = f"arn:aws:lambda:us-east-1:{ACCOUNT_ID}:function:seed-web"
+    (tmp_path / "web.py").write_text("def handler(event, context):\n    return {'statusCode': 200, 'body': 'one'}\n")
+    (tmp_path / "web2.py").write_text("def handler(event, context):\n    return {'statusCode': 200, 'body': 'two'}\n")
+    (tmp_path / "rest.json").write_text(
+        json.dumps(
+            {
+                "openapi": "3.0.1",
+                "info": {"title": "ignored", "version": "1"},
+                "paths": {
+                    "/hello": {
+                        "get": {
+                            "responses": {"200": {"description": "ok"}},
+                            "x-amazon-apigateway-integration": {
+                                "type": "mock",
+                                "requestTemplates": {"application/json": '{"statusCode": 200}'},
+                                "responses": {
+                                    "default": {
+                                        "statusCode": "200",
+                                        "responseTemplates": {"application/json": '{"hi": "there"}'},
+                                    }
+                                },
+                            },
+                        }
+                    }
+                },
+            }
+        )
+    )
+    (tmp_path / "http.yaml").write_text(
+        "openapi: 3.0.1\ninfo: {title: ignored, version: '1'}\npaths:\n  /hello:\n    get:\n"
+        "      x-amazon-apigateway-integration:\n        type: aws_proxy\n        httpMethod: POST\n"
+        f"        payloadFormatVersion: '2.0'\n        uri: {lambda_uri}\n"
+    )
+    text = (
+        "functions:\n  - {name: seed-web, code: web.py}\n  - {name: seed-web2, code: web2.py}\n"
+        "apis:\n  - {name: seed-quick, function: seed-web}\n"
+        "  - {name: seed-rest, openapi: rest.json, type: rest, stage: v1}\n"
+        "  - {name: seed-http, openapi: http.yaml}\n"
+    )
+    path = _write_seed(tmp_path, text)
+    first = _results(run(emu, "seed", "apply", str(path)).output)
+    assert [first[("api", n)] for n in ("seed-quick", "seed-rest", "seed-http")] == ["created"] * 3
+
+    assert json.loads(run(emu, "api", "invoke", "seed-quick", "GET", "/x", "--json").output)["body"] == "one"
+    assert json.loads(run(emu, "api", "invoke", "seed-rest", "v1", "GET", "/hello", "--json").output)["body"] == {
+        "hi": "there"
+    }
+    assert json.loads(run(emu, "api", "invoke", "seed-http", "GET", "/hello", "--json").output)["body"] == "one"
+
+    second = _results(run(emu, "seed", "apply", str(path)).output)
+    assert second[("api", "seed-quick")] == "unchanged"
+    assert second[("api", "seed-rest")] == second[("api", "seed-http")] == "updated"  # reimported
+    names = [a["name"] for a in json.loads(run(emu, "api", "ls", "--json").output)]
+    assert sorted(n for n in names if n.startswith("seed-")) == [
+        "seed-http",
+        "seed-quick",
+        "seed-rest",
+    ]  # no duplicates
+
+    third = _results(
+        run(
+            emu,
+            "seed",
+            "apply",
+            str(_write_seed(tmp_path, text.replace("function: seed-web}", "function: seed-web2}"))),
+        ).output
+    )
+    assert third[("api", "seed-quick")] == "updated"
+    assert json.loads(run(emu, "api", "invoke", "seed-quick", "GET", "/x", "--json").output)["body"] == "two"
 
 
 def test_seed_export_roundtrip_and_reset(emu, tmp_path):
@@ -682,7 +756,7 @@ def test_example_seed_applies(emu):
 
     example = Path(__file__).resolve().parents[1] / "examples" / "seed.yaml"
     results = _results(run(emu, "seed", "apply", str(example)).output)
-    assert len(results) == 12 and "failed" not in results.values(), results
+    assert len(results) == 13 and "failed" not in results.values(), results
     assert "invoices.fifo" in run(emu, "sqs", "ls").output
 
 

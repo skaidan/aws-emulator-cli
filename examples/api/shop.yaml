@@ -1,0 +1,17 @@
+# A REST API imported by the seed: GET /health answers from a MOCK integration, no function needed.
+openapi: 3.0.1
+info: {title: shop-api, version: "1"}
+paths:
+  /health:
+    get:
+      responses:
+        "200": {description: ok}
+      x-amazon-apigateway-integration:
+        type: mock
+        requestTemplates:
+          application/json: '{"statusCode": 200}'
+        responses:
+          default:
+            statusCode: "200"
+            responseTemplates:
+              application/json: '{"status": "ok"}'

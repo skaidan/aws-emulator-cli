@@ -1,6 +1,6 @@
 # Seeds: reproducible starting data
 
-The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines and EventBridge rules) so you can recreate it with one command.
+The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules and API Gateway APIs) so you can recreate it with one command.
 
 ```bash
 awsemu seed apply seed.yaml          # apply to an emulator that's already running
@@ -100,7 +100,17 @@ rules:
   - name: nightly
     schedule: rate(1 day)      # instead of a pattern
     targets: [{kinesis: clicks}, {sns: alerts}]
+
+apis:
+  - name: orders               # an HTTP API: every route goes to this function (quick create)
+    function: resize           # adds the permission API Gateway needs; warns if it isn't in the seed
+  - name: legacy               # an imported definition (YAML or JSON), instead of 'function'
+    openapi: ./api/legacy.yaml
+    type: rest                 # rest or http (default http)
+    stage: dev                 # REST only: deployed to this stage (default dev)
 ```
+
+`apis` match by name. `function:` creates an HTTP API with a `$default` route and stage (re-applying reports `unchanged`, or `updated` when the function changed). `openapi:` imports the definition under the seed's `name` (it replaces the file's `info.title`); a REST API is deployed to `stage`, an HTTP API gets the `$default` stage with auto-deploy. Applying again overwrites an imported API with the file and deploys it again, so it always reports `updated`. HTTP APIs import JSON only, so awsemu converts YAML. Nothing is deleted. `seed export` writes the `function:` form and notes the APIs it leaves out (export those with `aws apigateway get-export`).
 
 Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) are relative to the seed file.
 
@@ -122,6 +132,7 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `state_machines` | `name`, `definition`, `express` | `name`, `definition` |
 | `rules` | `name`, `bus`, `description`, one of `pattern` or `schedule`, `enabled`, `targets` (at most 5) | `name`, `pattern` or `schedule` |
 | `rules[].targets` | one of `sqs`, `lambda`, `sns`, `stepfunctions` or `kinesis`, `input` | one of the five |
+| `apis` | `name`, one of `function` or `openapi`, `type` (`rest`, `http`), `stage` (REST) | `name`, `function` or `openapi` |
 
 ## Validation
 
@@ -221,6 +232,7 @@ awsemu seed apply seed.yaml
 | `state_machines` | definitions, with the account's ARNs rewritten to the emulator's account and Region | executions |
 | `rules` | patterns, schedules, targets that are imported too | other targets (noted) |
 | `functions` | — | everything: their code isn't read |
+| `apis` | — | everything: definitions can hold secrets (integration headers, stage variables) |
 
 How it's kept read-only and away from the wrong account:
 

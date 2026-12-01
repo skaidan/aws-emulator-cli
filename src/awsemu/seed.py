@@ -32,6 +32,9 @@ how you get the same starting data after every start or reset::
         triggers: [{sqs: jobs, batch_size: 10}]
     state_machines:
       - {name: order-flow, definition: ./flows/order.asl.json}
+    apis:
+      - {name: orders, function: resize}       # an HTTP API sending every route to the function
+      - {name: legacy, openapi: ./api/legacy.yaml, type: rest}
     rules:
       - name: orders-created
         pattern: {source: [app.orders]}        # or schedule: rate(5 minutes)
@@ -55,6 +58,7 @@ from .seed_schema import (  # (re-exported: ``seedlib.X`` and ``from .seed impor
     STARTING_POSITIONS as STARTING_POSITIONS,
     TARGET_KINDS as TARGET_KINDS,
     VERSION as VERSION,
+    API_TYPES as API_TYPES,
     ExportOptions as ExportOptions,
     ImportOptions as ImportOptions,
     Problem as Problem,
@@ -109,6 +113,16 @@ def read_definition(sm: dict[str, Any], base_dir: Path) -> dict[str, Any]:
         return definition
     text = (base_dir / definition).read_text(encoding="utf-8")
     return cast(dict[str, Any], yaml.safe_load(text) if definition.endswith((".yaml", ".yml")) else json.loads(text))
+
+
+def read_openapi(api: dict[str, Any], base_dir: Path) -> str:
+    """An API's OpenAPI file (YAML or JSON) as JSON text, the one form both API Gateway importers accept.
+    The importers name the API after ``info.title``, so it's set to the seed's name."""
+    import yaml
+
+    doc = yaml.safe_load((base_dir / api["openapi"]).read_text(encoding="utf-8"))
+    doc.setdefault("info", {})["title"] = api["name"]
+    return json.dumps(doc)
 
 
 def key_spec(value: str) -> tuple[str, str]:

@@ -33,7 +33,7 @@ ERRORS = [
         "version: 2\nzzz: 1\n",
         [
             "seed.yaml:1  version: unsupported version 2 (this awsemu reads version 1)",
-            "seed.yaml:2  zzz: unknown field (allowed: buckets, functions, parameters, queues, rules, secrets, "
+            "seed.yaml:2  zzz: unknown field (allowed: apis, buckets, functions, parameters, queues, rules, secrets, "
             "state_machines, streams, tables, topics, version)",
         ],
     ),
@@ -257,6 +257,26 @@ ERRORS = [
         ],
     ),
     (
+        "apis:\n  - {name: a}\n  - {name: b, function: f, openapi: f.txt}\n  - {name: c, function: 5}\n  - {name: d, openapi: nope.yaml}\n  - {name: e, openapi: 5}\n  - {name: g, function: f, type: rest}\n",
+        [
+            "seed.yaml:2  apis[0]: give exactly one of 'function' or 'openapi'",
+            "seed.yaml:3  apis[1]: give exactly one of 'function' or 'openapi'",
+            "seed.yaml:4  apis[2].function: must be a function name",
+            "seed.yaml:5  apis[3].openapi: 'nope.yaml' not found (relative to the seed file)",
+            "seed.yaml:6  apis[4].openapi: must be a path (YAML or JSON)",
+            "seed.yaml:7  apis[5].type: only applies with 'openapi'",
+        ],
+    ),
+    (
+        "apis:\n  - {name: a, openapi: f.txt, type: soap}\n  - {name: b, openapi: f.txt, type: http, stage: dev}\n  - {name: c, openapi: f.txt, type: rest, stage: 5}\n  - {name: d, openapi: f.txt, type: rest, stage: prod}\n  - {name: e, openapi: d}\n",
+        [
+            "seed.yaml:2  apis[0].type: must be one of rest, http",
+            "seed.yaml:3  apis[1].stage: only applies to type: rest (HTTP APIs get the $default stage)",
+            "seed.yaml:4  apis[2].stage: must be text",
+            "seed.yaml:6  apis[4].openapi: 'd' not found (relative to the seed file)",
+        ],
+    ),
+    (
         "rules:\n  - {name: a}\n  - {name: b, pattern: {x: [1]}, schedule: 'rate(1 minute)'}\n  - {name: c, pattern: 5}\n  - {name: d, schedule: 5}\n  - {name: e, schedule: 'cron(0 12 * * ? *)'}\n  - {name: f, schedule: 'rate(5 minutes)', bus: 1, description: 2, enabled: 3}\n  - {name: g, schedule: later}\n",
         [
             "seed.yaml:2  rules[0]: give exactly one of 'pattern' or 'schedule'",
@@ -284,6 +304,10 @@ ERRORS = [
 ]
 
 WARNINGS = [
+    (
+        "functions:\n  - {name: f, code: d}\napis:\n  - {name: here, function: f}\n  - {name: gone, function: missing}\n  - {name: spec, openapi: f.txt}\n",
+        ["apis[1].function: 'missing' isn't in this seed; it must already exist when you apply it"],
+    ),
     (
         "queues:\n  - {name: a, dlq: gone}\n",
         ["queues[0].dlq: 'gone' isn't in this seed; it must already exist when you apply it"],
@@ -353,6 +377,7 @@ def test_duplicate_names_say_where_the_first_one_is(base):
         "functions": "{name: x, code: d}",
         "state_machines": "{name: x, definition: {StartAt: a, States: {}}}",
         "rules": "{name: x, schedule: 'rate(1 minute)'}",
+        "apis": "{name: x, function: f}",
     }
     for section, entry in sections.items():
         text = f"{section}:\n  - {entry}\n  - {entry}\n"

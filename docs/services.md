@@ -256,7 +256,7 @@ awsemu api invoke shop prod PUT /items/1 -d @item.json --json    # {"status", "h
 
 The emulator serves a deployed stage on its own port and picks the API from the `Host` header, the same name your code uses in AWS: `https://ID.execute-api.us-east-1.amazonaws.com/STAGE/path` (without `/STAGE` for an HTTP API's `$default` stage). `invoke` connects to `127.0.0.1:PORT`, checks TLS with the instance's CA and sends that `Host`. The URLs `ls` prints are the ones your code would use in AWS; to call the emulator from code, do the same (a `Host` override), or use `invoke`. Other forms (`ID.execute-api.localhost`, `/restapis/ID/STAGE/_user_request_/…`) get a 404. A Lambda integration needs `lambda add-permission` for `apigateway.amazonaws.com`, as in AWS, or the call returns 500.
 
-REST APIs score 97.0% and HTTP APIs 75.6% in the fidelity suite. The WebSocket data plane isn't served yet (you can list WebSocket APIs and their routes). The proxy names calls to a deployed API (`execute-api`, `GET /dev/items`). Not there yet: APIs in seeds, `api ws send` and the invoke URL in `env`.
+REST APIs score 97.0% and HTTP APIs 75.6% in the fidelity suite. The WebSocket data plane isn't served yet (you can list WebSocket APIs and their routes). The proxy names calls to a deployed API (`execute-api`, `GET /dev/items`). APIs can be in [seeds](seeds.md) (`apis:`). Not there yet: `api ws send` (it waits for the emulator's WebSocket data plane) and the invoke URL in `env` (there is one URL per API and stage, so `api ls` shows them).
 
 ## Step Functions
 
