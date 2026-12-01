@@ -269,6 +269,8 @@ def ensure_certs(files: ProxyFiles, extra_names: tuple[str, ...] = ()) -> None:
 
 class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    # Headers and body are two writes: with Nagle + delayed ACK each call waited ~40 ms.
+    disable_nagle_algorithm = True
     server: ProxyServer
 
     def log_message(self, format, *args):  # quiet

@@ -99,6 +99,10 @@ They're a stable interface (`docs/scripting.md`). Adding a field is fine. Renami
 - Injected errors must be read by the SDKs as the real thing: `tests/test_faults.py` feeds each protocol's error to botocore's parser and its retry rules. Keep it passing when you touch `faults.error_response`.
 - `tests/test_proxy.py` runs boto3 → proxy → a fake AWS over HTTPS (also the CLI and the pytest fixtures); `tests/test_real.py` does it against the real emulator in CI.
 
+### Benchmarking the proxy
+
+`python scripts/bench_proxy.py` runs the same calls straight to a fake TLS upstream and then through the proxy (calls log included), on a throwaway HOME, and prints calls per second, p50/p95/p99 latency, the latency the proxy adds and the memory growth. `--concurrency 1` shows the per-call overhead, `--size 8000000 --calls 50 --concurrency 4` the large-body case, `--json` gives machine-readable output. Run it before and after a change to the proxy's hot path.
+
 ## Fidelity data and `awsemu check`
 
 - `check` and `fidelity` work with two public files: `scores.json.gz` (attached to each [emulator release](https://github.com/aws/aws-emulator/releases)) and `manifest.jsonl` (in the [fidelity tests repository](https://github.com/aws/aws-emulator-evaluation-suite)). Tests use small synthetic files with the same shape (`tests/test_check.py`, `tests/test_fidelity.py`); CI runs `check` against the real ones.
