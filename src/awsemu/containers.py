@@ -34,7 +34,7 @@ READY_LOG = "emulator server information"
 FILES_IN_CONTAINER = f"/home/emulator/.aws/emulator/{PORT}"
 
 
-class AwsEmulatorContainer(DockerContainer):  # type: ignore[misc]  # untyped third-party base class
+class AwsEmulatorContainer(DockerContainer):  # type: ignore[misc,unused-ignore]  # untyped third-party base class
     """AWS Emulator in a container.
 
     ``image`` defaults to ``$AWSEMU_IMAGE`` or ``aws-emulator`` (``awsemu image
