@@ -1,6 +1,6 @@
 # Deprecation policy
 
-What happens when awsemu renames or removes something you may depend on: a command, an option, a setting in `awsemu.toml`, a field of a `--json` output, an exit code, a fixture of the pytest plugin, an input of the GitHub Action.
+What happens when awsemu renames or removes something you may depend on: a command, an option, a setting in `awsemu.toml`, a field of a `--json` output, an exit code, a fixture of the pytest plugin, a name of `awsemu.api` or `awsemu.containers`, an input of the GitHub Action.
 
 ## The rule
 
@@ -23,6 +23,7 @@ What happens when awsemu renames or removes something you may depend on: a comma
 | `awsemu.toml` / `[tool.awsemu]` setting | Read under its old name too (the new name wins if both are set), with a warning | Same |
 | `--json` field | Printed alongside the new one, documented as deprecated in [scripting.md](scripting.md) | Same, listed under **Breaking** |
 | pytest fixture or option | Still works, with a `DeprecationWarning` | Same |
+| `awsemu.api` / `awsemu.containers` name | Still importable, with a `DeprecationWarning` | Same |
 | GitHub Action input | Still read, with a workflow warning | Same |
 
 Warnings go to standard error, so they never mix with `--json` output on standard output. To find deprecated uses in CI, look for `is deprecated` in the job's output.

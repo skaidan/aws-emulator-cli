@@ -26,7 +26,7 @@ from testcontainers.core.waiting_utils import wait_for_logs
 
 from .envvars import AUTH_OFF_KEYS
 from .paths import REGION
-from .runtime import DEFAULT_IMAGE
+from .runtime_docker import DEFAULT_IMAGE
 
 PORT = 9297
 READY_LOG = "emulator server information"
