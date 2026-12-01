@@ -499,3 +499,9 @@ def test_command_from_calls(runner, cached, tmp_path, monkeypatch):
     log.write_text("")
     empty = runner.invoke(cli, ["check", "--from-calls", "--no-explain"])
     assert empty.exit_code == 1 and "no calls" in empty.output
+
+
+def test_line_matches_newline_count():
+    text = "ab\n\ncd\nef\n"
+    for pos in range(len(text) + 1):
+        assert sc._line(text, pos) == text.count("\n", 0, pos) + 1

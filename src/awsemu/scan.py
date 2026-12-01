@@ -16,6 +16,8 @@ Infrastructure files are reported per service (and resource type).
 
 from __future__ import annotations
 
+import bisect
+import functools
 import os
 import re
 from dataclasses import dataclass, field
@@ -165,8 +167,13 @@ class ScanResult:
 IAC = ("terraform", "cloudformation", "cdk")
 
 
+@functools.lru_cache(maxsize=1)  # one file at a time: offsets once, not a count per match
+def _newlines(text: str) -> list[int]:
+    return [m.start() for m in re.finditer("\n", text)]
+
+
 def _line(text: str, pos: int) -> int:
-    return text.count("\n", 0, pos) + 1
+    return bisect.bisect_left(_newlines(text), pos) + 1
 
 
 # --------------------------------------------------------------------------- SDK code
