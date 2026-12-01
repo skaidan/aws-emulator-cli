@@ -20,6 +20,7 @@ SECTIONS = (
     "functions",
     "state_machines",
     "rules",
+    "apis",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -38,8 +39,10 @@ FIELDS = {
     "triggers": {"sqs", "kinesis", "batch_size", "enabled", "starting_position"},
     "state_machines": {"name", "definition", "express"},
     "rules": {"name", "bus", "description", "pattern", "schedule", "enabled", "targets"},
+    "apis": {"name", "function", "openapi", "type", "stage"},
     "targets": {"sqs", "lambda", "sns", "stepfunctions", "kinesis", "input"},
 }
+API_TYPES = ("rest", "http")
 TARGET_KINDS = ("sqs", "lambda", "sns", "stepfunctions", "kinesis")
 STARTING_POSITIONS = ("TRIM_HORIZON", "LATEST")
 

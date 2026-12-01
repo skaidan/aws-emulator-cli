@@ -4,7 +4,8 @@
 
 ### Added
 
-- **API Gateway (part 1)**: `awsemu api ls` (REST, HTTP and WebSocket APIs with stages and invoke URLs, `--json`), `api routes API` (routes and their integrations, `--json`) and `api invoke API [STAGE] METHOD PATH [-d TEXT|@FILE] [-H 'K: V'] [--json]`, which calls a deployed stage through the emulator's `ID.execute-api.REGION.amazonaws.com` Host routing; exit code 1 on HTTP 400+. APIs show in `overview`, `ui`, `describe` and shell completion, and `proxy calls` names calls to a deployed API (`execute-api`). Seeds, `api ws send` and the invoke URL in `env` are still to come.
+- **API Gateway (part 1)**: `awsemu api ls` (REST, HTTP and WebSocket APIs with stages and invoke URLs, `--json`), `api routes API` (routes and their integrations, `--json`) and `api invoke API [STAGE] METHOD PATH [-d TEXT|@FILE] [-H 'K: V'] [--json]`, which calls a deployed stage through the emulator's `ID.execute-api.REGION.amazonaws.com` Host routing; exit code 1 on HTTP 400+. APIs show in `overview`, `ui`, `describe` and shell completion, and `proxy calls` names calls to a deployed API (`execute-api`). `api ws send` and the invoke URL in `env` are still to come.
+- **API Gateway (part 2)**: APIs in seeds. `apis:` takes `{name, function}` (an HTTP API sending every route to a function, with the invoke permission) or `{name, openapi, type: rest|http, stage}` (an imported YAML or JSON definition; REST is deployed to a stage, HTTP gets `$default` with auto-deploy). Applying again is idempotent by name and never deletes; `seed export` writes the `function:` form and notes the other APIs; `seed import` leaves APIs out.
 - **CloudWatch Logs**: `awsemu cwlogs ls` (log groups, `--json`) and `awsemu cwlogs tail GROUP [--since MINUTES] [--filter PATTERN] [--follow] [--json]`. It's `cwlogs` because `awsemu logs` is still the emulator's own log. `lambda logs` now shares the tail code; `--follow` no longer keeps every event id in memory.
 
 ## 0.15.0 — 2026-12-01

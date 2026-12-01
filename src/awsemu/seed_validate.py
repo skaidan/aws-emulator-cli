@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from .seed_schema import (
+    API_TYPES,
     FIELDS,
     KEY_TYPES,
     PARAM_TYPES,
@@ -329,6 +330,29 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
                         v.add(tp_ + ("starting_position",), "only applies to Kinesis triggers")
                     elif tr["starting_position"] not in STARTING_POSITIONS:
                         v.add(tp_ + ("starting_position",), f"must be one of {', '.join(STARTING_POSITIONS)}")
+
+    # apis
+    seen = {}
+    for path, api in items("apis"):
+        v.name(api, path, seen)
+        given = [k for k in ("function", "openapi") if k in api]
+        if len(given) != 1:
+            v.add(path, "give exactly one of 'function' or 'openapi'")
+        if v.type(api, "function", str, path, "a function name") and "function" in api:
+            known("lambda", api["function"], path + ("function",))
+        if "openapi" in api:
+            if not isinstance(api["openapi"], str):
+                v.add(path + ("openapi",), "must be a path (YAML or JSON)")
+            elif not _found(seed.base_dir / api["openapi"], file=True):
+                v.add(path + ("openapi",), f"'{api['openapi']}' not found (relative to the seed file)")
+        for key in ("type", "stage"):
+            v.type(api, key, str, path, "text")
+            if key in api and "openapi" not in api:
+                v.add(path + (key,), "only applies with 'openapi'")
+        if isinstance(api.get("type"), str) and api["type"] not in API_TYPES:
+            v.add(path + ("type",), f"must be one of {', '.join(API_TYPES)}")
+        if "stage" in api and api.get("type", "http") != "rest":
+            v.add(path + ("stage",), "only applies to type: rest (HTTP APIs get the $default stage)")
 
     # state machines
     for path, sm in items("state_machines"):

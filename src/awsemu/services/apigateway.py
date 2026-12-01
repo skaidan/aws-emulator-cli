@@ -6,16 +6,22 @@ import http.client
 import re
 import ssl
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TYPE_CHECKING
 from urllib.parse import urlparse
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import AwsemuError, UsageError
+from ..grants import allow_lambda, arn
 from ..paths import DEFAULT_HOST, REGION
 from . import COMPLETE_MAX, Service, pages
 
+if TYPE_CHECKING:
+    from ..seeding import Report
+
 DEFAULT_STAGE = "$default"  # an HTTP API's stage without a path segment
+REST_STAGE = "dev"  # where a REST API from a seed is deployed unless it says another
 LAMBDA_RE = re.compile(r"function:([^/:]+)")
 KINDS = {"HTTP": "HTTP", "WEBSOCKET": "WEBSOCKET"}
 
@@ -239,6 +245,84 @@ def _completions(c: Any, incomplete: str) -> list[str]:
     return [v for v in values if v]
 
 
+def _function_target(v2: Any, api_id: str) -> str | None:
+    """The Lambda function an HTTP API sends everything to (a lone ``$default`` route), else None."""
+    keys = pages(v2, "get_routes", "Items", "RouteKey", ApiId=api_id)
+    integrations = pages(v2, "get_integrations", "Items", ApiId=api_id)
+    if keys != [DEFAULT_STAGE] or len(integrations) != 1:
+        return None
+    uri = integrations[0].get("IntegrationUri", "")
+    return lambda_name(uri) if integrations[0].get("IntegrationType") == "AWS_PROXY" and "function:" in uri else None
+
+
+def _by_name(c: Any, op: str, key: str, name_key: str, name: str, **kwargs: Any) -> dict[str, Any] | None:
+    return next((a for a in pages(c, op, key, **kwargs) if a.get(name_key) == name), None)
+
+
+def _apply_function(v2: Any, lam: Any, name: str, function: str) -> tuple[str, str]:
+    """An HTTP API whose every route goes to ``function`` (quick create); the emulator needs the permission."""
+    target = allow_lambda(
+        lam, function, "apigateway.amazonaws.com", arn("execute-api", "*/*/*"), f"awsemu-apigw-{name}"
+    )
+    found = _by_name(v2, "get_apis", "Items", "Name", name)
+    if not found or found.get("ProtocolType") != "HTTP":
+        v2.create_api(Name=name, ProtocolType="HTTP", Target=target)
+        return "created", f"HTTP -> {function}"
+    if _function_target(v2, found["ApiId"]) == function:
+        return "unchanged", ""
+    v2.update_api(ApiId=found["ApiId"], Target=target)
+    return "updated", f"-> {function}"
+
+
+def _apply_openapi(rest: Any, v2: Any, api: dict[str, Any], base_dir: Any) -> tuple[str, str]:
+    """An imported definition: REST is deployed to a stage, HTTP gets the ``$default`` stage with auto-deploy."""
+    name, body = api["name"], seedlib.read_openapi(api, base_dir)
+    if api.get("type") == "rest":
+        stage = api.get("stage", REST_STAGE)
+        found = _by_name(rest, "get_rest_apis", "items", "name", name)
+        if found:
+            rest.put_rest_api(restApiId=found["id"], mode="overwrite", body=body.encode())
+        api_id = found["id"] if found else rest.import_rest_api(body=body.encode())["id"]
+        rest.create_deployment(restApiId=api_id, stageName=stage)
+        return ("updated" if found else "created"), f"REST, stage {stage}"
+    found = _by_name(v2, "get_apis", "Items", "Name", name)
+    if found:
+        v2.reimport_api(ApiId=found["ApiId"], Body=body)
+    api_id = found["ApiId"] if found else v2.import_api(Body=body)["ApiId"]
+    if DEFAULT_STAGE not in pages(v2, "get_stages", "Items", "StageName", ApiId=api_id):
+        v2.create_stage(ApiId=api_id, StageName=DEFAULT_STAGE, AutoDeploy=True)
+    return ("updated" if found else "created"), "HTTP"
+
+
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    rest, v2, lam = (clients.client(s, port) for s in ("apigateway", "apigatewayv2", "lambda"))
+    for api in seed.section("apis"):
+        name = api["name"]
+        try:
+            if "function" in api:
+                result, detail = _apply_function(v2, lam, name, api["function"])
+            else:
+                result, detail = _apply_openapi(rest, v2, api, seed.base_dir)
+            report.add("api", name, result, detail)
+        except Exception as exc:
+            report.add("api", name, "failed", clients.describe_error(exc))
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    """HTTP APIs that send everything to one function; the rest are left out with a note."""
+    v2 = clients.client("apigatewayv2", port)
+    out = []
+    for a in pages(v2, "get_apis", "Items"):
+        function = _function_target(v2, a["ApiId"]) if a.get("ProtocolType") == "HTTP" else None
+        if function:
+            out.append({"name": a["Name"], "function": function})
+        else:
+            opts.notes.append(f"skipped API {a['Name']} (export its definition with `aws apigateway get-export`)")
+    for a in pages(clients.client("apigateway", port), "get_rest_apis", "items"):
+        opts.notes.append(f"skipped API {a['name']} (export its definition with `aws apigateway get-export`)")
+    return out
+
+
 SERVICE = Service(
     name="apigateway",
     label="APIs",
@@ -246,11 +330,12 @@ SERVICE = Service(
     details=details,
     describe=describe,
     completions={"api": _completions},
+    seed_section="apis",
+    apply=apply,
+    export=export,
     missing={
-        "watch": "APIs change when someone deploys; seeds will cover them (next PR)",
-        "apply": "seeds: next PR",
-        "export": "seeds: next PR",
-        "seed_import": "seeds: next PR",
+        "watch": "APIs change when someone deploys; seeds cover them",
+        "seed_import": "definitions can hold secrets (integration headers, stage variables): they aren't imported",
         "cost": "API Gateway requests aren't priced yet",
     },
 )

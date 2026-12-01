@@ -26,6 +26,7 @@ APPLY_ORDER = (
     "secrets",
     "parameters",
     "functions",
+    "apis",
     "state_machines",
     "topics",
     "rules",
