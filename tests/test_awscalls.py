@@ -141,6 +141,11 @@ def test_identify(service, operation, params, expected):
     assert identify(service, operation, **params) == expected
 
 
+def test_identify_query_body_over_1mb():
+    raw = {"Data": b"x" * 1_500_000}  # about 2 MB once base64-encoded
+    assert identify("ses", "send_raw_email", RawMessage=raw) == ("ses", "SendRawEmail", "", "query")
+
+
 def test_cloudwatch_cbor_or_other_protocol():
     service, op, _, protocol = identify("cloudwatch", "list_metrics")
     assert (service, op) == ("cloudwatch", "ListMetrics")

@@ -302,8 +302,9 @@ def identify(method: str, raw_path: str, headers: dict[str, str], body: bytes) -
         return found
 
     form = {}
-    if "x-www-form-urlencoded" in content_type and body and len(body) < 1_000_000:
-        form = dict(parse_qsl(body.decode("utf-8", "replace"), keep_blank_values=True))
+    if "x-www-form-urlencoded" in content_type and body:
+        head = body if len(body) < 1_000_000 else body[:65536].rpartition(b"&")[0]  # big bodies: Action comes first
+        form = dict(parse_qsl(head.decode("utf-8", "replace"), keep_blank_values=True))
     action = form.get("Action") or query.get("Action")
     if action:
         found.operation = action
