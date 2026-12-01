@@ -1,10 +1,13 @@
 """``awsemu cognito`` with a fake cognito-idp client."""
 
 import json
+import os
+import types
 from datetime import datetime
 
 import pytest
 
+from awsemu import envvars
 from awsemu.arns import parse_arn
 from awsemu.cli import cli
 from awsemu.commands import cognito as cmd
@@ -160,6 +163,7 @@ def test_token_prompts_once(runner, cog):
 )
 def test_token_export(runner, cog, monkeypatch, shell, line):
     monkeypatch.setenv("SHELL", shell)
+    monkeypatch.setattr(envvars, "os", types.SimpleNamespace(**{**vars(os), "name": "posix"}))  # also on Windows
     out = runner.invoke(cli, ["cognito", "token", "shop", "a@b.co", "--password", "pw", "--export"]).output
     lines = out.splitlines()
     assert line in lines and len(lines) == 3
