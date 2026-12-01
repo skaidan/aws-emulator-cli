@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- Overview, watch, completion, `seed export` and `seed import` listed only the first 1000 SQS queues (and the first page of S3 buckets); they now read every page.
 - `awsemu check` is no longer slow on large generated or minified files: the line of each match was found by counting newlines from the start of the file, so a 2 MB file with 63,000 calls took 14.8 s; it now takes 0.09 s.
 - Seed files and snapshots load faster on large tables: the YAML was parsed twice, in pure Python. It is now parsed once, with libyaml when PyYAML has it (it usually does): a seed with 20,000 items loads in 1.8 s instead of 34 s (`snapshot save` checks its own output this way too). Saving (`seed export`) is unchanged: libyaml writes characters outside the Basic Multilingual Plane (emoji) as they are where the pure-Python dumper escapes them, which would change the files you commit.
 - `awsemu check --iam` is faster on projects with many operations: it loaded the AWS service model again for every operation.

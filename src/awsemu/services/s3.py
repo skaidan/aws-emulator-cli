@@ -9,14 +9,15 @@ from .. import clients
 from .. import realaccount
 from .. import seed as seedlib
 from ..awserrors import client_error, is_error
-from . import COMPLETE_MAX, Service, Snapshot, clean
+from . import COMPLETE_MAX, Service, Snapshot, clean, pages
 
 UI_OBJECTS = 50  # objects shown by `awsemu ui`
 WATCH_CAP = 1000  # objects counted per bucket by `awsemu watch`
+PAGING = {"PageSize": 1000}  # sends MaxBuckets, so ListBuckets returns a token
 
 
 def buckets(c) -> list[str]:
-    return [b["Name"] for b in c.list_buckets().get("Buckets", [])]
+    return pages(c, "list_buckets", "Buckets", "Name", PaginationConfig=PAGING)
 
 
 def details(port, name):
@@ -41,7 +42,7 @@ def describe(a, port, full):
 
 def watch(c) -> Snapshot:
     out: Snapshot = {}
-    for b in c.list_buckets().get("Buckets", []):
+    for b in pages(c, "list_buckets", "Buckets", PaginationConfig=PAGING):
         try:
             out[("bucket", b["Name"])] = c.list_objects_v2(Bucket=b["Name"], MaxKeys=WATCH_CAP).get("KeyCount", 0)
         except client_error() as exc:
@@ -54,7 +55,7 @@ def s3_paths(c, incomplete: str) -> list[str]:
     scheme = "s3://" if incomplete.startswith("s3://") else ""
     text = incomplete[len(scheme) :]
     if "/" not in text:
-        return [f"{scheme}{b['Name']}/" for b in c.list_buckets().get("Buckets", [])]
+        return [f"{scheme}{b['Name']}/" for b in pages(c, "list_buckets", "Buckets", PaginationConfig=PAGING)]
     bucket, prefix = text.split("/", 1)
     resp = c.list_objects_v2(Bucket=bucket, Prefix=prefix, Delimiter="/", MaxKeys=COMPLETE_MAX)
     keys = [p["Prefix"] for p in resp.get("CommonPrefixes", [])] + [o["Key"] for o in resp.get("Contents", [])]
@@ -95,7 +96,7 @@ def apply(seed, port, report):
 def export(port: int, opts: seedlib.ExportOptions) -> list[dict]:
     s3 = clients.client("s3", port)
     buckets = []
-    for b in s3.list_buckets().get("Buckets", []):
+    for b in pages(s3, "list_buckets", "Buckets", PaginationConfig=PAGING):
         entry: dict = {"name": b["Name"]}
         objects = []
         for page in s3.get_paginator("list_objects_v2").paginate(Bucket=b["Name"]):
@@ -127,7 +128,7 @@ def seed_import(sess, opts: seedlib.ImportOptions) -> list[dict]:
     """``buckets`` of a real account (read-only), for ``awsemu seed import``."""
     s3 = realaccount.client(sess, "s3")
     buckets = []
-    for b in s3.list_buckets().get("Buckets", []):
+    for b in pages(s3, "list_buckets", "Buckets", PaginationConfig=PAGING):
         try:
             where = s3.get_bucket_location(Bucket=b["Name"]).get("LocationConstraint") or "us-east-1"
         except Exception:  # a bucket we can't read the location of is skipped

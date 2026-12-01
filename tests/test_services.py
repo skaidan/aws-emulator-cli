@@ -15,7 +15,8 @@ class FakePaginator:
 
     def paginate(self, **kwargs):
         self.kwargs = kwargs
-        return iter(self.pages)
+        pages = self.pages(**kwargs) if callable(self.pages) else self.pages
+        return iter([pages] if isinstance(pages, dict) else pages)
 
 
 class FakeClient:
@@ -180,3 +181,18 @@ def test_generated_botocore_subclasses_are_handled(runner, monkeypatch, running)
     assert result.exit_code == 1
     assert "NoSuchBucket: The bucket does not exist" in result.output
     assert result.exception is None or isinstance(result.exception, SystemExit)
+
+
+def test_listings_read_every_page(monkeypatch):
+    from awsemu.services import s3 as s3svc, sqs as sqssvc
+
+    fake = FakeClient(
+        list_queues=[{"QueueUrls": ["https://x/1/a"], "NextToken": "t"}, {"QueueUrls": ["https://x/1/b"]}],
+        list_buckets=[{"Buckets": [{"Name": "one"}], "ContinuationToken": "t"}, {"Buckets": [{"Name": "two"}]}],
+    )
+    paginators = []
+    get = fake.get_paginator
+    fake.get_paginator = lambda op: paginators.append(p := get(op)) or p
+    assert sqssvc.queues(fake) == ["a", "b"]
+    assert s3svc.buckets(fake) == ["one", "two"]
+    assert [p.kwargs for p in paginators] == [{"PaginationConfig": {"PageSize": 1000}}] * 2
