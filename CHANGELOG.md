@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Stability promise covers more**: the pytest plugin (fixtures, the objects they return, options) and `awsemu.containers.AwsEmulatorContainer` are covered as well as `awsemu.api` (docs/scripting.md); other modules are internal.
+
 ## 0.14.3 — 2026-12-01
 
 ### Changed

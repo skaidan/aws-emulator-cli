@@ -31,7 +31,7 @@ api.stop(9310)                                 # also stops the proxy
 - `save_snapshot`, `restore_snapshot`, `snapshots`
 - `start_proxy`, `stop_proxy`, `faults`, `add_faults`, `set_faults`, `clear_faults`, `calls`
 
-Failures raise `awsemu.errors.AwsemuError` subclasses (`.hint` has the next step); `seed` and `restore_snapshot` return a report and don't raise when a resource fails; `start(seed=...)` raises, and the emulator stays running (call `stop()`). Options you leave out come from the environment and `awsemu.toml`, as in the CLI. The names and signatures in `awsemu.api` are covered by the stability promise above: a breaking change needs a CHANGELOG **Breaking** entry. Every other module is internal and may change at any time.
+Failures raise `awsemu.errors.AwsemuError` subclasses (`.hint` has the next step); `seed` and `restore_snapshot` return a report and don't raise when a resource fails; `start(seed=...)` raises, and the emulator stays running (call `stop()`). Options you leave out come from the environment and `awsemu.toml`, as in the CLI. The names and signatures in `awsemu.api` are covered by the stability promise above: a breaking change needs a CHANGELOG **Breaking** entry. The stability promise also covers the pytest plugin (its fixtures, the objects they return and its options; see [testing.md](testing.md)) and `awsemu.containers.AwsEmulatorContainer`; changes to them go through the [deprecation policy](deprecations.md). Every other module is internal and may change at any time, even if a name is importable from it.
 
 ## Exit codes
 
