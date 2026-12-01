@@ -1190,12 +1190,13 @@ def test_cognito_seed_users_identity_pool_and_credentials(emu, tmp_path, monkeyp
     ).output
     assert exported.startswith("export AWS_ACCESS_KEY_ID=") and "export AWS_SESSION_TOKEN=" in exported
 
-    # export: users and the identity pool come back, passwords don't
+    # export: the pool and its identity pool come back, users don't (their passwords can't be read)
     saved = tmp_path / "saved.yaml"
-    run(emu, "seed", "export", "-o", str(saved), "-s", "user_pools")
+    out = run(emu, "seed", "export", "-o", str(saved), "-s", "user_pools").output
     text = saved.read_text()
-    assert "REAL_SHOP_ANA_EXAMPLE_COM_PASSWORD" in text and "identity_pool: true" in text
-    assert "Passw0rd" not in text
+    assert "real-shop" in text and "identity_pool: true" in text
+    assert "ana@example.com" not in text and "Passw0rd" not in text
+    assert "user(s) of real-shop" in out
     run(emu, "seed", "validate", str(saved))
 
 
