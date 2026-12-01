@@ -281,6 +281,7 @@ def test_credentials_json_and_export(runner, cog, creds, monkeypatch):
         "expiration": "2026-12-02T01:00:00",
     }
     monkeypatch.setenv("SHELL", "/bin/bash")
+    monkeypatch.setattr(envvars, "os", types.SimpleNamespace(**{**vars(os), "name": "posix"}))  # also on Windows
     out = runner.invoke(cli, ["cognito", "credentials", "shop", "a@b.co", "--password", "pw", "--export"]).output
     assert out.splitlines() == [
         "export AWS_ACCESS_KEY_ID=AKIAX",
