@@ -38,6 +38,20 @@ SUITE_URL = f"https://github.com/{SUITE_REPO}"
 RAW = f"https://raw.githubusercontent.com/{SUITE_REPO}"
 MAIN_MAX_AGE = 24 * 3600
 IGNORED_OPS = {"sts:GetCallerIdentity"}  # in many tests, never the point of them
+# What doesn't work in services awsemu only lists, measured on the emulator (like CloudFormation's KNOWN_MISSING).
+# Update the version when you measure again.
+NOTES_ON = "1.0.961"
+_DATABASES = (
+    "the endpoints are real servers on random ports inside the emulator; with --docker those ports aren't "
+    "published, so an app outside the container can't connect"
+)
+NOTES = {
+    "rds": f"emulator {NOTES_ON}: instances and clusters run real MySQL or PostgreSQL, but {_DATABASES}",
+    "rds-data": f"emulator {NOTES_ON}: ExecuteStatement runs real SQL (PostgreSQL dialect) against a cluster with "
+    "a secret; the cluster needs EnableHttpEndpoint",
+    "elasticache": f"emulator {NOTES_ON}: Redis clusters, replication groups and serverless caches run a real Redis, "
+    f"but {_DATABASES}; memcached clusters are records only (nothing listens, the node's host name doesn't resolve)",
+}
 
 
 # --------------------------------------------------------------------------- manifest
@@ -252,6 +266,7 @@ class ServiceOut:
     passed: int
     resources: list[ResourceOut]
     cloudformation: CloudFormationOut | None
+    note: str | None = field(default=None, metadata=OPTIONAL)  # what doesn't work, for services awsemu only lists
 
 
 @dataclass
@@ -397,6 +412,7 @@ class Report:
                         if s.cfn_tests
                         else None
                     ),
+                    note=NOTES.get(s.service),
                 )
                 for s in self.services
             ],

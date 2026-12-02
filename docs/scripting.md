@@ -175,7 +175,8 @@ An object keyed by AWS service name (`s3`, `sqs`, `dynamodb`, `sns`, `lambda`, `
     {"service": "dynamodb", "sources": ["python", "terraform"], "tests": 1481, "passed": 1172,
      "resources": [{"type": "aws_dynamodb_table", "file": "main.tf", "line": 1, "source": "terraform"}],
                                     // + "known_gap" (text) on a CloudFormation type the emulator doesn't create
-     "cloudformation": null}        // {"tests", "passed", "failing": [ids]} with CloudFormation/SAM/CDK
+     "cloudformation": null}        // {"tests", "passed", "failing": [ids]} with CloudFormation/SAM/CDK;
+                                    // + "note" (text) on rds, rds-data and elasticache: what doesn't work
   ],
   "summary": {"operations": 3, "services": 2, "operations_with_differences": 3,
               "differences": 14,            // distinct failing tests

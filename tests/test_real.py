@@ -1823,3 +1823,41 @@ def test_glue_tables_in_a_seed_and_athena_queries_over_them(emu, tmp_path):
     seed.write_text(saved.read_text())
     after = results()  # the export holds every Glue database on the shared emulator (other tests seed some too)
     assert len(after) >= 3 and set(after) == {"unchanged"}
+
+
+def test_rds_and_elasticache_are_listed_and_described(emu):
+    pytest.importorskip("boto3")
+    rds, cache = client("rds", emu), client("elasticache", emu)
+    for name, engine in (("real-pg", "postgres"), ("real-my", "mysql")):
+        rds.create_db_instance(
+            DBInstanceIdentifier=name,
+            DBInstanceClass="db.t3.micro",
+            Engine=engine,
+            MasterUsername="app",
+            MasterUserPassword="password123",
+            AllocatedStorage=20,
+        )
+    rds.create_db_cluster(
+        DBClusterIdentifier="real-cl",
+        Engine="aurora-postgresql",
+        MasterUsername="app",
+        MasterUserPassword="password123",
+    )
+    for name, engine in (("real-redis", "redis"), ("real-memcached", "memcached")):
+        cache.create_cache_cluster(CacheClusterId=name, Engine=engine, CacheNodeType="cache.t3.micro", NumCacheNodes=1)
+    cache.create_replication_group(
+        ReplicationGroupId="real-rg", ReplicationGroupDescription="d", Engine="redis", CacheNodeType="cache.t3.micro"
+    )
+
+    listed = json.loads(run(emu, "overview", "--json").output)
+    assert {"real-pg", "real-my", "cluster:real-cl"} <= set(listed["rds"]["items"])
+    assert {"real-redis", "real-memcached", "replicationgroup:real-rg"} <= set(listed["elasticache"]["items"])
+
+    base = f"arn:aws:rds:us-east-1:{ACCOUNT_ID}"
+    assert json.loads(run(emu, "describe", f"{base}:db:real-pg").output)["Engine"] == "postgres"
+    assert json.loads(run(emu, "describe", f"{base}:cluster:real-cl").output)["Engine"] == "aurora-postgresql"
+    base = f"arn:aws:elasticache:us-east-1:{ACCOUNT_ID}"
+    assert json.loads(run(emu, "describe", f"{base}:cluster:real-redis").output)["Engine"] == "redis"
+    assert (
+        json.loads(run(emu, "describe", f"{base}:replicationgroup:real-rg").output)["ReplicationGroupId"] == "real-rg"
+    )

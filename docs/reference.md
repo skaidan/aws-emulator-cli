@@ -1316,7 +1316,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp|cloudformation|ecr|ecs|glue|athena]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp|cloudformation|ecr|ecs|glue|athena|rds|elasticache]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -2391,7 +2391,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, athena, dynamodb, ecr, ecs, events, firehose, glue, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm, stacks). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, athena, dynamodb, ecr, ecs, elasticache, events, firehose, glue, kinesis, kms, lambda, pipes, rds, s3, schedules, secrets, ses, sfn, sns, sqs, ssm, stacks). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |
