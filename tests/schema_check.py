@@ -52,6 +52,8 @@ def schema_for(args: tuple) -> str | None:
         "appconfig get": "appconfig-get",
         "firehose ls": "firehose-ls",
         "firehose put": "firehose-put",
+        "ecr ls": "ecr-ls",
+        "ecs ls": "ecs-ls",
         "stack ls": "stack-ls",
         "stack events": "stack-events-line",
         "stack outputs": "stack-outputs",

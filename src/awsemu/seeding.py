@@ -26,6 +26,7 @@ APPLY_ORDER = (
     "secrets",
     "parameters",
     "kms_keys",
+    "repositories",
     "email_identities",
     "appconfig",
     "user_pools",

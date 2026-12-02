@@ -180,6 +180,20 @@ def test_import_reads_configuration_not_data():
             },
         ),
         "ses": FakeClient(list_identities=[{"Identities": ["a@example.com"]}]),
+        "ecr": FakeClient(
+            describe_repositories=[
+                {
+                    "repositories": [
+                        {
+                            "repositoryName": "app/web",
+                            "imageTagMutability": "IMMUTABLE",
+                            "imageScanningConfiguration": {"scanOnPush": True},
+                        }
+                    ]
+                }
+            ],
+            get_lifecycle_policy={"lifecyclePolicyText": '{"rules": []}'},
+        ),
         "kms": FakeClient(
             list_keys=[{"Keys": [{"KeyId": "k1"}, {"KeyId": "k2"}]}],
             list_aliases=[
@@ -214,6 +228,10 @@ def test_import_reads_configuration_not_data():
     ]
     assert any("delivery stream elsewhere: left out" in n for n in notes)
     assert data["email_identities"] == [{"name": "a@example.com"}]
+    assert data["repositories"] == [
+        {"name": "app/web", "scan_on_push": True, "tag_mutability": "IMMUTABLE", "lifecycle_policy": {"rules": []}}
+    ]
+    assert any("1 ECR repositories" in n for n in notes)
     assert any("1 KMS key(s)" in n for n in notes) and any("without an alias" in n for n in notes)
     ops = [op for c in clients.values() for op, _ in c.calls]
     assert "get_secret_value" not in ops and "scan" not in ops and "get_object" not in ops

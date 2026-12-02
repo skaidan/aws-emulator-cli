@@ -1,6 +1,6 @@
 # Seeds: reproducible starting data
 
-The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users, KMS keys with their aliases, SES identities, AppConfig applications with their hosted configuration, EventBridge Scheduler schedules and Pipes) so you can recreate it with one command.
+The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users, KMS keys with their aliases, ECR repositories, SES identities, AppConfig applications with their hosted configuration, EventBridge Scheduler schedules and Pipes) so you can recreate it with one command.
 
 ```bash
 awsemu seed apply seed.yaml          # apply to an emulator that's already running
@@ -128,6 +128,14 @@ kms_keys:
     key_usage: ENCRYPT_DECRYPT    # optional (also SIGN_VERIFY...); can't change later
     policy: {Version: "2012-10-17", Statement: [...]}   # optional: the key policy, as a mapping
 
+repositories:
+  - name: shop/api              # lowercase letters, digits and . _ - ; a / separates parts
+    scan_on_push: true          # optional (default false)
+    tag_mutability: IMMUTABLE   # optional (MUTABLE, the default, or IMMUTABLE)
+    lifecycle_policy:           # optional: the policy, as a mapping
+      rules:
+        - {rulePriority: 1, selection: {tagStatus: any, countType: imageCountMoreThan, countNumber: 10}, action: {type: expire}}
+
 email_identities:
   - {name: noreply@example.com}   # an email address (has an @) ...
   - {name: example.com}           # ... or a domain (has a dot)
@@ -185,6 +193,8 @@ pipes:
 
 `schedules` match by group and name (`name`, or `group/name` outside the default group); `pipes` by name. A schedule or pipe needs a role, which awsemu creates (`awsemu-scheduler-role`, `awsemu-pipes-role`); give `role:` (an ARN) to use another. A new schedule creates its group if missing; one that exists is updated when the expression, time zone, state, description, input or target differ, and reports `unchanged` otherwise. A pipe is updated when its target, role, state, description or filter differ, after waiting for the emulator to finish creating it; a pipe's source can't change (the entry fails: delete the pipe first), and neither can a `table:` source without a stream. Nothing is deleted. `queue`, `function`, `topic` and `stream` take names, like rule targets; the other seed sections they name are warned about when missing from the file. `seed export` (and `snapshot save`) writes shortcuts where it can (`arn:` otherwise) and leaves out the role when it's awsemu's own. `seed import` keeps only the schedules and pipes whose target and source it imported too (queues, topics, streams and tables; never functions) and never copies roles. The emulator stores them but may not run them (see the [services guide](services.md#scheduler-and-pipes)).
 
+`repositories` match by name. A new repository is created with the `scan_on_push` (default `false`) and `tag_mutability` (default `MUTABLE`) you give, and its `lifecycle_policy` if any (sent as JSON). One that exists is updated, only for the fields you wrote, when scanning, tag mutability or the lifecycle policy differ (the result is `updated`, or `unchanged`); a field you leave out is left as it is. Nothing is deleted, and images are never part of a seed (see [ECR](services.md#ecr)). `seed export` (and `snapshot save`) and `seed import` write the name, `scan_on_push` when true, `tag_mutability` when `IMMUTABLE` and the lifecycle policy when there is one; a note counts what an import read.
+
 `email_identities` match by name: a missing one is created (`verify_email_identity` or `verify_domain_identity`, so the SES v2 API sees it too) and reports `created`, an existing one `unchanged`; nothing is deleted. The emulator verifies identities created this way a few seconds later, without an email or DNS, so mail can be sent from them (and to them: the emulator checks recipients too, except `*@simulator.amazonses.com`). `seed export` (and `snapshot save`) and `seed import` write the names; the status isn't part of a seed.
 
 `appconfig` entries match by application name, then environment and profile names; profiles are always hosted. For each profile awsemu creates what's missing, adds a hosted version only when the content or content type differs from the latest one (JSON is compared as data, and the timestamps the service adds to feature flags are ignored), and makes sure every environment listed has that latest version deployed. It reports `created`, `updated` (`version 2, deployed to dev, prod`) or `unchanged` per profile (`APP/PROFILE`), or per application when it has no profiles. The emulator serves a configuration only after a deployment, and the predefined `AppConfig.AllAtOnce` strategy bakes for ten minutes, during which the environment takes no other deployment; so awsemu creates its own strategy, `awsemu-all-at-once` (no duration, no bake time), and waits up to 30 s for each deployment. A profile without `content` keeps its latest version (and deploys it where it isn't). Nothing is deleted, and an environment that's busy with a deployment of yours makes the profile fail. Read the result with `awsemu appconfig get APP ENV PROFILE`.
@@ -215,6 +225,7 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `delivery_streams[].source` | one of `stream` or `arn` | one of them |
 | `delivery_streams[].s3` | `bucket`, `prefix`, `buffer_seconds` (60-900), `buffer_mb` (1-128), `compression` | `bucket` |
 | `kms_keys` | `aliases`, `description`, `key_spec`, `key_usage`, `policy` | `aliases` (not empty) |
+| `repositories` | `name`, `scan_on_push`, `tag_mutability` (`MUTABLE`, `IMMUTABLE`), `lifecycle_policy` | `name` |
 | `email_identities` | `name` (an email address or a domain) | `name` |
 | `appconfig` | `name`, `description`, `environments`, `profiles` | `name` |
 | `appconfig[].profiles` | `name`, `type` (`AWS.Freeform`, `AWS.AppConfig.FeatureFlags`), `content` (mapping or text), `content_type` | `name` |
@@ -272,6 +283,7 @@ parameter  /app/host      updated
 | Trigger | Gives the function's role the permissions Lambda needs to read the queue or stream (the emulator checks them, like AWS), then creates the event source mapping | Adjusts `batch_size` and `enabled` |
 | State machine | Creates it (with the role `awsemu-sfn-role`) | Updates the definition if it differs; **error** if `express` changed (the type can't change) |
 | Rule | Creates it (and its bus if missing) | Updates the pattern, schedule, state or description if they differ |
+| Repository | Creates it with its scanning, tag mutability and lifecycle policy | Updates what the seed says and differs (never images) |
 | Delivery stream | Creates it, with the role `awsemu-firehose-role`, and waits for `ACTIVE` | Updates the S3 destination (bucket, prefix, buffering, compression, role) if it differs; **error** if the source changed or the destination isn't S3 |
 | Schedule | Creates it (and its group if missing), with the role `awsemu-scheduler-role` | Updates the expression, time zone, state, description, input or target if they differ |
 | Pipe | Creates it, with the role `awsemu-pipes-role` | Updates the target, role, state, description or filter if they differ; **error** if the source changed |
@@ -281,7 +293,7 @@ parameter  /app/host      updated
 
 If a resource fails, `apply` carries on with the rest, marks it as `failed` with the reason and exits with code 1.
 
-The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, SES identities, AppConfig, functions, delivery streams, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
+The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, ECR repositories, SES identities, AppConfig, functions, delivery streams, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
 
 ## Export
 
@@ -328,6 +340,7 @@ awsemu seed apply seed.yaml
 | `apis` | — | everything: definitions can hold secrets (integration headers, stage variables) |
 | `user_pools` | — | everything: users are personal data and passwords can't be read |
 | `kms_keys` | aliases, descriptions, key specs and usages, policies (when not the default) | key material: local keys are new; keys without an alias (noted) |
+| `repositories` | names, scan on push, tag mutability, lifecycle policies (read-only) | images |
 | `email_identities` | the names (read-only: `ListIdentities`, `GetIdentityVerificationAttributes`) | nothing: locally they verify themselves |
 | `appconfig` | applications, environments and hosted profiles, **with their content** (the latest version; feature flags without timestamps) | profiles whose configuration isn't hosted (S3, SSM, noted); older versions, deployments |
 | `delivery_streams` | S3 destinations (bucket, prefix, buffering, compression, Kinesis source) whose bucket and source were imported too | the others (noted); roles |

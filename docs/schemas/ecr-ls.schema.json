@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/ecr-ls.schema.json",
+  "title": "awsemu ecr ls --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "images",
+      "repository",
+      "tags",
+      "uri"
+    ],
+    "properties": {
+      "repository": {
+        "type": "string"
+      },
+      "uri": {
+        "type": "string"
+      },
+      "images": {
+        "type": "integer"
+      },
+      "tags": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

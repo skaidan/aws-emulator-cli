@@ -71,8 +71,10 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "apigateway",
         "cognito-idp",
         "cloudformation",
+        "ecr",
+        "ecs",
     ]  # also the keys of `overview --json`
-    assert list(DETAILS) == [*common, "logs", "iam", "apigateway", "cognito-idp", "cloudformation"]
+    assert list(DETAILS) == [*common, "logs", "iam", "apigateway", "cognito-idp", "cloudformation", "ecr", "ecs"]
     assert list(COLLECTORS) == [
         "s3",
         "sqs",
@@ -91,8 +93,20 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "pipes",
         "sfn",
         "stacks",
+        "ecr",
+        "ecs",
     ]
-    assert set(HANDLERS) == {*common[:-1], "states", "logs", "iam", "apigateway", "cognito-idp", "cloudformation"}
+    assert set(HANDLERS) == {
+        *common[:-1],
+        "states",
+        "logs",
+        "iam",
+        "apigateway",
+        "cognito-idp",
+        "cloudformation",
+        "ecr",
+        "ecs",
+    }
     assert set(_listers()) == {
         "s3path",
         "queue",
@@ -114,6 +128,8 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "schedule",
         "pipe",
         "stack",
+        "repository",
+        "cluster",
     }
 
 

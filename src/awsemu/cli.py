@@ -55,6 +55,8 @@ LAZY_COMMANDS: dict[str, str] = {
     "kinesis": "kinesis:kinesis",
     "firehose": "firehose:firehose",
     "stack": "stack:stack",
+    "ecr": "ecr:ecr",
+    "ecs": "ecs:ecs",
     "cwlogs": "cwlogs:cwlogs",
     "api": "apigw:api",
     "cognito": "cognito:cognito",

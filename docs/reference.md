@@ -21,6 +21,8 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`doctor`](#awsemu-doctor) — Check your setup and explain how to fix what's missing.
 - [`down`](#awsemu-down) — Stop this project's emulator (same as 'awsemu stop').
 - [`dynamodb`](#awsemu-dynamodb) — DynamoDB: tables and items, with plain JSON in and out.
+- [`ecr`](#awsemu-ecr) — ECR: repositories and their images, and Docker credentials for the local registry.
+- [`ecs`](#awsemu-ecs) — ECS: clusters with their services and tasks (create them with your infrastructure code).
 - [`env`](#awsemu-env) — Print shell commands that point the AWS CLI and SDKs at the emulator.
 - [`events`](#awsemu-events) — EventBridge: buses, rules, schedules, pipes and events.
 - [`exec`](#awsemu-exec) — Run COMMAND with the environment pointed at the emulator.
@@ -570,6 +572,58 @@ awsemu dynamodb scan [OPTIONS] TABLE
 | Option | Description |
 | --- | --- |
 | `-n, --limit INTEGER` | Max items (0 = all).  [default: 50] |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+## `awsemu ecr`
+
+ECR: repositories and their images, and Docker credentials for the local registry.
+
+### `awsemu ecr login`
+
+Log Docker in to the emulator's registry, so it can pull what you put in a repository.
+
+The password goes to 'docker login' through stdin. The emulator serves a read-only
+registry: pulls work, pushes ('docker push') are refused. If Docker doesn't trust the emulator's
+certificate, the steps to fix it are printed (127.0.0.1 needs none).
+
+```
+awsemu ecr login [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--print` | Print the registry password (like 'aws ecr get-login-password') instead of running docker login. |
+
+### `awsemu ecr ls`
+
+List repositories with their URI, image count and tags.
+
+```
+awsemu ecr ls [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+## `awsemu ecs`
+
+ECS: clusters with their services and tasks (create them with your infrastructure code).
+
+### `awsemu ecs ls`
+
+List clusters with their services (desired and running tasks, task definition).
+
+With --cluster, also that cluster's tasks. The emulator accepts tasks but doesn't run them:
+they stay PENDING.
+
+```
+awsemu ecs ls [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--cluster TEXT` | Only this cluster (name or ARN), with its tasks. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
 ## `awsemu env`
@@ -1219,7 +1273,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp|cloudformation]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp|cloudformation|ecr|ecs]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -1648,7 +1702,7 @@ awsemu seed export [OPTIONS]
 | `-o, --output FILE` | Write to this file (default: stdout). |
 | `--objects-dir DIRECTORY` | Save binary or large S3 objects, and Lambda functions' code, here (referenced from the seed). |
 | `--no-secrets` | Leave out secrets and SecureString parameters. |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
 
 ### `awsemu seed import`
 
@@ -1673,7 +1727,7 @@ awsemu seed import [OPTIONS]
 | `--profile NAME` | The AWS profile to read with (required: the default credentials are never used).  [required] |
 | `--region REGION` | Region to read (default: the profile's). |
 | `-o, --output FILE` | Write to this file (default: stdout). |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
 | `--yes` | Don't ask before reading the account. |
 
 ### `awsemu seed validate`
@@ -2294,7 +2348,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, dynamodb, events, firehose, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm, stacks). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, dynamodb, ecr, ecs, events, firehose, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm, stacks). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |
