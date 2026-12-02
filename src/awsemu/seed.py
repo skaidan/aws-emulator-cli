@@ -31,6 +31,8 @@ how you get the same starting data after every start or reset::
       - {name: shop, environments: [dev], profiles: [{name: flags, content: {theme: dark}}]}
     streams:
       - {name: clicks, shards: 2}
+    delivery_streams:
+      - {name: clicks-s3, s3: {bucket: photos, prefix: clicks/}}   # source: {stream: clicks} reads a Kinesis stream
     functions:
       - name: resize
         code: ./functions/resize               # a folder, a file or a .zip

@@ -43,6 +43,7 @@ PRICES: dict[str, tuple[float, str]] = {
     "secretsmanager.api": (0.05 / 1e4, "API call"),
     "ses.email": (0.10 / 1e3, "email sent"),
     "appconfig.request": (0.20 / 1e6, "configuration request"),
+    "firehose.ingest_5kb": (0.029 * 5_000 / 1e9, "5 KB ingested (from the request bytes)"),
     "kms.request": (0.03 / 1e4, "request"),
     "events.put": (1.00 / 1e6, "custom event"),
     "stepfunctions.transition": (0.025 / 1e3, "state transition"),

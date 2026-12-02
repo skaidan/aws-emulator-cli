@@ -18,6 +18,7 @@ SECTIONS = (
     "parameters",
     "streams",
     "functions",
+    "delivery_streams",
     "state_machines",
     "rules",
     "apis",
@@ -42,6 +43,8 @@ FIELDS = {
     "parameters": {"name", "value", "type", "description"},
     "streams": {"name", "shards", "retention_hours"},
     "functions": {"name", "code", "handler", "runtime", "env", "timeout", "memory", "description", "triggers", "deps"},
+    "delivery_streams": {"name", "source", "s3", "role"},
+    "delivery_s3": {"bucket", "prefix", "buffer_seconds", "buffer_mb", "compression"},
     "triggers": {"sqs", "kinesis", "batch_size", "enabled", "starting_position"},
     "state_machines": {"name", "definition", "express"},
     "rules": {"name", "bus", "description", "pattern", "schedule", "enabled", "targets"},
@@ -63,6 +66,7 @@ TARGET_KINDS = ("sqs", "lambda", "sns", "stepfunctions", "kinesis")
 SCHEDULE_TARGETS = ("queue", "function", "topic", "arn")
 PIPE_SOURCES = ("queue", "stream", "table", "arn")
 PIPE_TARGETS = ("queue", "function", "topic", "bus", "arn")
+COMPRESSIONS = ("UNCOMPRESSED", "GZIP", "ZIP", "Snappy", "HADOOP_SNAPPY")
 STARTING_POSITIONS = ("TRIM_HORIZON", "LATEST")
 
 

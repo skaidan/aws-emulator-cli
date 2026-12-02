@@ -157,6 +157,28 @@ def test_import_reads_configuration_not_data():
             list_hosted_configuration_versions=[{"Items": [{"VersionNumber": 1}]}],
             get_hosted_configuration_version={"Content": io.BytesIO(b'{"a": 1}'), "ContentType": "application/json"},
         ),
+        "firehose": FakeClient(
+            list_delivery_streams={"DeliveryStreamNames": ["clicks", "elsewhere"], "HasMoreDeliveryStreams": False},
+            describe_delivery_stream=lambda DeliveryStreamName: {
+                "DeliveryStreamDescription": {
+                    "DeliveryStreamName": DeliveryStreamName,
+                    "DeliveryStreamStatus": "ACTIVE",
+                    "DeliveryStreamType": "DirectPut",
+                    "Destinations": [
+                        {
+                            "DestinationId": "d1",
+                            "ExtendedS3DestinationDescription": {
+                                "RoleARN": "arn:aws:iam::123:role/theirs",
+                                "BucketARN": "arn:aws:s3:::" + ("here" if DeliveryStreamName == "clicks" else "far"),
+                                "Prefix": "c/",
+                                "BufferingHints": {"SizeInMBs": 5, "IntervalInSeconds": 300},
+                                "CompressionFormat": "GZIP",
+                            },
+                        }
+                    ],
+                }
+            },
+        ),
         "ses": FakeClient(list_identities=[{"Identities": ["a@example.com"]}]),
         "kms": FakeClient(
             list_keys=[{"Keys": [{"KeyId": "k1"}, {"KeyId": "k2"}]}],
@@ -187,6 +209,10 @@ def test_import_reads_configuration_not_data():
     ]
     assert any("1 AppConfig profile(s) copied with their content" in n for n in notes)
     assert any("shop/remote" in n for n in notes)
+    assert data["delivery_streams"] == [
+        {"name": "clicks", "s3": {"bucket": "here", "prefix": "c/", "compression": "GZIP"}}
+    ]
+    assert any("delivery stream elsewhere: left out" in n for n in notes)
     assert data["email_identities"] == [{"name": "a@example.com"}]
     assert any("1 KMS key(s)" in n for n in notes) and any("without an alias" in n for n in notes)
     ops = [op for c in clients.values() for op, _ in c.calls]

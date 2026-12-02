@@ -30,6 +30,8 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 | `awsemu fidelity --json` | [fidelity.schema.json](fidelity.schema.json) |
 | `awsemu fidelity --compare VERSION --json` | [fidelity-compare.schema.json](fidelity-compare.schema.json) |
 | `awsemu fidelity run … --json` | [fidelity-run.schema.json](fidelity-run.schema.json) |
+| `awsemu firehose ls --json` | [firehose-ls.schema.json](firehose-ls.schema.json) |
+| `awsemu firehose put STREAM DATA --json` | [firehose-put.schema.json](firehose-put.schema.json) |
 | `awsemu install --list --json` | [install-list.schema.json](install-list.schema.json) |
 | `awsemu issues SERVICE --json` | [issues.schema.json](issues.schema.json) |
 | `awsemu kinesis read --json (each line)` | [kinesis-read-line.schema.json](kinesis-read-line.schema.json) |

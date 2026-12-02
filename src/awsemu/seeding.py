@@ -30,6 +30,7 @@ APPLY_ORDER = (
     "appconfig",
     "user_pools",
     "functions",
+    "delivery_streams",
     "apis",
     "state_machines",
     "topics",

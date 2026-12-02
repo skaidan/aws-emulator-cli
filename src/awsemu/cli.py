@@ -53,6 +53,7 @@ LAZY_COMMANDS: dict[str, str] = {
     "appconfig": "appconfig:appconfig",
     "events": "events:events",
     "kinesis": "kinesis:kinesis",
+    "firehose": "firehose:firehose",
     "cwlogs": "cwlogs:cwlogs",
     "api": "apigw:api",
     "cognito": "cognito:cognito",
