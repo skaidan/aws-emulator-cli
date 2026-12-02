@@ -222,6 +222,30 @@ def _firehose_put() -> type:
     return PutOut
 
 
+def _stack_out() -> type:
+    from .services.cloudformation import StackOut
+
+    return StackOut
+
+
+def _stack_event() -> type:
+    from .services.cloudformation import EventOut
+
+    return EventOut
+
+
+def _stack_output() -> type:
+    from .services.cloudformation import OutputOut
+
+    return OutputOut
+
+
+def _stack_deploy() -> type:
+    from .services.cloudformation import DeployOut
+
+    return DeployOut
+
+
 def _ses_identity() -> type:
     from .services.ses import IdentityOut
 
@@ -402,6 +426,10 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "appconfig-get": from_type(_appconfig_get()),
     "firehose-ls": array(from_type(_firehose_stream())),
     "firehose-put": from_type(_firehose_put()),
+    "stack-ls": array(from_type(_stack_out())),
+    "stack-events-line": from_type(_stack_event()),
+    "stack-outputs": array(from_type(_stack_output())),
+    "stack-deploy": from_type(_stack_deploy()),
     "ses-identities": array(from_type(_ses_identity())),
     "ses-sent": array(from_type(_ses_sent())),
     "ses-sent-line": from_type(_ses_sent()),
@@ -449,6 +477,10 @@ COMMANDS: dict[str, str] = {
     "appconfig-get": "awsemu appconfig get APP ENV PROFILE --json",
     "firehose-ls": "awsemu firehose ls --json",
     "firehose-put": "awsemu firehose put STREAM DATA --json",
+    "stack-ls": "awsemu stack ls --json",
+    "stack-events-line": "awsemu stack events NAME --json (each line)",
+    "stack-outputs": "awsemu stack outputs NAME --json",
+    "stack-deploy": "awsemu stack deploy TEMPLATE --json",
     "ses-identities": "awsemu ses identities --json",
     "ses-sent": "awsemu ses sent --json",
     "ses-sent-line": "awsemu ses sent --follow --json (each line)",

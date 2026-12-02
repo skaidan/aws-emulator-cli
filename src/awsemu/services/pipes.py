@@ -151,7 +151,7 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     except client_error() as exc:
         if not is_error(exc, "AmbiguousService"):
             raise
-        # emulator 1.0.987: the pipes API (/v1/pipes) clashes with an API Gateway REST stage named "v1"
+        # emulator 1.0.961: the pipes API (/v1/pipes) clashes with an API Gateway REST stage named "v1"
         opts.notes.append("skipped pipes: the emulator can't tell them from an API Gateway stage named v1")
         return []
 

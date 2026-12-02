@@ -48,6 +48,10 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 | `awsemu snapshot ls --json` | [snapshot-ls.schema.json](snapshot-ls.schema.json) |
 | `awsemu sns ls --json` | [sns-ls.schema.json](sns-ls.schema.json) |
 | `awsemu sqs ls --json` | [sqs-ls.schema.json](sqs-ls.schema.json) |
+| `awsemu stack deploy TEMPLATE --json` | [stack-deploy.schema.json](stack-deploy.schema.json) |
+| `awsemu stack events NAME --json (each line)` | [stack-events-line.schema.json](stack-events-line.schema.json) |
+| `awsemu stack ls --json` | [stack-ls.schema.json](stack-ls.schema.json) |
+| `awsemu stack outputs NAME --json` | [stack-outputs.schema.json](stack-outputs.schema.json) |
 | `awsemu status --json` | [status.schema.json](status.schema.json) |
 | `awsemu status --all --json` | [status-all.schema.json](status-all.schema.json) |
 

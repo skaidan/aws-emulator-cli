@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/stack-outputs.schema.json",
+  "title": "awsemu stack outputs NAME --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "description",
+      "key",
+      "value"
+    ],
+    "properties": {
+      "key": {
+        "type": "string"
+      },
+      "value": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -316,6 +316,47 @@ def test_firehose(runner, monkeypatch, running):
     }
 
 
+def test_stack(runner, monkeypatch, running, tmp_path):
+    from awsemu import clients
+    from awsemu.commands import stack as cmd
+    from tests import test_cloudformation as t
+
+    cfn = t.Cfn(outputs=[{"OutputKey": "Url", "OutputValue": t.QUEUE_URL}])
+    monkeypatch.setattr(cmd, "client", lambda service, port: cfn)
+    others = t.there()
+    monkeypatch.setattr(
+        clients, "client", lambda service, port: cfn if service == "cloudformation" else others[service]
+    )
+    monkeypatch.setattr("time.sleep", lambda s: None)
+    template = tmp_path / "app.yaml"
+    template.write_text("{}")
+    deployed = run_json(runner, "stack", "deploy", str(template), "--name", "app", "--json")
+    assert deployed["stack"] == "app" and deployed["status"] == "CREATE_COMPLETE" and deployed["missing"] == 1
+    assert deployed["resources"][1] == {
+        "logical": "Files",
+        "type": "AWS::S3::Bucket",
+        "physical": "files",
+        "state": "missing",
+    }
+    assert run_json(runner, "stack", "ls", "--json") == [
+        {"name": "app", "status": "CREATE_COMPLETE", "created": "2026-12-02T09:00:00+00:00"}
+    ]
+    assert run_json(runner, "stack", "outputs", "app", "--json") == [
+        {"key": "Url", "value": t.QUEUE_URL, "description": ""}
+    ]
+    result = runner.invoke(cli, ["stack", "events", "app", "--json"])
+    first = json.loads(result.output.splitlines()[0])  # one object per line
+    assert first == {
+        "id": "e0",
+        "time": "2026-12-02T09:00:00+00:00",
+        "resource": "app",
+        "type": "AWS::CloudFormation::Stack",
+        "status": "CREATE_IN_PROGRESS",
+        "reason": "User Initiated",
+    }
+    validate("stack-events-line", first)
+
+
 def test_ses(runner, monkeypatch, running):
     from awsemu.commands import ses as cmd
     from tests import test_ses

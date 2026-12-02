@@ -12,6 +12,8 @@ awsemu seed export -o seed.yaml      # save what's there now as a seed
 
 There's a full example in [`examples/seed.yaml`](../examples/seed.yaml).
 
+There is no section for CloudFormation stacks: seeds are the recommended way to create state, and `awsemu stack deploy` checks that a template's resources are really there (see [CloudFormation](services.md#cloudformation)).
+
 ## Format
 
 ```yaml

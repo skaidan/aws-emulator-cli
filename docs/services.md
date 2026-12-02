@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -187,7 +187,7 @@ awsemu kms ls --json           # [{keyId, aliases, keySpec, keyUsage, keyState, 
 awsemu describe arn:aws:kms:us-east-1:000000000000:key/KEYID     # or …:alias/my-app
 ```
 
-Only customer-managed keys are listed: AWS-managed keys (`alias/aws/…`) and keys waiting for deletion are left out, and key material is never read. Create keys and aliases with `aws kms` or boto3, or have a [seed](seeds.md) do it (`kms_keys:`), so `alias/my-app` exists before your app starts. Keys show in `overview` (by their first alias, or their id), `ui`, `watch`, `describe` and shell completion. Checked on emulator 1.0.987: `CreateKey`, `CreateAlias`, `ListAliases`, `GetKeyPolicy`, `PutKeyPolicy` and `UpdateKeyDescription` work.
+Only customer-managed keys are listed: AWS-managed keys (`alias/aws/…`) and keys waiting for deletion are left out, and key material is never read. Create keys and aliases with `aws kms` or boto3, or have a [seed](seeds.md) do it (`kms_keys:`), so `alias/my-app` exists before your app starts. Keys show in `overview` (by their first alias, or their id), `ui`, `watch`, `describe` and shell completion. Checked on emulator 1.0.961: `CreateKey`, `CreateAlias`, `ListAliases`, `GetKeyPolicy`, `PutKeyPolicy` and `UpdateKeyDescription` work.
 
 ## SES
 
@@ -200,7 +200,7 @@ awsemu ses sent --follow       # keep showing new mail; --json gives one object 
 awsemu describe arn:aws:ses:us-east-1:000000000000:identity/noreply@example.com
 ```
 
-Identities are the part of SES the emulator handles well: create them with `aws ses verify-email-identity`, boto3 or a [seed](seeds.md) (`email_identities:`), and the emulator verifies them a few seconds later, with no email or DNS (checked on emulator 1.0.987). Both APIs see the same identities (SES and SES v2), but `ses identities` and the seed use the SES one: a domain made with SES v2's `CreateEmailIdentity` stays `Pending`. `SendEmail` and `SendRawEmail` (both APIs) work, and the emulator is as strict as AWS's sandbox: the sender **and every recipient** must be verified, except `success@simulator.amazonses.com` and the other simulator addresses. So seed the recipients too.
+Identities are the part of SES the emulator handles well: create them with `aws ses verify-email-identity`, boto3 or a [seed](seeds.md) (`email_identities:`), and the emulator verifies them a few seconds later, with no email or DNS (checked on emulator 1.0.961). Both APIs see the same identities (SES and SES v2), but `ses identities` and the seed use the SES one: a domain made with SES v2's `CreateEmailIdentity` stays `Pending`. `SendEmail` and `SendRawEmail` (both APIs) work, and the emulator is as strict as AWS's sandbox: the sender **and every recipient** must be verified, except `success@simulator.amazonses.com` and the other simulator addresses. So seed the recipients too.
 
 **Reading what was sent:** the emulator keeps no sent mail anywhere readable (no endpoint, no file; `GetSendStatistics` and `GetSendQuota` only count), so `ses sent` reads the proxy's calls log. It only shows mail sent through a proxy that logs bodies: `awsemu proxy start -d --bodies` and `awsemu exec --proxy -- …` (or the pytest plugin's proxy), and only successful `SendEmail` and `SendRawEmail` calls (templated and bulk sends aren't shown). Raw messages are read with Python's `email` module; a body over 64 KB isn't logged, so that message isn't shown. `awsemu proxy cost` counts each send as one email ($0.10 per 1,000).
 
@@ -215,7 +215,7 @@ awsemu describe arn:aws:appconfig:us-east-1:000000000000:application/APPID
 
 `get` goes through the data plane (`StartConfigurationSession` and `GetLatestConfiguration`, what the AppConfig agent and the SDKs use), so it shows what an app would receive: only a **deployed** version, and for feature flags the values without their definitions. JSON is printed formatted, other content as it is. When nothing is deployed for that environment and profile, it says so. Create applications, environments, profiles and hosted versions with `aws appconfig` or boto3, or have a [seed](seeds.md) create and deploy them (`appconfig:`).
 
-Checked on emulator 1.0.987: `CreateApplication`, `CreateEnvironment`, `CreateConfigurationProfile` (`hosted`, `AWS.Freeform` and `AWS.AppConfig.FeatureFlags`), `CreateHostedConfigurationVersion` (feature-flag content is validated and gets `_createdAt`/`_updatedAt` stamps; the same content twice gives the same version), `StartDeployment` and both data-plane calls work. The data plane answers `ResourceNotFoundException` until a deployment exists, and it accepts names as well as ids. The predefined `AppConfig.AllAtOnce` strategy exists but bakes for 10 minutes: the environment stays `DEPLOYING` and refuses another deployment until then, so seeds use their own `awsemu-all-at-once`, which completes at once. `awsemu proxy cost` prices `GetLatestConfiguration` calls ($0.20 per million requests, not the charge per configuration received).
+Checked on emulator 1.0.961: `CreateApplication`, `CreateEnvironment`, `CreateConfigurationProfile` (`hosted`, `AWS.Freeform` and `AWS.AppConfig.FeatureFlags`), `CreateHostedConfigurationVersion` (feature-flag content is validated and gets `_createdAt`/`_updatedAt` stamps; the same content twice gives the same version), `StartDeployment` and both data-plane calls work. The data plane answers `ResourceNotFoundException` until a deployment exists, and it accepts names as well as ids. The predefined `AppConfig.AllAtOnce` strategy exists but bakes for 10 minutes: the environment stays `DEPLOYING` and refuses another deployment until then, so seeds use their own `awsemu-all-at-once`, which completes at once. `awsemu proxy cost` prices `GetLatestConfiguration` calls ($0.20 per million requests, not the charge per configuration received).
 
 ## SSM Parameter Store
 
@@ -262,7 +262,7 @@ awsemu describe arn:aws:scheduler:us-east-1:000000000000:schedule/default/nightl
 awsemu describe arn:aws:pipes:us-east-1:000000000000:pipe/orders-to-fn
 ```
 
-These are listings only: create schedules and pipes with `aws scheduler` / `aws pipes`, boto3, or `schedules:` and `pipes:` in a [seed](seeds.md) (the seed takes care of the role they need). On emulator 1.0.987 schedules and pipes are stored and listed, and a pipe from an SQS queue to an SQS queue does move messages, but a `rate(...)` or `at(...)` schedule did not fire when tried. Scheduler also needs a role that trusts `scheduler.amazonaws.com`; awsemu makes `awsemu-scheduler-role` (and `awsemu-pipes-role` for pipes). A REST API stage named `v1` makes the emulator unable to route Pipes calls (the paths clash); use another stage name.
+These are listings only: create schedules and pipes with `aws scheduler` / `aws pipes`, boto3, or `schedules:` and `pipes:` in a [seed](seeds.md) (the seed takes care of the role they need). On emulator 1.0.961 schedules and pipes are stored and listed, and a pipe from an SQS queue to an SQS queue does move messages, but a `rate(...)` or `at(...)` schedule did not fire when tried. Scheduler also needs a role that trusts `scheduler.amazonaws.com`; awsemu makes `awsemu-scheduler-role` (and `awsemu-pipes-role` for pipes). A REST API stage named `v1` makes the emulator unable to route Pipes calls (the paths clash); use another stage name.
 
 ## Kinesis
 
@@ -292,7 +292,7 @@ awsemu describe arn:aws:firehose:us-east-1:000000000000:deliverystream/clicks
 
 Delivery streams are created from a [seed](seeds.md) (`delivery_streams:`: an S3 destination, and optionally a Kinesis stream as the source) or with boto3 and the AWS CLI. Firehose doesn't add a newline between records, so `put --file` ends each line with one and S3 objects keep one record per line; `put DATA` sends `DATA` as is. A delivery stream that reads a Kinesis stream takes no `put` (Firehose refuses it: put records in the Kinesis stream). `put` exits with 1 when some records failed and says which. `awsemu proxy cost` counts the bytes put in 5 KB steps ($0.029 per GB; a batch is counted by its request bytes, so it errs high).
 
-What the emulator does (checked on emulator 1.0.987): `CreateDeliveryStream` needs the bucket to exist and a role that exists and trusts `firehose.amazonaws.com` (a seed creates `awsemu-firehose-role`; for a Kinesis source the role must also be allowed to read the stream, which it does by an inline policy), and the stream is `ACTIVE` after about three seconds. `PutRecord`, `PutRecordBatch`, `UpdateDestination` and `ListDeliveryStreams` work, and HTTP endpoint and Redshift destinations are accepted. The emulator **doesn't deliver records to S3**: nothing had landed in the bucket 200 seconds after putting records in a stream with a 60-second buffer, so use `put` to test that your code sends, not that the objects arrive.
+What the emulator does (checked on emulator 1.0.961): `CreateDeliveryStream` needs the bucket to exist and a role that exists and trusts `firehose.amazonaws.com` (a seed creates `awsemu-firehose-role`; for a Kinesis source the role must also be allowed to read the stream, which it does by an inline policy), and the stream is `ACTIVE` after about three seconds. `PutRecord`, `PutRecordBatch`, `UpdateDestination` and `ListDeliveryStreams` work, and HTTP endpoint and Redshift destinations are accepted. The emulator **doesn't deliver records to S3**: nothing had landed in the bucket 200 seconds after putting records in a stream with a 60-second buffer, so use `put` to test that your code sends, not that the objects arrive.
 
 ## CloudWatch Logs
 
@@ -390,6 +390,40 @@ awsemu sfn rm greeter --yes
 
 If the execution fails, `start` shows the error and its cause (or looks them up in the history) and exits with code 1. The definition can be a file or inline JSON; it's validated before being sent.
 
+## CloudFormation
+
+Seeds are still the recommended way to create state: this is the least complete part of the emulator (18.9% of its single-service tests pass, and its issue list has several "the stack reports completion but provisions nothing" cases). So `stack deploy` doesn't trust the stack's status: when it finishes, it looks for each resource in its own service.
+
+```bash
+awsemu stack deploy template.yaml                       # stack "template"; YAML or JSON
+awsemu stack deploy template.yaml --name app --param Env=dev --param Size=2
+awsemu stack ls                                         # stack, status, created
+awsemu stack events app                                 # oldest first
+awsemu stack events app --follow                        # waits until the operation in progress ends
+awsemu stack outputs app                                # key, value, description
+awsemu stack rm app --yes
+awsemu describe arn:aws:cloudformation:us-east-1:000000000000:stack/app/ID
+```
+
+`deploy` creates a change set (a new stack, or an update of the one that exists), executes it, prints the events as they happen and then a table of the resources: `exists`, `missing` (the stack lists it and its service doesn't have it), `known gap` (a type the emulator is known not to create, see below) or `not checked` (a type awsemu doesn't know how to look up, such as a security group). It exits 1 if the stack fails or a resource is `missing`, and `--json` prints `{stack, status, changed, ok, missing, resources, reason}`.
+
+- Capabilities `CAPABILITY_IAM`, `CAPABILITY_NAMED_IAM` and `CAPABILITY_AUTO_EXPAND` are always on: it's local.
+- When nothing changed, it says so and executes nothing (the resources are still checked).
+- A stack in `ROLLBACK_COMPLETE` can't be updated, so `deploy` deletes it first (it holds nothing); a stack still in progress is refused.
+- Parameters you don't pass with `--param` take the template's defaults, also on an update.
+- It waits up to 10 minutes. `rm` waits for the delete.
+- Looked up: SQS queues, SNS topics, S3 buckets, DynamoDB tables, Lambda functions, IAM roles, SSM parameters, Secrets Manager secrets, Kinesis streams, EventBridge rules and archives, Step Functions state machines, log groups, KMS keys and CloudTrail trails.
+
+What the emulator does (measured on emulator 1.0.961, about 90 resource types deployed on their own and then asked of their service). A resource that fails (a bad property, a missing role) rolls the stack back with the real reason, so that isn't the problem; the stack that says `CREATE_COMPLETE` without the resource is:
+
+| Types | Stack status | Found in its service |
+| --- | --- | --- |
+| SQS queue, SNS topic, S3 bucket, DynamoDB table and global table, Lambda function (**inline `ZipFile` code**), IAM role and managed policy, SSM parameter, Secrets Manager secret, Kinesis stream, EventBridge rule and schedule group, Step Functions state machine and activity, log group, KMS key, CloudWatch alarm and dashboard, API Gateway REST and HTTP APIs, Cognito user pool, SES configuration set and email identity, AppConfig application, ECS cluster, ECR repository, Route 53 hosted zone, Glue database, Athena workgroup, EFS file system, ELBv2 target group, X-Ray group and sampling rule, CodePipeline pipeline, MSK configuration, S3 Tables bucket | `CREATE_COMPLETE` | yes |
+| `AWS::SES::Template`, `AWS::CloudTrail::Trail`, `AWS::CloudTrail::EventDataStore`, `AWS::Events::Archive`, `AWS::Kinesis::StreamConsumer`, `AWS::Lambda::Url` | `CREATE_COMPLETE` | **no** (the `KNOWN_MISSING` list in `awsemu/services/cloudformation.py`) |
+| SNS subscription, S3 bucket policy, Lambda permission, event bus, metric filter, SSM document, EC2 VPC, security group and EIP, OpenSearch domain, ElastiCache cluster, WAFv2 web ACL, Batch environment, Backup vault, SAM functions | `CREATE_COMPLETE` | not looked up |
+
+Other behaviour: `CreateChangeSet` with no changes answers `FAILED` with "The submitted information didn't contain changes" (what `deploy` reads as "no changes"); parameters, `Fn::Sub`, `Ref`, `Fn::GetAtt`, conditions, mappings, exports and `Fn::ImportValue` work; the first event of a new stack is `REVIEW_IN_PROGRESS`; `DescribeStacks` by name fails once the stack is deleted. Some types the emulator's issue list says are never provisioned (X-Ray, CodePipeline, MSK configurations, ELBv2 target groups) work on this release, so measure again with yours before trusting the list: `awsemu check` warns about the six types above in your templates.
+
 ## Any resource by its ARN
 
 ```bash
@@ -399,7 +433,7 @@ awsemu describe arn:aws:s3:::photos/cat.jpg
 awsemu describe arn:aws:states:us-east-1:000000000000:execution:greeter:awsemu-1a2b3c
 ```
 
-Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), Firehose (delivery streams), AppConfig (applications, environments and profiles), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
+Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), Firehose (delivery streams), CloudFormation (stacks), AppConfig (applications, environments and profiles), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
 
 ## Any operation: `awsemu call`
 
