@@ -39,8 +39,13 @@ class FakeAppConfig:
                 {"VersionNumber": v["VersionNumber"]} for v in self.versions if v["profile"] == ConfigurationProfileId
             ],
             "list_deployment_strategies": lambda **kw: self.strategies,
-            "list_deployments": lambda ApplicationId, EnvironmentId: [
-                d for d in self.deps if d["EnvironmentId"] == EnvironmentId
+            "list_deployments": lambda ApplicationId, EnvironmentId: [  # AWS's summaries: no profile id
+                {
+                    **{k: v for k, v in d.items() if k != "ConfigurationProfileId"},
+                    "ConfigurationName": next(p["Name"] for p in self.profs if p["Id"] == d["ConfigurationProfileId"]),
+                }
+                for d in self.deps
+                if d["EnvironmentId"] == EnvironmentId
             ],
         }[op]
         return FakePaginator(lambda **kw: {"Items": items(**kw)})

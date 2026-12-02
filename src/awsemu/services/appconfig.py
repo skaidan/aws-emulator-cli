@@ -160,12 +160,13 @@ def _strategy(c: Any) -> str:
     return str(made["Id"])
 
 
-def _deployed(c: Any, app_id: str, env_id: str, prof_id: str) -> str | None:
+def _deployed(c: Any, app_id: str, env_id: str, profile: str) -> str | None:
     """The version of the profile the environment's newest deployment (not rolled back) has."""
+    # ListDeployments' summaries name the profile (ConfigurationName); they carry no profile id.
     found = [
         d
         for d in pages(c, "list_deployments", "Items", ApplicationId=app_id, EnvironmentId=env_id)
-        if d["ConfigurationProfileId"] == prof_id and d["State"] != "ROLLED_BACK"
+        if d.get("ConfigurationName") == profile and d["State"] != "ROLLED_BACK"
     ]
     return str(max(found, key=lambda d: d["DeploymentNumber"])["ConfigurationVersion"]) if found else None
 
@@ -224,7 +225,7 @@ def _apply_profile(
     if latest:
         done = []
         for env, env_id in envs.items():
-            if _deployed(c, app_id, env_id, prof_id) != str(latest["number"]):
+            if _deployed(c, app_id, env_id, p["name"]) != str(latest["number"]):
                 _deploy(c, app_id, env_id, prof_id, latest["number"], strategy())
                 done.append(env)
         if done:
