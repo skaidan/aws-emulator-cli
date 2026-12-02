@@ -198,6 +198,18 @@ def _kms_key() -> type:
     return KeyOut
 
 
+def _appconfig_app() -> type:
+    from .services.appconfig import AppOut
+
+    return AppOut
+
+
+def _appconfig_get() -> type:
+    from .services.appconfig import ConfigOut
+
+    return ConfigOut
+
+
 def _ses_identity() -> type:
     from .services.ses import IdentityOut
 
@@ -374,6 +386,8 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "cognito-token": from_type(_cognito_token()),
     "cognito-credentials": from_type(_cognito_credentials()),
     "kms-ls": array(from_type(_kms_key())),
+    "appconfig-ls": array(from_type(_appconfig_app())),
+    "appconfig-get": from_type(_appconfig_get()),
     "ses-identities": array(from_type(_ses_identity())),
     "ses-sent": array(from_type(_ses_sent())),
     "ses-sent-line": from_type(_ses_sent()),
@@ -417,6 +431,8 @@ COMMANDS: dict[str, str] = {
     "cognito-token": "awsemu cognito token POOL USER --json",
     "cognito-credentials": "awsemu cognito credentials POOL USER --json",
     "kms-ls": "awsemu kms ls --json",
+    "appconfig-ls": "awsemu appconfig ls --json",
+    "appconfig-get": "awsemu appconfig get APP ENV PROFILE --json",
     "ses-identities": "awsemu ses identities --json",
     "ses-sent": "awsemu ses sent --json",
     "ses-sent-line": "awsemu ses sent --follow --json (each line)",

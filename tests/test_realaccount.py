@@ -1,5 +1,6 @@
 """Reading a real account: the read-only guard, and seed import (with fake clients)."""
 
+import io
 import pytest
 
 from awsemu import realaccount as ra
@@ -142,6 +143,20 @@ def test_import_reads_configuration_not_data():
         ),
         "scheduler": FakeClient(list_schedules=[{"Schedules": []}]),
         "pipes": FakeClient(list_pipes=[{"Pipes": []}]),
+        "appconfig": FakeClient(
+            list_applications=[{"Items": [{"Id": "a1", "Name": "shop"}]}],
+            list_environments=[{"Items": [{"Name": "prod"}]}],
+            list_configuration_profiles=[
+                {
+                    "Items": [
+                        {"Id": "p1", "Name": "flags", "LocationUri": "hosted", "Type": "AWS.Freeform"},
+                        {"Id": "p2", "Name": "remote", "LocationUri": "s3://b/k", "Type": "AWS.Freeform"},
+                    ]
+                }
+            ],
+            list_hosted_configuration_versions=[{"Items": [{"VersionNumber": 1}]}],
+            get_hosted_configuration_version={"Content": io.BytesIO(b'{"a": 1}'), "ContentType": "application/json"},
+        ),
         "ses": FakeClient(list_identities=[{"Identities": ["a@example.com"]}]),
         "kms": FakeClient(
             list_keys=[{"Keys": [{"KeyId": "k1"}, {"KeyId": "k2"}]}],
@@ -167,6 +182,11 @@ def test_import_reads_configuration_not_data():
     ]
     assert any("left out target sqs:elsewhere" in n for n in notes)
     assert data["kms_keys"] == [{"aliases": ["alias/app"], "description": "d"}]
+    assert data["appconfig"] == [
+        {"name": "shop", "environments": ["prod"], "profiles": [{"name": "flags", "content": {"a": 1}}]}
+    ]
+    assert any("1 AppConfig profile(s) copied with their content" in n for n in notes)
+    assert any("shop/remote" in n for n in notes)
     assert data["email_identities"] == [{"name": "a@example.com"}]
     assert any("1 KMS key(s)" in n for n in notes) and any("without an alias" in n for n in notes)
     ops = [op for c in clients.values() for op, _ in c.calls]

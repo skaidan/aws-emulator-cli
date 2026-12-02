@@ -79,6 +79,19 @@ pipes:
 email_identities:
   - {name: noreply@shop.example.com}   # a domain works too: shop.example.com
 
+appconfig:
+  - name: shop
+    environments: [dev, prod]
+    profiles:
+      # Read what the app would see:  awsemu appconfig get shop dev features
+      - name: features
+        type: AWS.AppConfig.FeatureFlags
+        content:
+          version: "1"
+          flags: {dark-mode: {name: dark-mode}}
+          values: {dark-mode: {enabled: true}}
+      - {name: motd, content: "Welcome to the shop"}   # text; a mapping is sent as JSON
+
 apis:
   # Imported definition (YAML or JSON), deployed to the 'dev' stage:  awsemu api invoke shop-api GET /health
   - {name: shop-api, openapi: ./api/shop.yaml, type: rest}

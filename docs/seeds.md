@@ -1,6 +1,6 @@
 # Seeds: reproducible starting data
 
-The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users, KMS keys with their aliases, SES identities, EventBridge Scheduler schedules and Pipes) so you can recreate it with one command.
+The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users, KMS keys with their aliases, SES identities, AppConfig applications with their hosted configuration, EventBridge Scheduler schedules and Pipes) so you can recreate it with one command.
 
 ```bash
 awsemu seed apply seed.yaml          # apply to an emulator that's already running
@@ -130,6 +130,19 @@ email_identities:
   - {name: noreply@example.com}   # an email address (has an @) ...
   - {name: example.com}           # ... or a domain (has a dot)
 
+appconfig:
+  - name: shop
+    description: The shop          # optional
+    environments: [dev, prod]      # created if missing
+    profiles:
+      - name: features
+        type: AWS.AppConfig.FeatureFlags   # optional; AWS.Freeform (default) or this one
+        content:                   # a mapping is sent as JSON, text as text/plain
+          version: "1"
+          flags: {dark-mode: {name: dark-mode}}
+          values: {dark-mode: {enabled: true}}
+      - {name: motd, content: "Welcome", content_type: text/plain}   # content_type is optional
+
 schedules:
   - name: nightly
     group: default             # optional; the group is created if missing
@@ -159,6 +172,8 @@ pipes:
 
 `email_identities` match by name: a missing one is created (`verify_email_identity` or `verify_domain_identity`, so the SES v2 API sees it too) and reports `created`, an existing one `unchanged`; nothing is deleted. The emulator verifies identities created this way a few seconds later, without an email or DNS, so mail can be sent from them (and to them: the emulator checks recipients too, except `*@simulator.amazonses.com`). `seed export` (and `snapshot save`) and `seed import` write the names; the status isn't part of a seed.
 
+`appconfig` entries match by application name, then environment and profile names; profiles are always hosted. For each profile awsemu creates what's missing, adds a hosted version only when the content or content type differs from the latest one (JSON is compared as data, and the timestamps the service adds to feature flags are ignored), and makes sure every environment listed has that latest version deployed. It reports `created`, `updated` (`version 2, deployed to dev, prod`) or `unchanged` per profile (`APP/PROFILE`), or per application when it has no profiles. The emulator serves a configuration only after a deployment, and the predefined `AppConfig.AllAtOnce` strategy bakes for ten minutes, during which the environment takes no other deployment; so awsemu creates its own strategy, `awsemu-all-at-once` (no duration, no bake time), and waits up to 30 s for each deployment. A profile without `content` keeps its latest version (and deploys it where it isn't). Nothing is deleted, and an environment that's busy with a deployment of yours makes the profile fail. Read the result with `awsemu appconfig get APP ENV PROFILE`.
+
 Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) are relative to the seed file.
 
 ### Fields
@@ -183,6 +198,8 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `user_pools` | `name`, `clients` (names), `users`, `identity_pool` | `name` |
 | `kms_keys` | `aliases`, `description`, `key_spec`, `key_usage`, `policy` | `aliases` (not empty) |
 | `email_identities` | `name` (an email address or a domain) | `name` |
+| `appconfig` | `name`, `description`, `environments`, `profiles` | `name` |
+| `appconfig[].profiles` | `name`, `type` (`AWS.Freeform`, `AWS.AppConfig.FeatureFlags`), `content` (mapping or text), `content_type` | `name` |
 | `schedules` | `name`, `group`, `expression`, `timezone`, `enabled`, `description`, `target`, `input`, `role` | `name`, `expression`, `target` |
 | `schedules[].target` | one of `queue`, `function`, `topic` or `arn` | one of the four |
 | `pipes` | `name`, `source`, `target`, `filter`, `enabled`, `description`, `role` | `name`, `source`, `target` |
@@ -245,7 +262,7 @@ parameter  /app/host      updated
 
 If a resource fails, `apply` carries on with the rest, marks it as `failed` with the reason and exits with code 1.
 
-The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, SES identities, functions, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
+The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, SES identities, AppConfig, functions, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
 
 ## Export
 
@@ -293,6 +310,7 @@ awsemu seed apply seed.yaml
 | `user_pools` | — | everything: users are personal data and passwords can't be read |
 | `kms_keys` | aliases, descriptions, key specs and usages, policies (when not the default) | key material: local keys are new; keys without an alias (noted) |
 | `email_identities` | the names (read-only: `ListIdentities`, `GetIdentityVerificationAttributes`) | nothing: locally they verify themselves |
+| `appconfig` | applications, environments and hosted profiles, **with their content** (the latest version; feature flags without timestamps) | profiles whose configuration isn't hosted (S3, SSM, noted); older versions, deployments |
 | `schedules`, `pipes` | those whose target (and source) was imported too | the others (noted); roles |
 
 How it's kept read-only and away from the wrong account:

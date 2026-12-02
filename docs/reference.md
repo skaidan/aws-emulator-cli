@@ -8,6 +8,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 
 
 - [`api`](#awsemu-api) — API Gateway: REST, HTTP and WebSocket APIs.
+- [`appconfig`](#awsemu-appconfig) — AppConfig: applications, environments and profiles, and what the app would read.
 - [`aws`](#awsemu-aws) — Run the AWS CLI against the emulator: 'awsemu aws s3 ls'.
 - [`call`](#awsemu-call) — Call any operation of any service, and print the response as JSON.
 - [`check`](#awsemu-check) — Find the AWS operations your project uses and the known emulator differences for them.
@@ -101,6 +102,37 @@ List an API's routes and what each one calls (API is its id or name).
 
 ```
 awsemu api routes [OPTIONS] API
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+## `awsemu appconfig`
+
+AppConfig: applications, environments and profiles, and what the app would read.
+
+### `awsemu appconfig get`
+
+Print the configuration the app would receive for APP, ENV and PROFILE.
+
+It's read through the data plane (what the AppConfig agent or SDK reads), so only a deployed version
+shows: a seed deploys the hosted profiles it lists. JSON content is printed formatted.
+
+```
+awsemu appconfig get [OPTIONS] APP ENV PROFILE
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu appconfig ls`
+
+List applications with their environments and profiles.
+
+```
+awsemu appconfig ls [OPTIONS]
 ```
 
 | Option | Description |
@@ -1153,7 +1185,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|ssm|kinesis|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -1582,7 +1614,7 @@ awsemu seed export [OPTIONS]
 | `-o, --output FILE` | Write to this file (default: stdout). |
 | `--objects-dir DIRECTORY` | Save binary or large S3 objects, and Lambda functions' code, here (referenced from the seed). |
 | `--no-secrets` | Leave out secrets and SecureString parameters. |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|email_identities|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
 
 ### `awsemu seed import`
 
@@ -1607,7 +1639,7 @@ awsemu seed import [OPTIONS]
 | `--profile NAME` | The AWS profile to read with (required: the default credentials are never used).  [required] |
 | `--region REGION` | Region to read (default: the profile's). |
 | `-o, --output FILE` | Write to this file (default: stdout). |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|email_identities|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
 | `--yes` | Don't ask before reading the account. |
 
 ### `awsemu seed validate`
@@ -2155,7 +2187,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: dynamodb, events, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, dynamodb, events, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |

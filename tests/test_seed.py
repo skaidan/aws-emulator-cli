@@ -240,6 +240,7 @@ def test_example_seed_is_valid():
         "apis": 1,
         "kms_keys": 1,
         "email_identities": 1,
+        "appconfig": 1,
         "schedules": 1,
         "pipes": 1,
     }

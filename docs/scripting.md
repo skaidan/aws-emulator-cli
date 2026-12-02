@@ -55,7 +55,7 @@ awsemu seed validate seed.yaml; [ $? -eq 2 ] && echo "fix the seed"
 Every `--json` output has a **JSON Schema** in [`docs/schemas/`](schemas/README.md), and the tests validate real outputs against them, so scripts can check what they read.
 
 - `--json` prints one JSON document to standard output (`kinesis read --json` and `cwlogs tail --json` print one object per line, see below). Warnings and errors go to standard error.
-- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `events schedules`, `events pipes`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls`, `ses identities` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
+- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `events schedules`, `events pipes`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls`, `ses identities`, `appconfig ls`, `appconfig get` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
 - **AWS resources passed through** keep AWS's own field names (`PascalCase` or `camelCase`, as the AWS API returns them): buckets, objects, messages, functions, state machines, executions, rules, buses, subscriptions, secrets, parameters, streams.
 - Dates are ISO 8601 strings (`2026-11-16T12:00:00+00:00`). Numbers stored by DynamoDB come out as JSON numbers; binary data as base64.
 - `null` means "not known" or "doesn't apply" (for example `pid` when awsemu didn't start the emulator).
@@ -336,6 +336,20 @@ Every schedule of every group (or of `--group`); `target` is the target's ARN.
 ```
 
 `state` is the pipe's current state (`CREATING`, `RUNNING`, `STOPPED`...).
+
+### `awsemu appconfig ls --json`
+
+```json
+[{"name": "shop", "environments": ["dev", "prod"], "profiles": ["features", "motd"]}]
+```
+
+### `awsemu appconfig get APP ENV PROFILE --json`
+
+```json
+{"application": "shop", "environment": "dev", "profile": "motd", "contentType": "application/json", "content": {"theme": "dark"}}
+```
+
+`content` is what the app receives: parsed when `contentType` is JSON, text otherwise. Without `--json` the content is printed as it is (JSON formatted). It fails (exit 1) when nothing is deployed for that environment and profile.
 
 ### `awsemu ses identities --json`
 

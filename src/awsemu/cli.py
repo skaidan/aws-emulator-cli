@@ -50,6 +50,7 @@ LAZY_COMMANDS: dict[str, str] = {
     "ssm": "secrets:ssm",
     "kms": "kms:kms",
     "ses": "ses:ses",
+    "appconfig": "appconfig:appconfig",
     "events": "events:events",
     "kinesis": "kinesis:kinesis",
     "cwlogs": "cwlogs:cwlogs",

@@ -48,6 +48,8 @@ def schema_for(args: tuple) -> str | None:
         "cognito token": "cognito-token",
         "cognito pool": "cognito-pool-create",
         "kms ls": "kms-ls",
+        "appconfig ls": "appconfig-ls",
+        "appconfig get": "appconfig-get",
         "ses identities": "ses-identities",
         "ses sent": "ses-sent",
         "events schedules": "events-schedules",
