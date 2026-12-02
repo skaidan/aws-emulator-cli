@@ -27,6 +27,7 @@ APPLY_ORDER = (
     "parameters",
     "kms_keys",
     "repositories",
+    "glue_databases",
     "email_identities",
     "appconfig",
     "user_pools",

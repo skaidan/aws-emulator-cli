@@ -16,6 +16,12 @@ buckets:
         json: {new_checkout: true, max_items: 50}
       - key: site/                 # a whole local folder
         from: ./site
+      - key: reports/orders/orders.csv   # what the Glue table 'shop.orders' below reads
+        content: |
+          id,customer,total
+          1,ann,12.5
+          2,bob,30
+          3,ann,7.25
 
 queues:
   - name: orders-dlq
@@ -72,6 +78,18 @@ repositories:
           selection: {tagStatus: any, countType: imageCountMoreThan, countNumber: 10}
           action: {type: expire}
   - {name: shop/web, tag_mutability: IMMUTABLE}
+
+glue_databases:
+  # The catalog Athena reads (tables over S3 objects; format is csv, json or parquet). Try:
+  #   awsemu athena query "SELECT customer, sum(total) AS spent FROM orders GROUP BY customer" --database shop
+  - name: shop
+    description: Shop reports
+    tables:
+      - name: orders
+        location: s3://shop-assets/reports/orders/
+        format: csv
+        header: true
+        columns: {id: int, customer: string, total: double}
 
 delivery_streams:
   # Firehose writes what you put to the bucket after the buffer time:  awsemu firehose put shop-events '{"page": "/"}'

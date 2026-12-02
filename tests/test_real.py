@@ -1734,3 +1734,92 @@ def test_stack_deploy_verify_update_outputs_events_and_rm(emu, tmp_path):
     run(emu, "stack", "rm", "real-stack", "--yes")
     assert json.loads(run(emu, "stack", "ls", "--json").output) == []
     assert run(emu, "stack", "outputs", "real-stack", ok=False).exit_code == 2
+
+
+def test_glue_tables_in_a_seed_and_athena_queries_over_them(emu, tmp_path):
+    """Two Glue tables (csv, json) over seeded objects -> glue ls -> athena queries -> update -> export round trip."""
+    seed = tmp_path / "glue.yaml"
+    text = (
+        "version: 1\n"
+        "buckets:\n"
+        "  - name: real-lake\n"
+        "    objects:\n"
+        "      - key: clicks/a.csv\n"
+        "        content: |\n"
+        "          id,name,amount\n"
+        "          1,ann,2.5\n"
+        "          2,bob,3.5\n"
+        "          3,ann,4\n"
+        "      - key: events/e.json\n"
+        "        content: |\n"
+        '          {"id": 1, "kind": "x"}\n'
+        '          {"id": 2, "kind": "y"}\n'
+        '          {"id": 3, "kind": "x"}\n'
+        "glue_databases:\n"
+        "  - name: real_analytics\n"
+        "    description: Real analytics\n"
+        "    tables:\n"
+        "      - {name: clicks, location: 's3://real-lake/clicks/', format: csv, header: true,"
+        " columns: {id: int, name: string, amount: double}}\n"
+        "      - {name: events, location: 's3://real-lake/events/', format: json, columns: {id: int, kind: string}}\n"
+    )
+    seed.write_text(text)
+    assert run(emu, "seed", "apply", str(seed)).output.count("created") >= 3
+    found = {
+        (t["table"]): t
+        for t in json.loads(run(emu, "glue", "ls", "--json").output)
+        if t["database"] == "real_analytics"
+    }
+    assert (found["clicks"]["format"], found["clicks"]["columns"]) == ("csv", 3)
+    assert (found["events"]["format"], found["events"]["location"]) == ("json", "s3://real-lake/events/")
+    assert "real_analytics" in run(emu, "glue", "ls").output
+    assert "real_analytics" in json.loads(run(emu, "overview", "--json").output)["glue"]["items"]
+    assert "primary" in json.loads(run(emu, "overview", "--json").output)["athena"]["items"]
+    arn = f"arn:aws:glue:us-east-1:{ACCOUNT_ID}:database/real_analytics"
+    assert {t["Name"] for t in json.loads(run(emu, "describe", arn).output)["Tables"]} == {"clicks", "events"}
+
+    def query(sql, *more):
+        return json.loads(run(emu, "athena", "query", sql, "--database", "real_analytics", "--json", *more).output)
+
+    constant = json.loads(run(emu, "athena", "query", "SELECT 1 AS n, 'a' AS s", "--json").output)
+    assert constant["rows"] == [{"n": "1", "s": "a"}] and constant["state"] == "SUCCEEDED"
+    assert [c["type"] for c in constant["columns"]] == ["integer", "varchar"]
+    everything = query("SELECT * FROM clicks ORDER BY id")
+    assert everything["rows"] == [  # the header line of the CSV is skipped
+        {"id": "1", "name": "ann", "amount": "2.5"},
+        {"id": "2", "name": "bob", "amount": "3.5"},
+        {"id": "3", "name": "ann", "amount": "4.0"},
+    ]
+    assert everything["scanned_bytes"] > 0 and everything["output_location"].endswith(".csv")
+    assert query("SELECT count(*) AS c FROM events WHERE kind = 'x'")["rows"] == [{"c": "2"}]
+    grouped = query("SELECT name, count(*) AS c, sum(amount) AS s FROM clicks GROUP BY name ORDER BY name")
+    assert grouped["rows"] == [{"name": "ann", "c": "2", "s": "6.5"}, {"name": "bob", "c": "1", "s": "3.5"}]
+    # the same query written with the database in the name, as CSV and as a table
+    csv_out = run(emu, "athena", "query", "SELECT id FROM real_analytics.events ORDER BY id", "--csv").output
+    assert csv_out.splitlines() == ["id", "1", "2", "3"]
+    assert "ann" in run(emu, "athena", "query", "SELECT * FROM clicks", "--database", "real_analytics").output
+    # a query that fails at run time, and one that fails at once
+    failed = run(emu, "athena", "query", "SELECT * FROM real_analytics.nope", ok=False)
+    assert failed.exit_code == 1 and "TABLE_NOT_FOUND" in failed.output
+    assert run(emu, "athena", "query", "SELEKT 1", ok=False).exit_code == 1
+
+    def results():  # what the seed did to each Glue database and table (the bucket's objects always say 'updated')
+        out = run(emu, "seed", "apply", str(seed)).output
+        return [line.split()[-1] for line in out.splitlines() if line.startswith("glue ")]
+
+    assert results() == ["unchanged"] * 3
+    seed.write_text(
+        text.replace("amount: double}", "amount: double, extra: string}").replace("Real analytics", "Changed")
+    )
+    assert results() == ["updated", "updated", "unchanged"]  # the database and clicks
+    assert results() == ["unchanged"] * 3
+    assert query("SELECT * FROM clicks WHERE id = 1")["columns"][-1]["name"] == "extra"
+
+    saved = tmp_path / "saved.yaml"
+    run(emu, "seed", "export", "-o", str(saved), "-s", "glue_databases")
+    exported = saved.read_text()
+    assert "real_analytics" in exported and "header: true" in exported and "s3://real-lake/events/" in exported
+    run(emu, "seed", "validate", str(saved))
+    seed.write_text(saved.read_text())
+    after = results()  # the export holds every Glue database on the shared emulator (other tests seed some too)
+    assert len(after) >= 3 and set(after) == {"unchanged"}

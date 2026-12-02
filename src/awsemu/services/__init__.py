@@ -101,6 +101,8 @@ ORDER = (
     "cloudformation",
     "ecr",
     "ecs",
+    "glue",
+    "athena",
 )
 
 _REGISTRY: dict[str, Service] | None = None

@@ -9,12 +9,15 @@ from __future__ import annotations
 
 import configparser
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
 from . import _meta
 from .envvars import AUTH_OFF_KEYS as _AUTH_OFF_KEYS  # used with --auth off
 from .paths import REGION, InstanceFiles
 from .runtime import RuntimeErrorWithHint
+
+MODELS = Path(__file__).parent / "models"  # service models that override botocore's for emulator clients
 
 
 def read_credentials(port: int) -> tuple[str, str]:
@@ -47,7 +50,11 @@ def _session_for(key: str, secret: str) -> Any:
         raise RuntimeErrorWithHint(
             "boto3 is not installed.", f"pip install boto3  (or: {_meta.install_hint()})"
         ) from exc
-    return boto3.session.Session(aws_access_key_id=key, aws_secret_access_key=secret, region_name=REGION)
+    session = boto3.session.Session(aws_access_key_id=key, aws_secret_access_key=secret, region_name=REGION)
+    # shortcut: botocore 1.44.18 speaks rest-json to Athena and the emulator (1.0.1024) only json,
+    # so emulator clients load the json model shipped in awsemu/models; drop it when the emulator takes rest-json.
+    session._session.get_component("data_loader").search_paths.insert(0, str(MODELS))
+    return session
 
 
 def _session(port: int) -> Any:

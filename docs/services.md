@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -452,6 +452,36 @@ awsemu describe arn:aws:ecs:us-east-1:000000000000:cluster/dev
 `ecs ls` only reads: clusters, task definitions and services belong in your infrastructure code (Terraform, CDK, CloudFormation with [`awsemu stack deploy`](#cloudformation)), so there is no `clusters:` seed section. Each service shows its status, desired, running and pending counts and its task definition (`family:revision`); `tasks` in the JSON is filled only with `--cluster` (task id, task definition, last status, desired status and group).
 
 What the emulator does (checked on emulator 1.0.961): clusters, task definitions and services are stored and listed (`ListClusters`, `DescribeClusters`, `ListServices`, `DescribeServices`, `ListTasks`, `DescribeTasks`, `ListTaskDefinitions`). It **doesn't run containers**: no task ever reached `RUNNING` (they stay `PROVISIONING` and then `PENDING`, with `runningCount` 0, and `docker ps` shows nothing new); a service with `desiredCount` 1 just shows one pending task. `RunTask` on an EC2 cluster fails with `No Container Instances were found in your cluster`; a Fargate task or service needs a subnet that exists (take one from `ec2 describe-subnets`). Use it to test that your infrastructure code creates the cluster, task definition and service you expect, not that the containers run.
+
+## Glue
+
+```bash
+awsemu glue ls                                      # database, table, format, location, columns
+awsemu glue ls --json                               # [{database, table, format, location, columns, partitions}]
+awsemu describe arn:aws:glue:us-east-1:000000000000:database/shop      # the database with its tables and columns
+awsemu describe arn:aws:glue:us-east-1:000000000000:table/shop/orders  # one table
+```
+
+Databases and tables come from a [seed](seeds.md) (`glue_databases:`: tables over S3 objects as `csv`, `json` or `parquet`, with columns and partition keys; never data) or from boto3, the AWS CLI and Terraform. `glue ls` shows a table made another way with the format `other`.
+
+What the emulator does (checked on emulator 1.0.961): `CreateDatabase`, `GetDatabases`, `CreateTable` (the storage descriptor with columns, location, input and output format and SerDe), `GetTables`, `UpdateTable` and the partition calls (`CreatePartition`, `BatchCreatePartition`, `GetPartitions`) work and keep what they are given; an existing `default` database is always there; errors are `AlreadyExistsException` and `EntityNotFoundException`. The catalog is what Athena reads.
+
+## Athena
+
+```bash
+awsemu athena query "SELECT 1 AS n, 'a' AS s"                                  # a table
+awsemu athena query "SELECT customer, sum(total) AS spent FROM orders GROUP BY customer" --database shop
+awsemu athena query "SELECT * FROM shop.orders" --csv > orders.csv              # plain CSV on stdout
+awsemu athena query "SELECT * FROM shop.orders" --json                          # {query_id, state, scanned_bytes, output_location, columns, rows}
+awsemu athena query --file report.sql --database shop                           # SQL from a file ('-' = stdin)
+awsemu describe arn:aws:athena:us-east-1:000000000000:workgroup/primary
+```
+
+`query` starts the statement, waits for it (`--timeout`, 60 s) and prints the result. A failed query exits 1 with Athena's reason (`TABLE_NOT_FOUND: ...`) and its id. Results are written, as Athena does, to the workgroup's output location, or to `--output s3://...`; when neither is set awsemu uses `s3://awsemu-athena-results/` (the emulator creates the bucket on the first query, so it shows up in `s3 ls`). The tables are the Glue ones: see [`glue_databases:` in seeds](seeds.md).
+
+What the emulator does (checked on emulator 1.0.961): it **really runs the SQL** (Trino syntax, Athena engine version 3) over the S3 objects the tables point at: `SELECT` with `WHERE`, `ORDER BY`, `GROUP BY` and aggregates over CSV (with `skip.header.line.count`) and JSON-lines tables gave the right rows, columns are typed (`integer`, `varchar`, `double`, `bigint`) and `DataScannedInBytes` counts the bytes read. A query takes about half a second (`QUEUED`, `RUNNING`, `SUCCEEDED`). The results are written to the output location as `ID.csv` with a `.metadata` file next to it. `CREATE EXTERNAL TABLE` through Athena creates the table in the Glue catalog. A syntax error is refused at once (`InvalidRequestException`); a missing table or database fails the query (`FAILED`, `TABLE_NOT_FOUND`). `GetQueryResults` returns the column names as the first row of the first page, which `query` removes; pages are followed with `NextToken`. A query without an output location (and a workgroup without one) is refused. Workgroups: `primary` exists; `ListNamedQueries` is empty. Querying Parquet files wasn't tried (the catalog stores Parquet tables; awsemu's tests query CSV and JSON). awsemu has no price for Athena in `proxy cost`: it is billed per TB scanned, which the proxy's log of calls doesn't show.
+
+**botocore 1.44.18 and later.** That release moved Athena from the `json` protocol to `rest-json`, and the emulator (checked up to 1.0.1024) only accepts `json`: every Athena call fails with `SerializationException: missing required header x-amz-target`. awsemu's own commands are not affected: its emulator clients load the `json` model of Athena that awsemu ships. Your own code is: until the emulator accepts `rest-json`, pin `botocore<1.44.18` in the environment that talks to the emulator, or point boto3 at awsemu's copy of the model with `AWS_DATA_PATH="$(python -c 'import awsemu.clients as c; print(c.MODELS)')"`.
 
 ## Any resource by its ARN
 

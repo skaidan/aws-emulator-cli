@@ -13,6 +13,7 @@ from .seed_schema import (
     COMPRESSIONS,
     APPCONFIG_TYPES,
     FIELDS,
+    GLUE_FORMATS,
     KEY_TYPES,
     PARAM_TYPES,
     PIPE_SOURCES,
@@ -31,6 +32,7 @@ from .seed_schema import (
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 REPOSITORY_RE = re.compile(r"^(?:[a-z0-9]+(?:[._-][a-z0-9]+)*/)*[a-z0-9]+(?:[._-][a-z0-9]+)*$")  # ECR's rule
+GLUE_NAME_RE = re.compile(r"^[a-z0-9_-]{1,255}$")  # Glue keeps names in lower case
 ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -110,6 +112,11 @@ def _key_spec(value: Any) -> tuple[str, str] | None:
     name, _, kind = value.partition(":")
     kind = (kind or "S").upper()
     return (name, kind) if name and kind in KEY_TYPES else None
+
+
+def _glue_name(v: _V, path: tuple[Any, ...], name: str | None) -> None:
+    if name and not GLUE_NAME_RE.match(name):
+        v.add(path + ("name",), "must be 1-255 characters: lowercase letters, digits, _ and - (Glue lowercases names)")
 
 
 def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[Problem]:
@@ -447,6 +454,48 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         if "tag_mutability" in repo and repo["tag_mutability"] not in TAG_MUTABILITIES:
             v.add(path + ("tag_mutability",), f"must be one of {', '.join(TAG_MUTABILITIES)}")
         v.type(repo, "lifecycle_policy", dict, path, "a mapping (the lifecycle policy)")
+
+    # glue databases and their tables
+    glue_names: dict[str, tuple[Any, ...]] = {}
+    for path, db in items("glue_databases"):
+        _glue_name(v, path, v.name(db, path, glue_names))
+        v.type(db, "description", str, path, "text")
+        found = db.get("tables", [])
+        if not isinstance(found, list):
+            v.add(path + ("tables",), "must be a list of tables")
+            found = []
+        table_names: dict[str, tuple[Any, ...]] = {}
+        for j, table in enumerate(found):
+            tpath = path + ("tables", j)
+            if not isinstance(table, dict):
+                v.add(tpath, "each table must be a mapping with a 'name'")
+                continue
+            v.keys(table, FIELDS["glue_tables"], tpath)
+            _glue_name(v, tpath, v.name(table, tpath, table_names))
+            location = table.get("location")
+            if not isinstance(location, str) or not location.startswith("s3://") or len(location) <= len("s3://"):
+                v.add(
+                    tpath + ("location",) if "location" in table else tpath,
+                    "'location' is required: s3://BUCKET/PREFIX/",
+                )
+            if table.get("format") not in GLUE_FORMATS:
+                v.add(
+                    tpath + ("format",) if "format" in table else tpath,
+                    f"'format' is required: one of {', '.join(GLUE_FORMATS)}",
+                )
+            v.type(table, "header", bool, tpath, "true or false")
+            if "header" in table and table.get("format") != "csv":
+                v.add(tpath + ("header",), "only makes sense for csv")
+            for key in ("columns", "partitions"):
+                types = table.get(key)
+                if key == "columns" and not types:
+                    v.add(tpath + (key,) if key in table else tpath, "'columns' is required: a mapping of name to type")
+                elif types is not None and not isinstance(types, dict):
+                    v.add(tpath + (key,), "must be a mapping of name to type")
+                else:
+                    for col, kind in (types or {}).items():
+                        if not isinstance(col, str) or not col or not isinstance(kind, str) or not kind.strip():
+                            v.add(tpath + (key, col), "must be a column name and its type: {id: string}")
 
     # ses identities
     identity_names: dict[str, tuple[Any, ...]] = {}

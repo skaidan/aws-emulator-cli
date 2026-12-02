@@ -378,9 +378,12 @@ def test_identify_reads_json_bodies_under_1mb(size, resource):
         ("ecr", "AmazonEC2ContainerRegistry_V20150921.DescribeImages", {"repositoryName": "app/web"}, "app/web"),
         ("ecs", "AmazonEC2ContainerServiceV20141113.CreateCluster", {"clusterName": "dev"}, "dev"),
         ("ecs", "AmazonEC2ContainerServiceV20141113.ListServices", {"cluster": "arn:aws:ecs:r:1:cluster/dev"}, "dev"),
+        ("glue", "AWSGlue.GetTable", {"DatabaseName": "analytics", "Name": "clicks"}, "analytics"),
+        ("glue", "AWSGlue.GetDatabase", {"Name": "analytics"}, "analytics"),
+        ("athena", "AmazonAthena.StartQueryExecution", {"QueryString": "SELECT 1", "WorkGroup": "wg1"}, "wg1"),
     ],
 )
-def test_identify_names_the_repository_or_cluster(service, target, body, resource):
+def test_identify_names_the_repository_cluster_database_or_workgroup(service, target, body, resource):
     headers = {**auth(service), "x-amz-target": target}
     found = ac.identify("POST", "/", headers, json.dumps(body).encode())
     assert (found.service, found.resource) == (service, resource)

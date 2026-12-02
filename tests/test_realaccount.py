@@ -180,6 +180,24 @@ def test_import_reads_configuration_not_data():
             },
         ),
         "ses": FakeClient(list_identities=[{"Identities": ["a@example.com"]}]),
+        "glue": FakeClient(
+            get_databases=[{"DatabaseList": [{"Name": "sales", "Description": "Sales"}]}],
+            get_tables=[
+                {
+                    "TableList": [
+                        {
+                            "Name": "orders",
+                            "StorageDescriptor": {
+                                "Columns": [{"Name": "id", "Type": "int"}],
+                                "Location": "s3://lake/orders/",
+                                "SerdeInfo": {"SerializationLibrary": "org.openx.data.jsonserde.JsonSerDe"},
+                            },
+                        },
+                        {"Name": "view", "TableType": "VIRTUAL_VIEW"},
+                    ]
+                }
+            ],
+        ),
         "ecr": FakeClient(
             describe_repositories=[
                 {
@@ -232,6 +250,14 @@ def test_import_reads_configuration_not_data():
         {"name": "app/web", "scan_on_push": True, "tag_mutability": "IMMUTABLE", "lifecycle_policy": {"rules": []}}
     ]
     assert any("1 ECR repositories" in n for n in notes)
+    assert data["glue_databases"] == [
+        {
+            "name": "sales",
+            "description": "Sales",
+            "tables": [{"name": "orders", "location": "s3://lake/orders/", "format": "json", "columns": {"id": "int"}}],
+        }
+    ]
+    assert any("skipped Glue table sales.view" in n for n in notes)
     assert any("1 KMS key(s)" in n for n in notes) and any("without an alias" in n for n in notes)
     ops = [op for c in clients.values() for op, _ in c.calls]
     assert "get_secret_value" not in ops and "scan" not in ops and "get_object" not in ops

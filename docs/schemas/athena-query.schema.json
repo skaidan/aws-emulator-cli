@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/athena-query.schema.json",
+  "title": "awsemu athena query SQL --json",
+  "type": "object",
+  "required": [
+    "columns",
+    "output_location",
+    "query_id",
+    "rows",
+    "scanned_bytes",
+    "state"
+  ],
+  "properties": {
+    "query_id": {
+      "type": "string"
+    },
+    "state": {
+      "type": "string"
+    },
+    "scanned_bytes": {
+      "type": "integer"
+    },
+    "output_location": {
+      "type": "string"
+    },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
