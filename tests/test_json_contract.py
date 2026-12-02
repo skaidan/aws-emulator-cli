@@ -288,6 +288,19 @@ def test_events_schedules_and_pipes(runner, monkeypatch, running):
     assert [p["name"] for p in found] == ["orders"] and found[0]["state"] == "RUNNING"
 
 
+def test_appconfig(runner, monkeypatch, running):
+    from awsemu.commands import appconfig as cmd
+    from tests.test_appconfig import FakeAppConfig, data_plane
+
+    f = FakeAppConfig()
+    f.create_application(Name="shop")
+    monkeypatch.setattr(cmd, "client", lambda service, port: f)
+    assert run_json(runner, "appconfig", "ls", "--json") == [{"name": "shop", "environments": [], "profiles": []}]
+    monkeypatch.setattr(cmd, "client", lambda service, port: data_plane())
+    got = run_json(runner, "appconfig", "get", "shop", "dev", "flags", "--json")
+    assert got["content"] == {"a": 1} and got["contentType"] == "application/json"
+
+
 def test_ses(runner, monkeypatch, running):
     from awsemu.commands import ses as cmd
     from tests import test_ses

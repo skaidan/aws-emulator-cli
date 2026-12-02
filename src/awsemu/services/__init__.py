@@ -86,6 +86,7 @@ ORDER = (
     "secretsmanager",
     "kms",
     "ses",
+    "appconfig",
     "ssm",
     "kinesis",
     "events",

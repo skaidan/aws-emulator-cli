@@ -160,6 +160,7 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "apigateway": f"arn:aws:apigateway:{r}::/restapis/{resource}",
         "cognito-idp": f"arn:aws:cognito-idp:{r}:{a}:userpool/{resource}",
         "kms": f"arn:aws:kms:{r}:{a}:key/{resource}",
+        "appconfig": f"arn:aws:appconfig:{r}:{a}:application/{resource}",
         "ses": f"arn:aws:ses:{r}:{a}:identity/{resource}",
         "sesv2": f"arn:aws:ses:{r}:{a}:identity/{resource}",
     }

@@ -10,6 +10,7 @@ from typing import Any
 
 from .seed_schema import (
     API_TYPES,
+    APPCONFIG_TYPES,
     FIELDS,
     KEY_TYPES,
     PARAM_TYPES,
@@ -437,6 +438,41 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         name = v.name(ident, path, identity_names)
         if name and not (EMAIL_RE.match(name) if "@" in name else "." in name and " " not in name):
             v.add(path + ("name",), "must be an email address (me@example.com) or a domain (example.com)")
+
+    # appconfig applications
+    app_names: dict[str, tuple[Any, ...]] = {}
+    for path, app in items("appconfig"):
+        v.name(app, path, app_names)
+        v.type(app, "description", str, path, "text")
+        envs = app.get("environments", [])
+        if not isinstance(envs, list):
+            v.add(path + ("environments",), "must be a list of environment names")
+            envs = []
+        env_seen: dict[str, tuple[Any, ...]] = {}
+        for j, env in enumerate(envs):
+            if not isinstance(env, str) or not env:
+                v.add(path + ("environments", j), "must be an environment name")
+            elif env in env_seen:
+                v.add(path + ("environments", j), f"duplicate environment '{env}' (also at {_fmt_path(env_seen[env])})")
+            else:
+                env_seen[env] = path + ("environments", j)
+        profiles = app.get("profiles", [])
+        if not isinstance(profiles, list):
+            v.add(path + ("profiles",), "must be a list of profiles")
+            profiles = []
+        prof_seen: dict[str, tuple[Any, ...]] = {}
+        for j, prof in enumerate(profiles):
+            pp = path + ("profiles", j)
+            if not isinstance(prof, dict):
+                v.add(pp, "each profile must be a mapping with a 'name'")
+                continue
+            v.keys(prof, FIELDS["profiles"], pp)
+            v.name(prof, pp, prof_seen)
+            if prof.get("type", APPCONFIG_TYPES[0]) not in APPCONFIG_TYPES:
+                v.add(pp + ("type",), f"must be one of {', '.join(APPCONFIG_TYPES)}")
+            if "content" in prof and not isinstance(prof["content"], (dict, str)):
+                v.add(pp + ("content",), "must be a mapping (sent as JSON) or text")
+            v.type(prof, "content_type", str, pp, "a content type like application/json")
 
     # state machines
     for path, sm in items("state_machines"):

@@ -27,6 +27,7 @@ APPLY_ORDER = (
     "parameters",
     "kms_keys",
     "email_identities",
+    "appconfig",
     "user_pools",
     "functions",
     "apis",

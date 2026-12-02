@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/appconfig-get.schema.json",
+  "title": "awsemu appconfig get APP ENV PROFILE --json",
+  "type": "object",
+  "required": [
+    "application",
+    "content",
+    "contentType",
+    "environment",
+    "profile"
+  ],
+  "properties": {
+    "application": {
+      "type": "string"
+    },
+    "environment": {
+      "type": "string"
+    },
+    "profile": {
+      "type": "string"
+    },
+    "contentType": {
+      "type": "string"
+    },
+    "content": {}
+  }
+}

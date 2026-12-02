@@ -1422,3 +1422,54 @@ def test_ses_identities_seed_and_sent_mail(emu, tmp_path):
     run(emu, "seed", "export", "-o", str(saved), "-s", "email_identities")
     assert "real-from@example.com" in saved.read_text() and "real.example.org" in saved.read_text()
     run(emu, "seed", "validate", str(saved))
+
+
+def test_appconfig_seed_get_and_export(emu, tmp_path):
+    """appconfig in a seed -> ls -> get returns the seeded content -> new content, reapply -> get returns it."""
+    seed = tmp_path / "appconfig.yaml"
+    text = (
+        "version: 1\nappconfig:\n  - name: real-shop\n    environments: [dev, prod]\n    profiles:\n"
+        "      - {name: settings, content: {theme: dark, retries: 3}}\n"
+        "      - {name: motd, content: 'Welcome'}\n"
+        "      - name: flags\n        type: AWS.AppConfig.FeatureFlags\n"
+        "        content: {version: '1', flags: {dark: {name: dark}}, values: {dark: {enabled: true}}}\n"
+    )
+    seed.write_text(text)
+    first = run(emu, "seed", "apply", str(seed)).output
+    assert first.count("created") >= 3
+    found = {a["name"]: a for a in json.loads(run(emu, "appconfig", "ls", "--json").output)}
+    assert found["real-shop"]["environments"] == ["dev", "prod"]
+    assert found["real-shop"]["profiles"] == ["flags", "motd", "settings"]
+    assert "real-shop" in run(emu, "appconfig", "ls").output
+    assert "real-shop" in json.loads(run(emu, "overview", "--json").output)["appconfig"]["items"]
+
+    got = json.loads(run(emu, "appconfig", "get", "real-shop", "prod", "settings", "--json").output)
+    assert got["content"] == {"theme": "dark", "retries": 3} and got["contentType"] == "application/json"
+    assert json.loads(run(emu, "appconfig", "get", "real-shop", "dev", "settings").output) == got["content"]
+    assert run(emu, "appconfig", "get", "real-shop", "dev", "motd").output.strip() == "Welcome"
+    flags = json.loads(run(emu, "appconfig", "get", "real-shop", "dev", "flags").output)
+    assert flags == {"dark": {"enabled": True}}  # what the app receives: the values, without the definitions
+
+    again = run(emu, "seed", "apply", str(seed)).output
+    assert "created" not in again and "updated" not in again and "unchanged" in again
+
+    seed.write_text(
+        text.replace("retries: 3", "retries: 5").replace("environments: [dev, prod]", "environments: [dev, prod, qa]")
+    )
+    changed = run(emu, "seed", "apply", str(seed)).output
+    assert "updated" in changed and "version 2" in changed
+    for env in ("dev", "prod", "qa"):
+        got = json.loads(run(emu, "appconfig", "get", "real-shop", env, "settings", "--json").output)
+        assert got["content"] == {"theme": "dark", "retries": 5}
+
+    result = run(emu, "appconfig", "get", "real-shop", "dev", "nothing", ok=False)
+    assert result.exit_code != 0 and "Nothing to read" in result.output
+
+    saved = tmp_path / "saved.yaml"
+    run(emu, "seed", "export", "-o", str(saved), "-s", "appconfig")
+    exported = saved.read_text()
+    assert (
+        "real-shop" in exported and "retries: 5" in exported and "Welcome" in exported and "_createdAt" not in exported
+    )
+    run(emu, "seed", "validate", str(saved))
+    assert "created" not in run(emu, "seed", "apply", str(saved)).output

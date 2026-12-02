@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -204,6 +204,19 @@ Identities are the part of SES the emulator handles well: create them with `aws 
 
 **Reading what was sent:** the emulator keeps no sent mail anywhere readable (no endpoint, no file; `GetSendStatistics` and `GetSendQuota` only count), so `ses sent` reads the proxy's calls log. It only shows mail sent through a proxy that logs bodies: `awsemu proxy start -d --bodies` and `awsemu exec --proxy -- …` (or the pytest plugin's proxy), and only successful `SendEmail` and `SendRawEmail` calls (templated and bulk sends aren't shown). Raw messages are read with Python's `email` module; a body over 64 KB isn't logged, so that message isn't shown. `awsemu proxy cost` counts each send as one email ($0.10 per 1,000).
 
+## AppConfig
+
+```bash
+awsemu appconfig ls                          # applications with their environments and profiles
+awsemu appconfig get shop dev features       # what the app would read for application, environment and profile
+awsemu appconfig get shop dev features --json    # {application, environment, profile, contentType, content}
+awsemu describe arn:aws:appconfig:us-east-1:000000000000:application/APPID
+```
+
+`get` goes through the data plane (`StartConfigurationSession` and `GetLatestConfiguration`, what the AppConfig agent and the SDKs use), so it shows what an app would receive: only a **deployed** version, and for feature flags the values without their definitions. JSON is printed formatted, other content as it is. When nothing is deployed for that environment and profile, it says so. Create applications, environments, profiles and hosted versions with `aws appconfig` or boto3, or have a [seed](seeds.md) create and deploy them (`appconfig:`).
+
+Checked on emulator 1.0.987: `CreateApplication`, `CreateEnvironment`, `CreateConfigurationProfile` (`hosted`, `AWS.Freeform` and `AWS.AppConfig.FeatureFlags`), `CreateHostedConfigurationVersion` (feature-flag content is validated and gets `_createdAt`/`_updatedAt` stamps; the same content twice gives the same version), `StartDeployment` and both data-plane calls work. The data plane answers `ResourceNotFoundException` until a deployment exists, and it accepts names as well as ids. The predefined `AppConfig.AllAtOnce` strategy exists but bakes for 10 minutes: the environment stays `DEPLOYING` and refuses another deployment until then, so seeds use their own `awsemu-all-at-once`, which completes at once. `awsemu proxy cost` prices `GetLatestConfiguration` calls ($0.20 per million requests, not the charge per configuration received).
+
 ## SSM Parameter Store
 
 ```bash
@@ -371,7 +384,7 @@ awsemu describe arn:aws:s3:::photos/cat.jpg
 awsemu describe arn:aws:states:us-east-1:000000000000:execution:greeter:awsemu-1a2b3c
 ```
 
-Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
+Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), AppConfig (applications, environments and profiles), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
 
 ## Any operation: `awsemu call`
 

@@ -55,6 +55,7 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "secretsmanager",
         "kms",
         "ses",
+        "appconfig",
         "ssm",
         "kinesis",
         "events",
@@ -79,6 +80,7 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "secrets",
         "kms",
         "ses",
+        "appconfig",
         "ssm",
         "kinesis",
         "events",
@@ -103,6 +105,7 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "userpool",
         "kms-key",
         "ses-identity",
+        "appconfig-app",
         "schedule",
         "pipe",
     }
