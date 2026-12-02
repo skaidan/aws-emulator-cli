@@ -224,6 +224,18 @@ awsemu events create-bus orders        # a bus of your own; then --bus orders in
 awsemu events rm orders-created --yes  # removes the targets and deletes the rule
 ```
 
+### Scheduler and Pipes
+
+```bash
+awsemu events schedules                # EventBridge Scheduler: schedule, group, expression, state, target
+awsemu events schedules --group ops --json
+awsemu events pipes                    # EventBridge Pipes: pipe, state, source, target
+awsemu describe arn:aws:scheduler:us-east-1:000000000000:schedule/default/nightly
+awsemu describe arn:aws:pipes:us-east-1:000000000000:pipe/orders-to-fn
+```
+
+These are listings only: create schedules and pipes with `aws scheduler` / `aws pipes`, boto3, or `schedules:` and `pipes:` in a [seed](seeds.md) (the seed takes care of the role they need). On emulator 1.0.987 schedules and pipes are stored and listed, and a pipe from an SQS queue to an SQS queue does move messages, but a `rate(...)` or `at(...)` schedule did not fire when tried. Scheduler also needs a role that trusts `scheduler.amazonaws.com`; awsemu makes `awsemu-scheduler-role` (and `awsemu-pipes-role` for pipes). A REST API stage named `v1` makes the emulator unable to route Pipes calls (the paths clash); use another stage name.
+
 ## Kinesis
 
 ```bash
@@ -344,7 +356,7 @@ awsemu describe arn:aws:s3:::photos/cat.jpg
 awsemu describe arn:aws:states:us-east-1:000000000000:execution:greeter:awsemu-1a2b3c
 ```
 
-Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SSM, Kinesis, EventBridge (rules and buses), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
+Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
 
 ## Any operation: `awsemu call`
 

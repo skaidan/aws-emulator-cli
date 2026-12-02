@@ -21,7 +21,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`down`](#awsemu-down) — Stop this project's emulator (same as 'awsemu stop').
 - [`dynamodb`](#awsemu-dynamodb) — DynamoDB: tables and items, with plain JSON in and out.
 - [`env`](#awsemu-env) — Print shell commands that point the AWS CLI and SDKs at the emulator.
-- [`events`](#awsemu-events) — EventBridge: buses, rules and events.
+- [`events`](#awsemu-events) — EventBridge: buses, rules, schedules, pipes and events.
 - [`exec`](#awsemu-exec) — Run COMMAND with the environment pointed at the emulator.
 - [`explain`](#awsemu-explain) — Say whether a failed call is a known emulator difference or likely your code.
 - [`fidelity`](#awsemu-fidelity) — How closely the emulator matches AWS: published scores, or the tests run here.
@@ -563,7 +563,7 @@ awsemu env [OPTIONS]
 
 ## `awsemu events`
 
-EventBridge: buses, rules and events. Alias: 'awsemu eb'.
+EventBridge: buses, rules, schedules, pipes and events. Alias: 'awsemu eb'.
 
 ### `awsemu events buses`
 
@@ -584,6 +584,18 @@ Create a custom event bus.
 ```
 awsemu events create-bus [OPTIONS] NAME
 ```
+
+### `awsemu events pipes`
+
+List EventBridge pipes with their state, source and target.
+
+```
+awsemu events pipes [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
 ### `awsemu events put`
 
@@ -644,6 +656,19 @@ awsemu events rules [OPTIONS]
 | Option | Description |
 | --- | --- |
 | `--bus TEXT` | Event bus name.  [default: default] |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu events schedules`
+
+List EventBridge Scheduler schedules with their expression, state and target.
+
+```
+awsemu events schedules [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--group GROUP` | Only this schedule group (default: all). |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
 ## `awsemu exec`
@@ -1127,7 +1152,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ssm|kinesis|events|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ssm|kinesis|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -1556,7 +1581,7 @@ awsemu seed export [OPTIONS]
 | `-o, --output FILE` | Write to this file (default: stdout). |
 | `--objects-dir DIRECTORY` | Save binary or large S3 objects, and Lambda functions' code, here (referenced from the seed). |
 | `--no-secrets` | Leave out secrets and SecureString parameters. |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|schedules|pipes]` | Only these sections. Repeatable. |
 
 ### `awsemu seed import`
 
@@ -1581,7 +1606,7 @@ awsemu seed import [OPTIONS]
 | `--profile NAME` | The AWS profile to read with (required: the default credentials are never used).  [required] |
 | `--region REGION` | Region to read (default: the profile's). |
 | `-o, --output FILE` | Write to this file (default: stdout). |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|schedules|pipes]` | Only these sections. Repeatable. |
 | `--yes` | Don't ask before reading the account. |
 
 ### `awsemu seed validate`
@@ -2092,7 +2117,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: dynamodb, events, kinesis, kms, lambda, s3, secrets, sfn, sns, sqs, ssm). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: dynamodb, events, kinesis, kms, lambda, pipes, s3, schedules, secrets, sfn, sns, sqs, ssm). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |

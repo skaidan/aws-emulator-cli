@@ -55,7 +55,7 @@ awsemu seed validate seed.yaml; [ $? -eq 2 ] && echo "fix the seed"
 Every `--json` output has a **JSON Schema** in [`docs/schemas/`](schemas/README.md), and the tests validate real outputs against them, so scripts can check what they read.
 
 - `--json` prints one JSON document to standard output (`kinesis read --json` and `cwlogs tail --json` print one object per line, see below). Warnings and errors go to standard error.
-- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
+- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `events schedules`, `events pipes`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
 - **AWS resources passed through** keep AWS's own field names (`PascalCase` or `camelCase`, as the AWS API returns them): buckets, objects, messages, functions, state machines, executions, rules, buses, subscriptions, secrets, parameters, streams.
 - Dates are ISO 8601 strings (`2026-11-16T12:00:00+00:00`). Numbers stored by DynamoDB come out as JSON numbers; binary data as base64.
 - `null` means "not known" or "doesn't apply" (for example `pid` when awsemu didn't start the emulator).
@@ -320,6 +320,22 @@ A list of APIs; `kind` is `REST`, `HTTP` or `WEBSOCKET`. `invokeUrls` has one UR
 ```
 
 Customer-managed keys only; `aliases` is empty for a key without one.
+
+### `awsemu events schedules [--group G] --json`
+
+```json
+[{"name": "nightly", "group": "default", "expression": "cron(0 2 * * ? *)", "timezone": "Europe/Madrid", "state": "ENABLED", "target": "arn:aws:sqs:us-east-1:000000000000:orders"}]
+```
+
+Every schedule of every group (or of `--group`); `target` is the target's ARN.
+
+### `awsemu events pipes --json`
+
+```json
+[{"name": "replay-orders", "state": "RUNNING", "source": "arn:aws:sqs:us-east-1:000000000000:orders-dlq", "target": "arn:aws:sns:us-east-1:000000000000:order-events"}]
+```
+
+`state` is the pipe's current state (`CREATING`, `RUNNING`, `STOPPED`...).
 
 ### `awsemu cognito ls --json`
 

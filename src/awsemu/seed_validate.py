@@ -13,6 +13,9 @@ from .seed_schema import (
     FIELDS,
     KEY_TYPES,
     PARAM_TYPES,
+    PIPE_SOURCES,
+    PIPE_TARGETS,
+    SCHEDULE_TARGETS,
     SECTIONS,
     STARTING_POSITIONS,
     TARGET_KINDS,
@@ -469,5 +472,54 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
                     known(kinds[0], t[kinds[0]], tp_ + (kinds[0],))
             if len(r.get("targets") or []) > 5:
                 v.add(path + ("targets",), "a rule can have at most 5 targets (AWS limit)")
+
+    # schedules and pipes: each end is one of a few kinds, a name or an ARN
+    pool_of = {"queue": "sqs", "stream": "kinesis", "function": "lambda", "topic": "sns"}
+
+    def end(entry: dict[str, Any], field: str, kinds: tuple[str, ...], path: tuple[Any, ...]) -> None:
+        where = path + (field,)
+        value = entry.get(field)
+        if not isinstance(value, dict):
+            v.add(where if field in entry else path, f"'{field}' is required: a mapping with one of {', '.join(kinds)}")
+            return
+        v.keys(value, set(kinds), where)
+        given = [k for k in kinds if k in value]
+        if len(given) != 1:
+            v.add(where, f"give exactly one of {', '.join(kinds)}")
+        elif not isinstance(value[given[0]], str) or not value[given[0]]:
+            v.add(where + (given[0],), "must be a name (or an ARN, for 'arn')")
+        elif given[0] in pool_of:
+            known(pool_of[given[0]], value[given[0]], where + (given[0],))
+
+    scheduled: dict[tuple[str, str], tuple[Any, ...]] = {}
+    for path, sch in items("schedules"):
+        name = v.name(sch, path, {})
+        for key in ("group", "timezone", "description", "role"):
+            v.type(sch, key, str, path, "text")
+        v.type(sch, "enabled", bool, path, "true or false")
+        expr = sch.get("expression")
+        looks = "like 'rate(5 minutes)', 'cron(0 12 * * ? *)' or 'at(2030-01-01T09:00:00)'"
+        if expr is None:
+            v.add(path, f"'expression' is required: {looks}")
+        elif not isinstance(expr, str) or not (expr.startswith(("rate(", "cron(", "at(")) and expr.endswith(")")):
+            v.add(path + ("expression",), f"must look {looks}")
+        if "input" in sch and not isinstance(sch["input"], (dict, str)):
+            v.add(path + ("input",), "must be text or a mapping (it is sent as JSON)")
+        end(sch, "target", SCHEDULE_TARGETS, path)
+        group = sch.get("group", "default")
+        if name and isinstance(group, str):
+            if (group, name) in scheduled:
+                v.add(path + ("name",), f"duplicate schedule '{name}' (also at {_fmt_path(scheduled[(group, name)])})")
+            scheduled.setdefault((group, name), path)
+
+    seen = {}
+    for path, pipe in items("pipes"):
+        v.name(pipe, path, seen)
+        for key in ("description", "role"):
+            v.type(pipe, key, str, path, "text")
+        v.type(pipe, "enabled", bool, path, "true or false")
+        v.type(pipe, "filter", dict, path, "a mapping (an EventBridge event pattern)")
+        end(pipe, "source", PIPE_SOURCES, path)
+        end(pipe, "target", PIPE_TARGETS, path)
 
     return v.problems

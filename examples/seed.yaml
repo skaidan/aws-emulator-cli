@@ -61,6 +61,21 @@ kms_keys:
   - aliases: [alias/shop]
     description: Encrypts the shop's data in local development
 
+schedules:
+  # Sends {"task": "close-day"} to the orders queue every night at 02:00 Madrid time
+  - name: close-day
+    expression: cron(0 2 * * ? *)
+    timezone: Europe/Madrid
+    target: {queue: orders}
+    input: {task: close-day}
+
+pipes:
+  # Moves what ends up in the dead-letter queue to the topic
+  - name: replay-orders
+    source: {queue: orders-dlq}
+    target: {topic: order-events}
+    enabled: false
+
 apis:
   # Imported definition (YAML or JSON), deployed to the 'dev' stage:  awsemu api invoke shop-api GET /health
   - {name: shop-api, openapi: ./api/shop.yaml, type: rest}

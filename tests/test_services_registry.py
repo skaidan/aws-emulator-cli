@@ -57,6 +57,8 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "ssm",
         "kinesis",
         "events",
+        "scheduler",
+        "pipes",
         "stepfunctions",
     ]
     assert [s[1] for s in OVERVIEW] == [
@@ -78,6 +80,8 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "ssm",
         "kinesis",
         "events",
+        "schedules",
+        "pipes",
         "sfn",
     ]
     assert set(HANDLERS) == {*common[:-1], "states", "logs", "iam", "apigateway", "cognito-idp"}
@@ -96,6 +100,8 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "api",
         "userpool",
         "kms-key",
+        "schedule",
+        "pipe",
     }
 
 

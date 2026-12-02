@@ -154,6 +154,8 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "stepfunctions": f"arn:aws:states:{r}:{a}:stateMachine:{resource}",
         "logs": f"arn:aws:logs:{r}:{a}:log-group:{resource}:*",
         "events": f"arn:aws:events:{r}:{a}:rule/{resource}",
+        "scheduler": f"arn:aws:scheduler:{r}:{a}:schedule/{resource}",
+        "pipes": f"arn:aws:pipes:{r}:{a}:pipe/{resource}",
         "iam": f"arn:aws:iam::{a}:role/{resource}",
         "apigateway": f"arn:aws:apigateway:{r}::/restapis/{resource}",
         "cognito-idp": f"arn:aws:cognito-idp:{r}:{a}:userpool/{resource}",

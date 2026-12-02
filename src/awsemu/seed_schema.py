@@ -23,6 +23,8 @@ SECTIONS = (
     "apis",
     "user_pools",
     "kms_keys",
+    "schedules",
+    "pipes",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -44,11 +46,17 @@ FIELDS = {
     "apis": {"name", "function", "openapi", "type", "stage"},
     "user_pools": {"name", "clients", "users", "identity_pool"},
     "kms_keys": {"aliases", "description", "key_spec", "key_usage", "policy"},
+    "schedules": {"name", "group", "expression", "timezone", "enabled", "description", "target", "input", "role"},
+    "pipes": {"name", "source", "target", "filter", "enabled", "description", "role"},
     "users": {"email", "password", "password_env", "attributes"},
     "targets": {"sqs", "lambda", "sns", "stepfunctions", "kinesis", "input"},
 }
 API_TYPES = ("rest", "http")
 TARGET_KINDS = ("sqs", "lambda", "sns", "stepfunctions", "kinesis")
+# The ends of schedules and pipes: one of these keys, each a name (a queue, a function…) or an ARN.
+SCHEDULE_TARGETS = ("queue", "function", "topic", "arn")
+PIPE_SOURCES = ("queue", "stream", "table", "arn")
+PIPE_TARGETS = ("queue", "function", "topic", "bus", "arn")
 STARTING_POSITIONS = ("TRIM_HORIZON", "LATEST")
 
 

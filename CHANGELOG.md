@@ -4,7 +4,12 @@
 
 ### Added
 
+- **EventBridge Scheduler and Pipes**: `schedules:` and `pipes:` in seeds (schedules by group and name with `expression`, `timezone`, `enabled`, `description`, `target` and `input`; pipes by name with `source`, `target`, `filter`, `enabled` and `description`; ends are `{queue|function|topic|stream|table|bus|arn: …}`; roles are created, or given with `role:`; applying is idempotent, creates a schedule's group, updates what differs, fails a pipe whose source changed, and never deletes), `awsemu events schedules [--group G] [--json]` and `awsemu events pipes [--json]`, and schedules and pipes in `overview`, `ui`, `watch`, `describe` (`schedule/GROUP/NAME` and `pipe/NAME` ARNs) and shell completion. `seed export`, snapshots and `seed import --profile` keep them (an import only the ones whose source and target it imported too, and never roles). On emulator 1.0.987 they are stored but a `rate()`/`at()` schedule didn't fire when tried, and an API Gateway REST stage named `v1` makes Pipes calls ambiguous (`seed export` then skips pipes with a note).
+
 - **KMS**: `kms_keys:` in seeds (`{aliases, description, key_spec, key_usage, policy}`; a key is identified by its first alias, applying is idempotent, creates missing aliases, updates the description and policy only when they differ, fails an entry that would change `key_spec`/`key_usage`, and never deletes), `awsemu kms ls [--json]` (customer-managed keys with their aliases; AWS-managed keys and keys pending deletion are left out), and KMS keys in `overview`, `ui`, `watch`, `describe` (`key/ID` and `alias/NAME` ARNs) and shell completion. `seed export`, snapshots and `seed import --profile` keep aliases, descriptions, non-default specs and non-default key policies, never key material.
+### Fixed
+
+- `seed import --profile` failed on an EventBridge rule with targets (a wrong import inside the loop).
 
 ## 0.15.2 — 2026-12-02
 
