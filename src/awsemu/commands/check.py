@@ -13,6 +13,7 @@ from .. import scan as sc
 from .. import ui
 from ..context import Ctx, handle_errors, json_option, pass_ctx
 from ..runtime import RuntimeErrorWithHint
+from ..services.cloudformation import GAP, KNOWN_MISSING
 
 
 def _where(locations: list[sc.Location]) -> str:
@@ -247,6 +248,10 @@ def check(
             ["service", "found in", "service tests", "via CloudFormation", "infrastructure"], rows, title="Services"
         )
         ui.echo()
+        for s in report.services:
+            for rtype, loc in s.resources:
+                if rtype in KNOWN_MISSING:
+                    ui.warn(f"{rtype} ({loc.file}:{loc.line}): {GAP}. Seeds are more reliable: docs/seeds.md")
 
     summary = report.as_dict()["summary"]
     if report.with_differences:

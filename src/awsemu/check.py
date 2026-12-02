@@ -30,7 +30,8 @@ from pathlib import Path
 from . import errors
 from . import fidelity as fid
 from . import scan as sc
-from .jsontypes import dump
+from .jsontypes import OPTIONAL, dump
+from .services.cloudformation import GAP, KNOWN_MISSING
 
 SUITE_REPO = "aws/aws-emulator-evaluation-suite"
 SUITE_URL = f"https://github.com/{SUITE_REPO}"
@@ -233,6 +234,7 @@ class ResourceOut:
     file: str
     line: int
     source: str
+    known_gap: str | None = field(default=None, metadata=OPTIONAL)  # a CloudFormation type the emulator doesn't create
 
 
 @dataclass
@@ -386,7 +388,10 @@ class Report:
                     sources=s.sources,
                     tests=s.tests,
                     passed=s.passed,
-                    resources=[ResourceOut(t, x.file, x.line, x.source) for t, x in s.resources],
+                    resources=[
+                        ResourceOut(t, x.file, x.line, x.source, GAP if t in KNOWN_MISSING else None)
+                        for t, x in s.resources
+                    ],
                     cloudformation=(
                         CloudFormationOut(s.cfn_tests, s.cfn_passed, [t.id for t in s.cfn_failing[:limit]])
                         if s.cfn_tests

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/stack-events-line.schema.json",
+  "title": "awsemu stack events NAME --json (each line)",
+  "type": "object",
+  "required": [
+    "id",
+    "resource",
+    "status",
+    "time",
+    "type"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "time": {
+      "type": "string"
+    },
+    "resource": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}

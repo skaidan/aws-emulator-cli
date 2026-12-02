@@ -70,8 +70,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "iam",
         "apigateway",
         "cognito-idp",
+        "cloudformation",
     ]  # also the keys of `overview --json`
-    assert list(DETAILS) == [*common, "logs", "iam", "apigateway", "cognito-idp"]
+    assert list(DETAILS) == [*common, "logs", "iam", "apigateway", "cognito-idp", "cloudformation"]
     assert list(COLLECTORS) == [
         "s3",
         "sqs",
@@ -89,8 +90,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "schedules",
         "pipes",
         "sfn",
+        "stacks",
     ]
-    assert set(HANDLERS) == {*common[:-1], "states", "logs", "iam", "apigateway", "cognito-idp"}
+    assert set(HANDLERS) == {*common[:-1], "states", "logs", "iam", "apigateway", "cognito-idp", "cloudformation"}
     assert set(_listers()) == {
         "s3path",
         "queue",
@@ -111,6 +113,7 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "appconfig-app",
         "schedule",
         "pipe",
+        "stack",
     }
 
 

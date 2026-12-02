@@ -54,8 +54,8 @@ awsemu seed validate seed.yaml; [ $? -eq 2 ] && echo "fix the seed"
 
 Every `--json` output has a **JSON Schema** in [`docs/schemas/`](schemas/README.md), and the tests validate real outputs against them, so scripts can check what they read.
 
-- `--json` prints one JSON document to standard output (`kinesis read --json` and `cwlogs tail --json` print one object per line, see below). Warnings and errors go to standard error.
-- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `events schedules`, `events pipes`, `firehose ls`, `firehose put`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls`, `ses identities`, `appconfig ls`, `appconfig get` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
+- `--json` prints one JSON document to standard output (`kinesis read --json`, `cwlogs tail --json` and `stack events --json` print one object per line, see below). Warnings and errors go to standard error.
+- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `events schedules`, `events pipes`, `firehose ls`, `firehose put`, `stack ls`, `stack events`, `stack outputs`, `stack deploy`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls`, `ses identities`, `appconfig ls`, `appconfig get` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
 - **AWS resources passed through** keep AWS's own field names (`PascalCase` or `camelCase`, as the AWS API returns them): buckets, objects, messages, functions, state machines, executions, rules, buses, subscriptions, secrets, parameters, streams.
 - Dates are ISO 8601 strings (`2026-11-16T12:00:00+00:00`). Numbers stored by DynamoDB come out as JSON numbers; binary data as base64.
 - `null` means "not known" or "doesn't apply" (for example `pid` when awsemu didn't start the emulator).
@@ -174,6 +174,7 @@ An object keyed by AWS service name (`s3`, `sqs`, `dynamodb`, `sns`, `lambda`, `
   "services": [
     {"service": "dynamodb", "sources": ["python", "terraform"], "tests": 1481, "passed": 1172,
      "resources": [{"type": "aws_dynamodb_table", "file": "main.tf", "line": 1, "source": "terraform"}],
+                                    // + "known_gap" (text) on a CloudFormation type the emulator doesn't create
      "cloudformation": null}        // {"tests", "passed", "failing": [ids]} with CloudFormation/SAM/CDK
   ],
   "summary": {"operations": 3, "services": 2, "operations_with_differences": 3,
@@ -336,6 +337,39 @@ Customer-managed keys only; `aliases` is empty for a key without one.
 ```
 
 `errors` has up to five `record N: CODE: message` lines for the records that failed. The exit code is 1 when `failed` isn't 0.
+
+### `awsemu stack ls --json`
+
+```json
+[{"name": "app", "status": "CREATE_COMPLETE", "created": "2026-12-02T09:00:00+00:00"}]
+```
+
+Deleted stacks are left out.
+
+### `awsemu stack events NAME [--follow] --json`
+
+One object per line, oldest first (the stack's own events have its name as `resource`):
+
+```json
+{"id": "e0", "time": "2026-12-02T09:00:00+00:00", "resource": "Jobs", "type": "AWS::SQS::Queue", "status": "CREATE_FAILED", "reason": "..."}
+```
+
+`reason` is absent when the event has none. With `--follow` it ends when the stack isn't in progress any more.
+
+### `awsemu stack outputs NAME --json`
+
+```json
+[{"key": "JobsArn", "value": "arn:aws:sqs:us-east-1:000000000000:jobs", "description": "the queue"}]
+```
+
+### `awsemu stack deploy TEMPLATE [--name NAME] [--param KEY=VALUE] --json`
+
+```json
+{"stack": "app", "status": "CREATE_COMPLETE", "changed": true, "ok": false, "missing": 1,
+ "resources": [{"logical": "Files", "type": "AWS::S3::Bucket", "physical": "files", "state": "missing"}]}
+```
+
+`state` is `exists`, `missing`, `known gap` or `not checked` (`note` says why, when it does). `ok` is true when the stack finished well (`CREATE_COMPLETE` or `UPDATE_COMPLETE`) and `missing` is 0; the exit code is 1 when it isn't. `changed` is false when the template changed nothing. `reason` (the stack's status reason) is absent when there is none, and `resources` is empty when the stack failed. The events aren't printed with `--json`.
 
 ### `awsemu events schedules [--group G] --json`
 

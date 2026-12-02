@@ -244,6 +244,9 @@
                 },
                 "source": {
                   "type": "string"
+                },
+                "known_gap": {
+                  "type": "string"
                 }
               }
             }

@@ -160,6 +160,7 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "iam": f"arn:aws:iam::{a}:role/{resource}",
         "apigateway": f"arn:aws:apigateway:{r}::/restapis/{resource}",
         "cognito-idp": f"arn:aws:cognito-idp:{r}:{a}:userpool/{resource}",
+        "cloudformation": f"arn:aws:cloudformation:{r}:{a}:stack/{resource}/*",
         "firehose": f"arn:aws:firehose:{r}:{a}:deliverystream/{resource}",
         "kms": f"arn:aws:kms:{r}:{a}:key/{resource}",
         "appconfig": f"arn:aws:appconfig:{r}:{a}:application/{resource}",

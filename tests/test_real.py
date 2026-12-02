@@ -1526,9 +1526,69 @@ def test_firehose_seed_ls_put_and_export(emu, tmp_path):
     run(emu, "seed", "validate", str(saved))
     assert "created" not in run(emu, "seed", "apply", str(saved)).output
 
-    # the emulator 1.0.987 never wrote the records to the bucket (60 s buffer, 200 s): assert it only if it does
+    # the emulator 1.0.961 never wrote the records to the bucket (60 s buffer, 200 s): assert it only if it does
     objects = client("s3", emu).list_objects_v2(Bucket="real-fh-out", Prefix="direct/").get("Contents", [])
     if objects:
         assert (
             b'{"page": "/"}' in client("s3", emu).get_object(Bucket="real-fh-out", Key=objects[0]["Key"])["Body"].read()
         )
+
+
+def test_stack_deploy_verify_update_outputs_events_and_rm(emu, tmp_path):
+    """A stack with three types and outputs -> deploy -> verified in each service -> update -> events -> rm."""
+    template = tmp_path / "real-stack.yaml"
+    text = (
+        "Parameters:\n  Suffix: {Type: String, Default: one}\n"
+        "Resources:\n"
+        "  Jobs: {Type: AWS::SQS::Queue, Properties: {QueueName: !Sub 'real-stack-${Suffix}'}}\n"
+        "  Alerts: {Type: AWS::SNS::Topic, Properties: {TopicName: real-stack-alerts}}\n"
+        "  Setting: {Type: AWS::SSM::Parameter, Properties: {Name: /real-stack/mode, Type: String, Value: a}}\n"
+        "Outputs:\n  JobsArn: {Value: !GetAtt Jobs.Arn, Description: the queue}\n  AlertsArn: {Value: !Ref Alerts}\n"
+    )
+    template.write_text(text)
+    first = run(emu, "stack", "deploy", str(template), "--json")
+    got = json.loads(first.output)
+    assert got["stack"] == "real-stack" and got["status"] == "CREATE_COMPLETE" and got["ok"] and got["changed"]
+    assert {r["type"]: r["state"] for r in got["resources"]} == {
+        "AWS::SQS::Queue": "exists",
+        "AWS::SNS::Topic": "exists",
+        "AWS::SSM::Parameter": "exists",
+    }
+    client("sqs", emu).get_queue_url(QueueName="real-stack-one")  # really there, not just reported
+    client("sns", emu).get_topic_attributes(TopicArn=f"arn:aws:sns:us-east-1:{ACCOUNT_ID}:real-stack-alerts")
+    assert "real-stack" in json.loads(run(emu, "overview", "--json").output)["cloudformation"]["items"]
+    outs = {o["key"]: o for o in json.loads(run(emu, "stack", "outputs", "real-stack", "--json").output)}
+    assert outs["JobsArn"]["value"].endswith(":real-stack-one") and outs["JobsArn"]["description"] == "the queue"
+    assert outs["AlertsArn"]["value"].endswith(":real-stack-alerts")
+
+    again = run(emu, "stack", "deploy", str(template))
+    assert "No changes" in again.output
+    updated = json.loads(run(emu, "stack", "deploy", str(template), "--param", "Suffix=two", "--json").output)
+    assert updated["status"] == "UPDATE_COMPLETE" and updated["changed"] and updated["ok"]
+    client("sqs", emu).get_queue_url(QueueName="real-stack-two")
+
+    events = [json.loads(line) for line in run(emu, "stack", "events", "real-stack", "--json").output.splitlines()]
+    stack_events = [e["status"] for e in events if e["type"] == "AWS::CloudFormation::Stack"]
+    assert "CREATE_COMPLETE" in stack_events and stack_events[-1] == "UPDATE_COMPLETE"
+    assert (
+        "UPDATE_COMPLETE" in run(emu, "stack", "events", "real-stack", "--follow").output
+    )  # ends: nothing in progress
+    assert [s["name"] for s in json.loads(run(emu, "stack", "ls", "--json").output)] == ["real-stack"]
+
+    # a type the emulator reports as created without creating it (KNOWN_MISSING): the verdict follows the emulator
+    gap = tmp_path / "real-gap.yaml"
+    gap.write_text(
+        "Resources:\n  Q: {Type: AWS::SQS::Queue, Properties: {QueueName: real-gap-q}}\n"
+        "  Arc:\n    Type: AWS::Events::Archive\n"
+        "    Properties:\n      ArchiveName: real-gap-arc\n"
+        f"      SourceArn: arn:aws:events:us-east-1:{ACCOUNT_ID}:event-bus/default\n"
+    )
+    result = run(emu, "stack", "deploy", str(gap), "--json", ok=False)
+    states = {r["type"]: r["state"] for r in json.loads(result.output)["resources"]}
+    assert states["AWS::SQS::Queue"] == "exists" and states["AWS::Events::Archive"] in ("missing", "exists")
+    assert result.exit_code == (1 if states["AWS::Events::Archive"] == "missing" else 0)
+
+    run(emu, "stack", "rm", "real-gap", "--yes")
+    run(emu, "stack", "rm", "real-stack", "--yes")
+    assert json.loads(run(emu, "stack", "ls", "--json").output) == []
+    assert run(emu, "stack", "outputs", "real-stack", ok=False).exit_code == 2

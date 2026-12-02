@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/stack-deploy.schema.json",
+  "title": "awsemu stack deploy TEMPLATE --json",
+  "type": "object",
+  "required": [
+    "changed",
+    "missing",
+    "ok",
+    "resources",
+    "stack",
+    "status"
+  ],
+  "properties": {
+    "stack": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string"
+    },
+    "changed": {
+      "type": "boolean"
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "missing": {
+      "type": "integer"
+    },
+    "resources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "logical",
+          "physical",
+          "state",
+          "type"
+        ],
+        "properties": {
+          "logical": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "physical": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}

@@ -51,6 +51,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`sns`](#awsemu-sns) — SNS: topics, publishing and subscriptions.
 - [`sqs`](#awsemu-sqs) — SQS: queues and messages.
 - [`ssm`](#awsemu-ssm) — SSM Parameter Store: configuration parameters.
+- [`stack`](#awsemu-stack) — CloudFormation stacks: deploy a template, follow its events, read its outputs.
 - [`start`](#awsemu-start) — Start an emulator in the background and wait until it's healthy.
 - [`status`](#awsemu-status) — Show whether the emulator is running and healthy.
 - [`stop`](#awsemu-stop) — Stop the emulator (clean stop: it deletes its files and in-memory state).
@@ -1218,7 +1219,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp|cloudformation]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -2118,6 +2119,79 @@ Delete one or more parameters.
 awsemu ssm rm [OPTIONS] NAMES...
 ```
 
+## `awsemu stack`
+
+CloudFormation stacks: deploy a template, follow its events, read its outputs.
+
+The emulator's CloudFormation is the least complete part of it: a stack can say CREATE_COMPLETE without creating
+a resource. 'deploy' looks for each resource in its service and says what is missing. Seeds are more reliable.
+
+### `awsemu stack deploy`
+
+Create or update a stack from a template (YAML or JSON), then check what it really created.
+
+Prints the events as they happen. Exits 1 if the stack fails or a resource it lists isn't in its service.
+Parameters you don't give go back to the template's defaults.
+
+```
+awsemu stack deploy [OPTIONS] TEMPLATE
+```
+
+| Option | Description |
+| --- | --- |
+| `--name TEXT` | Stack name (default: the template's file name without its extension). |
+| `--param KEY=VALUE` | A template parameter; repeat for more. |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu stack events`
+
+Print a stack's events, oldest first; --json prints one object per line.
+
+```
+awsemu stack events [OPTIONS] NAME
+```
+
+| Option | Description |
+| --- | --- |
+| `-f, --follow` | Keep waiting until the operation in progress ends. |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu stack ls`
+
+List the stacks (deleted ones aren't shown).
+
+```
+awsemu stack ls [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu stack outputs`
+
+Print a stack's outputs.
+
+```
+awsemu stack outputs [OPTIONS] NAME
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu stack rm`
+
+Delete a stack and the resources it made.
+
+```
+awsemu stack rm [OPTIONS] NAME
+```
+
+| Option | Description |
+| --- | --- |
+| `-y, --yes` | Don't ask for confirmation (for scripts). |
+
 ## `awsemu start`
 
 Start an emulator in the background and wait until it's healthy.
@@ -2220,7 +2294,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, dynamodb, events, firehose, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, dynamodb, events, firehose, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm, stacks). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |

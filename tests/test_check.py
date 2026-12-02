@@ -10,6 +10,7 @@ from awsemu import check as chk
 from awsemu import fidelity as fid
 from awsemu import scan as sc
 from awsemu.cli import cli
+from awsemu.services.cloudformation import GAP
 
 from .schema_check import validate
 
@@ -379,6 +380,24 @@ def test_command_json_and_strict(runner, cached, project):
     clean = runner.invoke(cli, ["check", str(project / "svc"), "--strict", "--no-explain"])
     assert clean.exit_code == 0, clean.output
     assert "No known differences for the 2 operation(s) you use" in clean.output
+
+
+def test_command_warns_about_cloudformation_types_the_emulator_doesnt_create(runner, cached, project):
+    (project / "infra" / "stack.yaml").write_text(
+        "Resources:\n  Q:\n    Type: AWS::Kinesis::Stream\n  C:\n    Type: AWS::Kinesis::StreamConsumer\n"
+    )
+    result = runner.invoke(cli, ["check", str(project), "--no-explain"])
+    assert result.exit_code == 0, result.output
+    assert f"AWS::Kinesis::StreamConsumer (infra/stack.yaml:5): {GAP}" in result.output
+    assert result.output.count("Seeds are more reliable") == 1  # only the consumer
+
+    data = json.loads(runner.invoke(cli, ["check", str(project), "--json", "--no-explain"]).output)
+    validate("check", data)
+    kinesis = next(s for s in data["services"] if s["service"] == "kinesis")
+    assert {r["type"]: r.get("known_gap") for r in kinesis["resources"]} == {
+        "AWS::Kinesis::Stream": None,
+        "AWS::Kinesis::StreamConsumer": GAP,
+    }
 
 
 def test_command_local_manifest_file(runner, cached, project, tmp_path):
