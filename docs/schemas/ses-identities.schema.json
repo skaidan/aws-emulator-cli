@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/ses-identities.schema.json",
+  "title": "awsemu ses identities --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "identity",
+      "status",
+      "type"
+    ],
+    "properties": {
+      "identity": {
+        "type": "string"
+      },
+      "type": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      }
+    }
+  }
+}

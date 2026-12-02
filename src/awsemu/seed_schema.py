@@ -23,6 +23,7 @@ SECTIONS = (
     "apis",
     "user_pools",
     "kms_keys",
+    "email_identities",
     "schedules",
     "pipes",
 )
@@ -45,6 +46,7 @@ FIELDS = {
     "rules": {"name", "bus", "description", "pattern", "schedule", "enabled", "targets"},
     "apis": {"name", "function", "openapi", "type", "stage"},
     "user_pools": {"name", "clients", "users", "identity_pool"},
+    "email_identities": {"name"},
     "kms_keys": {"aliases", "description", "key_spec", "key_usage", "policy"},
     "schedules": {"name", "group", "expression", "timezone", "enabled", "description", "target", "input", "role"},
     "pipes": {"name", "source", "target", "filter", "enabled", "description", "role"},

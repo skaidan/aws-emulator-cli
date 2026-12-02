@@ -431,6 +431,13 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
             v.type(kk, field, str, path, "text")
         v.type(kk, "policy", dict, path, "a mapping (the key policy)")
 
+    # ses identities
+    identity_names: dict[str, tuple[Any, ...]] = {}
+    for path, ident in items("email_identities"):
+        name = v.name(ident, path, identity_names)
+        if name and not (EMAIL_RE.match(name) if "@" in name else "." in name and " " not in name):
+            v.add(path + ("name",), "must be an email address (me@example.com) or a domain (example.com)")
+
     # state machines
     for path, sm in items("state_machines"):
         v.name(sm, path, machine_names)

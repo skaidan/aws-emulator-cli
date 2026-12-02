@@ -34,7 +34,7 @@ import sys
 import threading
 import time
 from collections import deque
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -894,6 +894,30 @@ def read_calls(path: Path, last: int | None = None) -> list[dict[str, Any]]:
         except ValueError:
             continue
     return out
+
+
+def tail_calls(path: Path, interval: float = 0.3) -> Iterator[dict[str, Any]]:
+    """The calls appended to a calls log from now on (forever; follows the log's rotation)."""
+    position = path.stat().st_size if path.exists() else 0
+    while True:
+        time.sleep(interval)
+        try:
+            size = path.stat().st_size
+        except OSError:
+            continue
+        if size < position:  # rotated
+            position = 0
+        if size == position:
+            continue
+        with path.open("r", encoding="utf-8") as fh:
+            fh.seek(position)
+            chunk = fh.read()
+            position = fh.tell()
+        for line in chunk.splitlines():
+            try:
+                yield json.loads(line)
+            except ValueError:
+                continue
 
 
 def load_calls(port: int, calls_file: Path | None) -> tuple[list[dict[str, Any]], Path]:

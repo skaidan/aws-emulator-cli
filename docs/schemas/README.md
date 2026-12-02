@@ -38,6 +38,9 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 | `awsemu proxy faults --json` | [proxy-faults.schema.json](proxy-faults.schema.json) |
 | `awsemu proxy shadow --json` | [proxy-shadow.schema.json](proxy-shadow.schema.json) |
 | `awsemu proxy status --json` | [proxy-status.schema.json](proxy-status.schema.json) |
+| `awsemu ses identities --json` | [ses-identities.schema.json](ses-identities.schema.json) |
+| `awsemu ses sent --json` | [ses-sent.schema.json](ses-sent.schema.json) |
+| `awsemu ses sent --follow --json (each line)` | [ses-sent-line.schema.json](ses-sent-line.schema.json) |
 | `awsemu snapshot ls --json` | [snapshot-ls.schema.json](snapshot-ls.schema.json) |
 | `awsemu sns ls --json` | [sns-ls.schema.json](sns-ls.schema.json) |
 | `awsemu sqs ls --json` | [sqs-ls.schema.json](sqs-ls.schema.json) |

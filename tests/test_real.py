@@ -12,6 +12,7 @@ import json
 import os
 import socket
 import sys
+import time
 
 import pytest
 from click.testing import CliRunner
@@ -1376,4 +1377,48 @@ def test_schedules_and_pipes_seed_ls_and_export(emu, tmp_path):
     text = saved.read_text()
     assert "rate(10 minutes)" in text and "Europe/Madrid" in text and "real-ops" in text and "refund" in text
     assert "queue: real-jobs" in text and "queue: real-in" in text and "role:" not in text
+    run(emu, "seed", "validate", str(saved))
+
+
+def test_ses_identities_seed_and_sent_mail(emu, tmp_path):
+    """email_identities in a seed -> identities -> one mail sent through the proxy shows in ses sent -> export."""
+    seed = tmp_path / "ses.yaml"
+    seed.write_text(
+        "version: 1\nemail_identities:\n"
+        "  - {name: real-from@example.com}\n  - {name: real-to@example.com}\n  - {name: real.example.org}\n"
+    )
+    assert run(emu, "seed", "apply", str(seed)).output.count("created") >= 3
+    assert "unchanged" in run(emu, "seed", "apply", str(seed)).output
+    shown = {}
+    for _ in range(60):  # the emulator verifies an identity a few seconds after it's created
+        shown = {i["identity"]: i["status"] for i in json.loads(run(emu, "ses", "identities", "--json").output)}
+        if set(shown.values()) == {"Success"}:
+            break
+        time.sleep(1)
+    assert set(shown.values()) == {"Success"} and "real.example.org" in shown
+    assert "real-to@example.com" in json.loads(run(emu, "overview", "--json").output)["ses"]["items"]
+
+    run(emu, "proxy", "start", "-d", "--listen", "0", "--bodies")
+    try:
+        script = tmp_path / "send.py"
+        script.write_text(
+            "import boto3\n"
+            "ses = boto3.client('ses')\n"
+            "m = {'Subject': {'Data': 'Welcome real'}, 'Body': {'Text': {'Data': 'Hello there'}}}\n"
+            "to = {'ToAddresses': ['real-to@example.com']}\n"
+            "ses.send_email(Source='real-from@example.com', Destination=to, Message=m)\n"
+        )
+        run(emu, "exec", "--proxy", "--", sys.executable, str(script))
+        mail = json.loads(run(emu, "ses", "sent", "--json").output)
+        assert [(m["sender"], m["to"], m["subject"], m["body"]) for m in mail] == [
+            ("real-from@example.com", ["real-to@example.com"], "Welcome real", "Hello there")
+        ]
+        assert "Welcome real" in run(emu, "ses", "sent", "--to", "real-to@example.com", "--body").output
+        assert json.loads(run(emu, "ses", "sent", "--to", "nobody@example.com", "--json").output) == []
+    finally:
+        run(emu, "proxy", "stop")
+
+    saved = tmp_path / "saved.yaml"
+    run(emu, "seed", "export", "-o", str(saved), "-s", "email_identities")
+    assert "real-from@example.com" in saved.read_text() and "real.example.org" in saved.read_text()
     run(emu, "seed", "validate", str(saved))

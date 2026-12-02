@@ -142,6 +142,7 @@ def test_import_reads_configuration_not_data():
         ),
         "scheduler": FakeClient(list_schedules=[{"Schedules": []}]),
         "pipes": FakeClient(list_pipes=[{"Pipes": []}]),
+        "ses": FakeClient(list_identities=[{"Identities": ["a@example.com"]}]),
         "kms": FakeClient(
             list_keys=[{"Keys": [{"KeyId": "k1"}, {"KeyId": "k2"}]}],
             list_aliases=[
@@ -166,6 +167,7 @@ def test_import_reads_configuration_not_data():
     ]
     assert any("left out target sqs:elsewhere" in n for n in notes)
     assert data["kms_keys"] == [{"aliases": ["alias/app"], "description": "d"}]
+    assert data["email_identities"] == [{"name": "a@example.com"}]
     assert any("1 KMS key(s)" in n for n in notes) and any("without an alias" in n for n in notes)
     ops = [op for c in clients.values() for op, _ in c.calls]
     assert "get_secret_value" not in ops and "scan" not in ops and "get_object" not in ops

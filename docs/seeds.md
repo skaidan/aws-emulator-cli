@@ -1,6 +1,6 @@
 # Seeds: reproducible starting data
 
-The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users, KMS keys with their aliases, EventBridge Scheduler schedules and Pipes) so you can recreate it with one command.
+The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users, KMS keys with their aliases, SES identities, EventBridge Scheduler schedules and Pipes) so you can recreate it with one command.
 
 ```bash
 awsemu seed apply seed.yaml          # apply to an emulator that's already running
@@ -126,6 +126,10 @@ kms_keys:
     key_usage: ENCRYPT_DECRYPT    # optional (also SIGN_VERIFY...); can't change later
     policy: {Version: "2012-10-17", Statement: [...]}   # optional: the key policy, as a mapping
 
+email_identities:
+  - {name: noreply@example.com}   # an email address (has an @) ...
+  - {name: example.com}           # ... or a domain (has a dot)
+
 schedules:
   - name: nightly
     group: default             # optional; the group is created if missing
@@ -153,6 +157,8 @@ pipes:
 
 `schedules` match by group and name (`name`, or `group/name` outside the default group); `pipes` by name. A schedule or pipe needs a role, which awsemu creates (`awsemu-scheduler-role`, `awsemu-pipes-role`); give `role:` (an ARN) to use another. A new schedule creates its group if missing; one that exists is updated when the expression, time zone, state, description, input or target differ, and reports `unchanged` otherwise. A pipe is updated when its target, role, state, description or filter differ, after waiting for the emulator to finish creating it; a pipe's source can't change (the entry fails: delete the pipe first), and neither can a `table:` source without a stream. Nothing is deleted. `queue`, `function`, `topic` and `stream` take names, like rule targets; the other seed sections they name are warned about when missing from the file. `seed export` (and `snapshot save`) writes shortcuts where it can (`arn:` otherwise) and leaves out the role when it's awsemu's own. `seed import` keeps only the schedules and pipes whose target and source it imported too (queues, topics, streams and tables; never functions) and never copies roles. The emulator stores them but may not run them (see the [services guide](services.md#scheduler-and-pipes)).
 
+`email_identities` match by name: a missing one is created (`verify_email_identity` or `verify_domain_identity`, so the SES v2 API sees it too) and reports `created`, an existing one `unchanged`; nothing is deleted. The emulator verifies identities created this way a few seconds later, without an email or DNS, so mail can be sent from them (and to them: the emulator checks recipients too, except `*@simulator.amazonses.com`). `seed export` (and `snapshot save`) and `seed import` write the names; the status isn't part of a seed.
+
 Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) are relative to the seed file.
 
 ### Fields
@@ -176,6 +182,7 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `apis` | `name`, one of `function` or `openapi`, `type` (`rest`, `http`), `stage` (REST) | `name`, `function` or `openapi` |
 | `user_pools` | `name`, `clients` (names), `users`, `identity_pool` | `name` |
 | `kms_keys` | `aliases`, `description`, `key_spec`, `key_usage`, `policy` | `aliases` (not empty) |
+| `email_identities` | `name` (an email address or a domain) | `name` |
 | `schedules` | `name`, `group`, `expression`, `timezone`, `enabled`, `description`, `target`, `input`, `role` | `name`, `expression`, `target` |
 | `schedules[].target` | one of `queue`, `function`, `topic` or `arn` | one of the four |
 | `pipes` | `name`, `source`, `target`, `filter`, `enabled`, `description`, `role` | `name`, `source`, `target` |
@@ -238,7 +245,7 @@ parameter  /app/host      updated
 
 If a resource fails, `apply` carries on with the rest, marks it as `failed` with the reason and exits with code 1.
 
-The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, functions, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
+The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, SES identities, functions, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
 
 ## Export
 
@@ -285,6 +292,7 @@ awsemu seed apply seed.yaml
 | `apis` | — | everything: definitions can hold secrets (integration headers, stage variables) |
 | `user_pools` | — | everything: users are personal data and passwords can't be read |
 | `kms_keys` | aliases, descriptions, key specs and usages, policies (when not the default) | key material: local keys are new; keys without an alias (noted) |
+| `email_identities` | the names (read-only: `ListIdentities`, `GetIdentityVerificationAttributes`) | nothing: locally they verify themselves |
 | `schedules`, `pipes` | those whose target (and source) was imported too | the others (noted); roles |
 
 How it's kept read-only and away from the wrong account:

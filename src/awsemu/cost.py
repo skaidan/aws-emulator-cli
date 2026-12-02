@@ -41,6 +41,7 @@ PRICES: dict[str, tuple[float, str]] = {
     "lambda.request": (0.20 / 1e6, "invocation"),
     "lambda.gb_second": (0.0000166667, "GB-second"),
     "secretsmanager.api": (0.05 / 1e4, "API call"),
+    "ses.email": (0.10 / 1e3, "email sent"),
     "kms.request": (0.03 / 1e4, "request"),
     "events.put": (1.00 / 1e6, "custom event"),
     "stepfunctions.transition": (0.025 / 1e3, "state transition"),
@@ -51,6 +52,7 @@ PRICES: dict[str, tuple[float, str]] = {
 }
 # Priced services awsemu has no registry module for (the others: each service's ``cost`` hook).
 OTHER: dict[str, Callable[[dict[str, Any]], list[tuple[str, float]]]] = {
+    "sesv2": lambda call: services.get("ses").cost(call),  # type: ignore[misc]
     "cloudwatch": lambda call: [("cloudwatch.put_metric", 1)] if call["operation"] == "PutMetricData" else [],
     "sts": lambda call: [],  # no request charge
 }

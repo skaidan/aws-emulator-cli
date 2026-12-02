@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import sys
-import time
 from pathlib import Path
 
 import click
@@ -395,31 +394,12 @@ def show_calls(port: int, last: int, follow: bool, services, errors_only: bool, 
         )
     for call in [c for c in read_calls(path) if _keep(c, services, errors_only)][-last:] if last else []:
         _emit(call, as_json)
-    position = path.stat().st_size if path.exists() else 0
     if not as_json:
         ui.echo("Waiting for calls (Ctrl-C to stop)…", "muted")
     try:
-        while True:
-            time.sleep(0.3)
-            try:
-                size = path.stat().st_size
-            except OSError:
-                continue
-            if size < position:  # rotated
-                position = 0
-            if size == position:
-                continue
-            with path.open("r", encoding="utf-8") as fh:
-                fh.seek(position)
-                chunk = fh.read()
-                position = fh.tell()
-            for line in chunk.splitlines():
-                try:
-                    call = json.loads(line)
-                except ValueError:
-                    continue
-                if _keep(call, services, errors_only):
-                    _emit(call, as_json)
+        for call in px.tail_calls(path):
+            if _keep(call, services, errors_only):
+                _emit(call, as_json)
     except KeyboardInterrupt:
         pass
 

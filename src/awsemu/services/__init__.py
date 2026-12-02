@@ -85,6 +85,7 @@ ORDER = (
     "lambda_",
     "secretsmanager",
     "kms",
+    "ses",
     "ssm",
     "kinesis",
     "events",
