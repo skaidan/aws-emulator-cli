@@ -43,7 +43,7 @@ DynamoDB tables  1      users
 - [Will my project work?](docs/compatibility.md): `check`, `fidelity --compare`, `install` and the version pin.
 - [Project settings](docs/project-config.md): `awsemu.toml`, `init`, `up` and `down`.
 - [Seeds](docs/seeds.md): reproducible starting data (format, validation, `apply` and `export`), and snapshots.
-- [Services guide](docs/services.md): S3, SQS, DynamoDB, SNS, Lambda, Secrets Manager, SSM, EventBridge, Kinesis, CloudWatch Logs, API Gateway, Cognito user pools, KMS keys, SES identities, AppConfig, Firehose delivery streams, CloudFormation stacks, Step Functions and `describe`, with examples.
+- [Services guide](docs/services.md): S3, SQS, DynamoDB, SNS, Lambda, Secrets Manager, SSM, EventBridge, Kinesis, CloudWatch Logs, API Gateway, Cognito user pools, KMS keys, SES identities, AppConfig, Firehose delivery streams, CloudFormation stacks, ECR repositories, ECS clusters, Step Functions and `describe`, with examples.
 - [Testing and CI](docs/testing.md): pytest plugin, GitHub Action, Testcontainers (Python, Java, Node), scripts and Docker Compose.
 - [IAM](docs/iam.md): the least-privilege policy your calls need, and what your infrastructure doesn't grant.
 - [AI coding agents](docs/agents.md): an MCP server (`awsemu mcp`) so agents test against the emulator, never AWS.
@@ -178,7 +178,7 @@ awsemu lambda ls   |   awsemu lambda info NAME   |   awsemu lambda rm NAME
 
 `lambda deploy` guesses the handler and runtime from the code (`def handler(...)` in Python, `exports.handler` / `export const handler` in Node), creates an execution role if you don't pass `--role` and, if the function already exists, updates it. A folder's `requirements.txt` is installed into the package, and `--watch` redeploys each time you save.
 
-There's also `awsemu secrets`, `ssm`, `events`, `kinesis`, `cwlogs` (CloudWatch Logs), `api` (API Gateway), `cognito` (user pools and tokens), `kms` (keys and aliases), `ses` (identities and sent mail), `appconfig` (applications and what the app reads), `firehose` (delivery streams and records), `stack` (CloudFormation: deploy a template and check what it really created), `events schedules` and `events pipes`, `sfn` and `describe ARN`: examples of all of them in the [services guide](docs/services.md).
+There's also `awsemu secrets`, `ssm`, `events`, `kinesis`, `cwlogs` (CloudWatch Logs), `api` (API Gateway), `cognito` (user pools and tokens), `kms` (keys and aliases), `ses` (identities and sent mail), `appconfig` (applications and what the app reads), `firehose` (delivery streams and records), `stack` (CloudFormation: deploy a template and check what it really created), `ecr` (repositories and Docker login), `ecs` (clusters, services and tasks), `events schedules` and `events pipes`, `sfn` and `describe ARN`: examples of all of them in the [services guide](docs/services.md).
 
 For any other service or operation: `awsemu call <service> <operation> -p Key=value` (through boto3, nothing else to install) or `awsemu aws <service> <operation> ...` (the AWS CLI).
 

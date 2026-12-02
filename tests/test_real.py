@@ -1534,6 +1534,148 @@ def test_firehose_seed_ls_put_and_export(emu, tmp_path):
         )
 
 
+def _put_image(port, repository, tag):
+    """An image with an empty config and no layers, through the ECR API (the registry itself is read-only)."""
+    import hashlib
+
+    config = b'{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]},"config":{}}'
+    digest = "sha256:" + hashlib.sha256(config).hexdigest()
+    ecr = client("ecr", port)
+    upload = ecr.initiate_layer_upload(repositoryName=repository)["uploadId"]
+    ecr.upload_layer_part(
+        repositoryName=repository, uploadId=upload, partFirstByte=0, partLastByte=len(config) - 1, layerPartBlob=config
+    )
+    ecr.complete_layer_upload(repositoryName=repository, uploadId=upload, layerDigests=[digest])
+    manifest = {
+        "schemaVersion": 2,
+        "mediaType": "application/vnd.docker.distribution.manifest.v2+json",
+        "config": {
+            "mediaType": "application/vnd.docker.container.image.v1+json",
+            "size": len(config),
+            "digest": digest,
+        },
+        "layers": [],
+    }
+    ecr.put_image(repositoryName=repository, imageManifest=json.dumps(manifest), imageTag=tag)
+
+
+def test_ecr_seed_ls_login_and_export(emu, tmp_path):
+    """repositories in a seed (two) -> ls -> an image -> login (registry reachable) -> update -> export round trip."""
+    import base64
+    import ssl
+    import urllib.request
+
+    seed = tmp_path / "ecr.yaml"
+    policy = (
+        "{rulePriority: 1, description: keep few, selection: {tagStatus: any, countType: imageCountMoreThan,"
+        " countNumber: 5}, action: {type: expire}}"
+    )
+    text = (
+        "version: 1\nrepositories:\n"
+        f"  - {{name: real-ecr/web, scan_on_push: true, lifecycle_policy: {{rules: [{policy}]}}}}\n"
+        "  - {name: real-ecr/api, tag_mutability: IMMUTABLE}\n"
+    )
+    seed.write_text(text)
+    assert run(emu, "seed", "apply", str(seed)).output.count("created") >= 2
+    found = {r["repository"]: r for r in json.loads(run(emu, "ecr", "ls", "--json").output)}
+    assert found["real-ecr/web"]["images"] == 0 and found["real-ecr/api"]["tags"] == []
+    assert found["real-ecr/web"]["uri"].endswith("/real-ecr/web")
+    assert {"real-ecr/web", "real-ecr/api"} <= set(json.loads(run(emu, "overview", "--json").output)["ecr"]["items"])
+    arn = f"arn:aws:ecr:us-east-1:{ACCOUNT_ID}:repository/real-ecr/web"
+    assert json.loads(run(emu, "describe", arn).output)["Repository"]["repositoryName"] == "real-ecr/web"
+
+    _put_image(emu, "real-ecr/web", "v1")
+    _put_image(emu, "real-ecr/api", "v1")
+    after = {r["repository"]: r for r in json.loads(run(emu, "ecr", "ls", "--json").output)}
+    assert after["real-ecr/web"]["images"] == 1 and after["real-ecr/web"]["tags"] == ["v1"]
+    assert "v1" in run(emu, "ecr", "ls").output
+
+    # the registry API: the password from `ecr login --print` is accepted at the proxy endpoint's /v2/
+    out = run(emu, "ecr", "login", "--print")
+    password = out.stdout.strip()
+    ca = ssl.create_default_context(cafile=str(InstanceFiles(emu).ca))
+    basic = base64.b64encode(f"AWS:{password}".encode()).decode()
+    req = urllib.request.Request(f"https://127.0.0.1:{emu}/v2/", headers={"Authorization": f"Basic {basic}"})
+    with urllib.request.urlopen(req, context=ca) as resp:
+        assert resp.status == 200 and resp.headers["docker-distribution-api-version"] == "registry/2.0"
+
+    again = run(emu, "seed", "apply", str(seed)).output
+    assert "created" not in again and "updated" not in again and "unchanged" in again
+    seed.write_text(text.replace("scan_on_push: true", "scan_on_push: false").replace("IMMUTABLE", "MUTABLE"))
+    assert "2 updated" in run(emu, "seed", "apply", str(seed)).output
+    seed.write_text(text)
+    assert "2 updated" in run(emu, "seed", "apply", str(seed)).output
+
+    saved = tmp_path / "saved.yaml"
+    run(emu, "seed", "export", "-o", str(saved), "-s", "repositories")
+    exported = saved.read_text()
+    assert "real-ecr/web" in exported and "scan_on_push: true" in exported and "IMMUTABLE" in exported
+    assert "imageCountMoreThan" in exported
+    run(emu, "seed", "validate", str(saved))
+    assert "created" not in run(emu, "seed", "apply", str(saved)).output
+
+
+def test_ecr_login_and_pull_with_docker(emu, tmp_path, monkeypatch):
+    """`ecr login` into a throwaway Docker config, then pull an image put through the API (needs Docker)."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("docker") or subprocess.run(["docker", "info"], capture_output=True).returncode:
+        pytest.skip("no Docker daemon")
+    client("ecr", emu).create_repository(repositoryName="real-ecr/pull")
+    _put_image(emu, "real-ecr/pull", "v1")
+    monkeypatch.setenv("DOCKER_CONFIG", str(tmp_path))  # never touch the user's docker login
+    image = f"127.0.0.1:{emu}/real-ecr/pull:v1"
+    try:
+        assert f"logged in to 127.0.0.1:{emu}" in run(emu, "ecr", "login").output
+        pulled = subprocess.run(["docker", "pull", image], capture_output=True, text=True)
+        assert pulled.returncode == 0, pulled.stderr
+    finally:
+        subprocess.run(["docker", "rmi", image], capture_output=True)
+
+
+def test_ecs_ls_clusters_services_and_tasks(emu):
+    """Two clusters with a service each (and a task on one): ls, --cluster, overview, describe."""
+    ecs = client("ecs", emu)
+    ecs.create_cluster(clusterName="real-ecs-dev")
+    ecs.create_cluster(clusterName="real-ecs-prod")
+    ecs.register_task_definition(
+        family="real-ecs-web", containerDefinitions=[{"name": "web", "image": "busybox", "memory": 64}]
+    )
+    for name in ("real-ecs-dev", "real-ecs-prod"):
+        ecs.create_service(cluster=name, serviceName="web", taskDefinition="real-ecs-web:1", desiredCount=1)
+    subnet = client("ec2", emu).describe_subnets()["Subnets"][0]["SubnetId"]
+    ecs.register_task_definition(
+        family="real-ecs-job",
+        networkMode="awsvpc",
+        cpu="256",
+        memory="512",
+        requiresCompatibilities=["FARGATE"],
+        containerDefinitions=[{"name": "job", "image": "busybox"}],
+    )
+    ecs.run_task(
+        cluster="real-ecs-prod",
+        taskDefinition="real-ecs-job:1",
+        launchType="FARGATE",
+        networkConfiguration={"awsvpcConfiguration": {"subnets": [subnet]}},
+    )
+    found = {c["name"]: c for c in json.loads(run(emu, "ecs", "ls", "--json").output)}
+    assert {"real-ecs-dev", "real-ecs-prod"} <= set(found)
+    for name in ("real-ecs-dev", "real-ecs-prod"):
+        (svc,) = found[name]["services"]
+        assert (svc["name"], svc["desired"], svc["task_definition"]) == ("web", 1, "real-ecs-web:1")
+        assert found[name]["tasks"] == []
+    assert "real-ecs-dev" in run(emu, "ecs", "ls").output
+    (prod,) = json.loads(run(emu, "ecs", "ls", "--cluster", "real-ecs-prod", "--json").output)
+    assert [t["task_definition"] for t in prod["tasks"]] == ["real-ecs-job:1"]
+    assert prod["tasks"][0]["status"] in ("PROVISIONING", "PENDING", "RUNNING")  # the emulator doesn't run containers
+    assert "no ECS cluster" in run(emu, "ecs", "ls", "--cluster", "real-ecs-nope", ok=False).output
+    assert {"real-ecs-dev", "real-ecs-prod"} <= set(json.loads(run(emu, "overview", "--json").output)["ecs"]["items"])
+    arn = f"arn:aws:ecs:us-east-1:{ACCOUNT_ID}:cluster/real-ecs-prod"
+    described = json.loads(run(emu, "describe", arn).output)
+    assert described["Cluster"]["clusterName"] == "real-ecs-prod" and len(described["Services"]) == 1
+
+
 def test_stack_deploy_verify_update_outputs_events_and_rm(emu, tmp_path):
     """A stack with three types and outputs -> deploy -> verified in each service -> update -> events -> rm."""
     template = tmp_path / "real-stack.yaml"

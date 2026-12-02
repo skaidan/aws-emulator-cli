@@ -239,6 +239,7 @@ def test_example_seed_is_valid():
         "parameters": 3,
         "apis": 1,
         "kms_keys": 1,
+        "repositories": 2,
         "delivery_streams": 1,
         "email_identities": 1,
         "appconfig": 1,

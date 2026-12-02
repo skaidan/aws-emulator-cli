@@ -222,6 +222,18 @@ def _firehose_put() -> type:
     return PutOut
 
 
+def _ecr_repository() -> type:
+    from .services.ecr import RepositoryOut
+
+    return RepositoryOut
+
+
+def _ecs_cluster() -> type:
+    from .services.ecs import ClusterOut
+
+    return ClusterOut
+
+
 def _stack_out() -> type:
     from .services.cloudformation import StackOut
 
@@ -426,6 +438,8 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "appconfig-get": from_type(_appconfig_get()),
     "firehose-ls": array(from_type(_firehose_stream())),
     "firehose-put": from_type(_firehose_put()),
+    "ecr-ls": array(from_type(_ecr_repository())),
+    "ecs-ls": array(from_type(_ecs_cluster())),
     "stack-ls": array(from_type(_stack_out())),
     "stack-events-line": from_type(_stack_event()),
     "stack-outputs": array(from_type(_stack_output())),
@@ -477,6 +491,8 @@ COMMANDS: dict[str, str] = {
     "appconfig-get": "awsemu appconfig get APP ENV PROFILE --json",
     "firehose-ls": "awsemu firehose ls --json",
     "firehose-put": "awsemu firehose put STREAM DATA --json",
+    "ecr-ls": "awsemu ecr ls --json",
+    "ecs-ls": "awsemu ecs ls --json",
     "stack-ls": "awsemu stack ls --json",
     "stack-events-line": "awsemu stack events NAME --json (each line)",
     "stack-outputs": "awsemu stack outputs NAME --json",

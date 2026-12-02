@@ -24,6 +24,7 @@ SECTIONS = (
     "apis",
     "user_pools",
     "kms_keys",
+    "repositories",
     "email_identities",
     "appconfig",
     "schedules",
@@ -51,6 +52,7 @@ FIELDS = {
     "apis": {"name", "function", "openapi", "type", "stage"},
     "user_pools": {"name", "clients", "users", "identity_pool"},
     "email_identities": {"name"},
+    "repositories": {"name", "scan_on_push", "tag_mutability", "lifecycle_policy"},
     "appconfig": {"name", "description", "environments", "profiles"},
     "profiles": {"name", "type", "content", "content_type"},
     "kms_keys": {"aliases", "description", "key_spec", "key_usage", "policy"},
@@ -66,6 +68,7 @@ TARGET_KINDS = ("sqs", "lambda", "sns", "stepfunctions", "kinesis")
 SCHEDULE_TARGETS = ("queue", "function", "topic", "arn")
 PIPE_SOURCES = ("queue", "stream", "table", "arn")
 PIPE_TARGETS = ("queue", "function", "topic", "bus", "arn")
+TAG_MUTABILITIES = ("MUTABLE", "IMMUTABLE")
 COMPRESSIONS = ("UNCOMPRESSED", "GZIP", "ZIP", "Snappy", "HADOOP_SNAPPY")
 STARTING_POSITIONS = ("TRIM_HORIZON", "LATEST")
 

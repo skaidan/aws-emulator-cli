@@ -20,6 +20,7 @@ from .seed_schema import (
     SCHEDULE_TARGETS,
     SECTIONS,
     STARTING_POSITIONS,
+    TAG_MUTABILITIES,
     TARGET_KINDS,
     VERSION,
     Problem,
@@ -29,6 +30,7 @@ from .seed_schema import (
 
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+REPOSITORY_RE = re.compile(r"^(?:[a-z0-9]+(?:[._-][a-z0-9]+)*/)*[a-z0-9]+(?:[._-][a-z0-9]+)*$")  # ECR's rule
 ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -432,6 +434,19 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         for field in ("description", "key_spec", "key_usage"):
             v.type(kk, field, str, path, "text")
         v.type(kk, "policy", dict, path, "a mapping (the key policy)")
+
+    # ecr repositories
+    repository_names: dict[str, tuple[Any, ...]] = {}
+    for path, repo in items("repositories"):
+        name = v.name(repo, path, repository_names)
+        if name and not (2 <= len(name) <= 256 and REPOSITORY_RE.match(name)):
+            v.add(
+                path + ("name",), "must be 2-256 characters: lowercase letters, digits and . _ - (and / between parts)"
+            )
+        v.type(repo, "scan_on_push", bool, path, "true or false")
+        if "tag_mutability" in repo and repo["tag_mutability"] not in TAG_MUTABILITIES:
+            v.add(path + ("tag_mutability",), f"must be one of {', '.join(TAG_MUTABILITIES)}")
+        v.type(repo, "lifecycle_policy", dict, path, "a mapping (the lifecycle policy)")
 
     # ses identities
     identity_names: dict[str, tuple[Any, ...]] = {}

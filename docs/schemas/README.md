@@ -24,6 +24,8 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 | `awsemu cwlogs tail --json (each line)` | [cwlogs-tail-line.schema.json](cwlogs-tail-line.schema.json) |
 | `awsemu ddb ls --json` | [ddb-ls.schema.json](ddb-ls.schema.json) |
 | `awsemu doctor --json` | [doctor.schema.json](doctor.schema.json) |
+| `awsemu ecr ls --json` | [ecr-ls.schema.json](ecr-ls.schema.json) |
+| `awsemu ecs ls --json` | [ecs-ls.schema.json](ecs-ls.schema.json) |
 | `awsemu events pipes --json` | [events-pipes.schema.json](events-pipes.schema.json) |
 | `awsemu events schedules --json` | [events-schedules.schema.json](events-schedules.schema.json) |
 | `awsemu explain [CALL] --json` | [explain.schema.json](explain.schema.json) |

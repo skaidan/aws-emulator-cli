@@ -372,6 +372,20 @@ def test_identify_reads_json_bodies_under_1mb(size, resource):
     assert ac.identify("POST", "/", headers, _json_body(size)).resource == resource
 
 
+@pytest.mark.parametrize(
+    "service, target, body, resource",
+    [
+        ("ecr", "AmazonEC2ContainerRegistry_V20150921.DescribeImages", {"repositoryName": "app/web"}, "app/web"),
+        ("ecs", "AmazonEC2ContainerServiceV20141113.CreateCluster", {"clusterName": "dev"}, "dev"),
+        ("ecs", "AmazonEC2ContainerServiceV20141113.ListServices", {"cluster": "arn:aws:ecs:r:1:cluster/dev"}, "dev"),
+    ],
+)
+def test_identify_names_the_repository_or_cluster(service, target, body, resource):
+    headers = {**auth(service), "x-amz-target": target}
+    found = ac.identify("POST", "/", headers, json.dumps(body).encode())
+    assert (found.service, found.resource) == (service, resource)
+
+
 def test_identify_cbor_by_path_or_header():
     i = ac.identify("POST", "/service/CloudWatch/operation/ListMetrics", auth("monitoring"), b"")
     assert (i.protocol, i.operation) == ("smithy-rpc-v2-cbor", "ListMetrics")

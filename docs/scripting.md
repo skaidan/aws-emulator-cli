@@ -55,7 +55,7 @@ awsemu seed validate seed.yaml; [ $? -eq 2 ] && echo "fix the seed"
 Every `--json` output has a **JSON Schema** in [`docs/schemas/`](schemas/README.md), and the tests validate real outputs against them, so scripts can check what they read.
 
 - `--json` prints one JSON document to standard output (`kinesis read --json`, `cwlogs tail --json` and `stack events --json` print one object per line, see below). Warnings and errors go to standard error.
-- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `events schedules`, `events pipes`, `firehose ls`, `firehose put`, `stack ls`, `stack events`, `stack outputs`, `stack deploy`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls`, `ses identities`, `appconfig ls`, `appconfig get` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
+- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `events schedules`, `events pipes`, `firehose ls`, `firehose put`, `ecr ls`, `ecs ls`, `stack ls`, `stack events`, `stack outputs`, `stack deploy`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls`, `ses identities`, `appconfig ls`, `appconfig get` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
 - **AWS resources passed through** keep AWS's own field names (`PascalCase` or `camelCase`, as the AWS API returns them): buckets, objects, messages, functions, state machines, executions, rules, buses, subscriptions, secrets, parameters, streams.
 - Dates are ISO 8601 strings (`2026-11-16T12:00:00+00:00`). Numbers stored by DynamoDB come out as JSON numbers; binary data as base64.
 - `null` means "not known" or "doesn't apply" (for example `pid` when awsemu didn't start the emulator).
@@ -337,6 +337,24 @@ Customer-managed keys only; `aliases` is empty for a key without one.
 ```
 
 `errors` has up to five `record N: CODE: message` lines for the records that failed. The exit code is 1 when `failed` isn't 0.
+
+### `awsemu ecr ls --json`
+
+```json
+[{"repository": "shop/api", "uri": "000000000000.dkr.ecr.us-east-1.localhost/shop/api", "images": 2, "tags": ["latest", "v1"]}]
+```
+
+`images` counts images (an untagged one too); `tags` has every tag of every image, sorted.
+
+### `awsemu ecs ls [--cluster C] --json`
+
+```json
+[{"name": "dev", "status": "ACTIVE", "running_tasks": 0, "pending_tasks": 1,
+  "services": [{"name": "web", "status": "ACTIVE", "desired": 1, "running": 0, "pending": 1, "task_definition": "web:1"}],
+  "tasks": [{"task": "0123abcd", "task_definition": "web:1", "status": "PENDING", "desired_status": "RUNNING", "group": "service:web"}]}]
+```
+
+`tasks` is empty unless `--cluster` names the cluster. `task_definition` is `family:revision`.
 
 ### `awsemu stack ls --json`
 

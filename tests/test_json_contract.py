@@ -316,6 +316,26 @@ def test_firehose(runner, monkeypatch, running):
     }
 
 
+def test_ecr_and_ecs(runner, monkeypatch, running):
+    from awsemu.commands import ecr as ecr_cmd
+    from awsemu.commands import ecs as ecs_cmd
+    from tests import test_ecr, test_ecs
+
+    f = test_ecr.Ecr([test_ecr.repo("app/web")], images={"app/web": [test_ecr.image("app/web", "sha256:a", "v1")]})
+    monkeypatch.setattr(ecr_cmd, "client", lambda service, port: f)
+    assert run_json(runner, "ecr", "ls", "--json") == [
+        {"repository": "app/web", "uri": f"{test_ecr.URI}/app/web", "images": 1, "tags": ["v1"]}
+    ]
+    g = test_ecs.Ecs(
+        [test_ecs.cluster("dev")],
+        services={"dev": [test_ecs.service("dev", "web-svc")]},
+        tasks={"dev": [test_ecs.task("dev", "t1")]},
+    )
+    monkeypatch.setattr(ecs_cmd, "client", lambda service, port: g)
+    found = run_json(runner, "ecs", "ls", "--cluster", "dev", "--json")
+    assert found[0]["services"][0]["task_definition"] == "web:1" and found[0]["tasks"][0]["task"] == "t1"
+
+
 def test_stack(runner, monkeypatch, running, tmp_path):
     from awsemu import clients
     from awsemu.commands import stack as cmd

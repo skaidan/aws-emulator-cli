@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -424,6 +424,35 @@ What the emulator does (measured on emulator 1.0.961, about 90 resource types de
 
 Other behaviour: `CreateChangeSet` with no changes answers `FAILED` with "The submitted information didn't contain changes" (what `deploy` reads as "no changes"); parameters, `Fn::Sub`, `Ref`, `Fn::GetAtt`, conditions, mappings, exports and `Fn::ImportValue` work; the first event of a new stack is `REVIEW_IN_PROGRESS`; `DescribeStacks` by name fails once the stack is deleted. Some types the emulator's issue list says are never provisioned (X-Ray, CodePipeline, MSK configurations, ELBv2 target groups) work on this release, so measure again with yours before trusting the list: `awsemu check` warns about the six types above in your templates.
 
+## ECR
+
+```bash
+awsemu ecr ls                                       # repository, uri, images, tags
+awsemu ecr ls --json                                # [{repository, uri, images, tags}]
+awsemu ecr login                                    # docker login to the emulator's registry
+awsemu ecr login --print                            # just the password (like aws ecr get-login-password)
+awsemu describe arn:aws:ecr:us-east-1:000000000000:repository/shop/api
+```
+
+Repositories are created from a [seed](seeds.md) (`repositories:`: `scan_on_push`, `tag_mutability` and a `lifecycle_policy`; never images) or with boto3 and the AWS CLI. `ecr login` asks the emulator for an authorization token and gives it to `docker login --username AWS --password-stdin ADDRESS` through stdin (never on the command line), with ADDRESS the token's proxy endpoint (`127.0.0.1:PORT`). Then `docker pull 127.0.0.1:PORT/REPOSITORY:TAG` works for images that are in a repository. `--print` writes the password to standard output and the matching `docker login` command to standard error, so `awsemu ecr login --print | docker login -u AWS --password-stdin 127.0.0.1:PORT` does the same by hand.
+
+What the emulator does (checked on emulator 1.0.961): the control plane works (`CreateRepository`, `DescribeRepositories`, `DescribeImages`, `ListImages`, the lifecycle policy, scanning and tag mutability calls, and the image calls `InitiateLayerUpload`, `UploadLayerPart`, `CompleteLayerUpload` and `PutImage`). It also serves a **read-only Docker registry** at the token's proxy endpoint, `https://127.0.0.1:PORT`: `GET /v2/` and the manifest and blob reads answer, with the token as Basic authentication (`401` without it). **Pushing doesn't work**: `docker push` of an image with layers fails with `the operation is unsupported` (the registry answers `405` to `POST` and `PUT`), so to put an image in a repository, use the ECR API (`PutImage`, as the real tests do) and then pull it. The `repositoryUri` the API reports, `ACCOUNT.dkr.ecr.REGION.localhost/NAME`, doesn't name the port, so pull from `127.0.0.1:PORT` instead.
+
+**TLS.** The registry uses the emulator's own CA. Docker trusts `127.0.0.0/8` and `::1` without a certificate (they are insecure registries by default), so `ecr login` and `docker pull` on `127.0.0.1` need no setup. For another address (an emulator in a container reached by name, or from another machine), Docker needs the CA once: `sudo mkdir -p /etc/docker/certs.d/HOST:PORT && sudo cp ~/.aws/emulator/PORT/ca.pem /etc/docker/certs.d/HOST:PORT/ca.crt`, or `HOST:PORT` under `"insecure-registries"` in `/etc/docker/daemon.json` (then restart Docker). When `docker login` fails because of the certificate, `ecr login` prints these steps with your paths. `awsemu` changes no Docker setting itself.
+
+## ECS
+
+```bash
+awsemu ecs ls                                       # clusters: running and pending tasks, services
+awsemu ecs ls --cluster dev                         # one cluster (name or ARN): its services and its tasks
+awsemu ecs ls --json                                # [{name, status, running_tasks, pending_tasks, services, tasks}]
+awsemu describe arn:aws:ecs:us-east-1:000000000000:cluster/dev
+```
+
+`ecs ls` only reads: clusters, task definitions and services belong in your infrastructure code (Terraform, CDK, CloudFormation with [`awsemu stack deploy`](#cloudformation)), so there is no `clusters:` seed section. Each service shows its status, desired, running and pending counts and its task definition (`family:revision`); `tasks` in the JSON is filled only with `--cluster` (task id, task definition, last status, desired status and group).
+
+What the emulator does (checked on emulator 1.0.961): clusters, task definitions and services are stored and listed (`ListClusters`, `DescribeClusters`, `ListServices`, `DescribeServices`, `ListTasks`, `DescribeTasks`, `ListTaskDefinitions`). It **doesn't run containers**: no task ever reached `RUNNING` (they stay `PROVISIONING` and then `PENDING`, with `runningCount` 0, and `docker ps` shows nothing new); a service with `desiredCount` 1 just shows one pending task. `RunTask` on an EC2 cluster fails with `No Container Instances were found in your cluster`; a Fargate task or service needs a subnet that exists (take one from `ec2 describe-subnets`). Use it to test that your infrastructure code creates the cluster, task definition and service you expect, not that the containers run.
+
 ## Any resource by its ARN
 
 ```bash
@@ -433,7 +462,7 @@ awsemu describe arn:aws:s3:::photos/cat.jpg
 awsemu describe arn:aws:states:us-east-1:000000000000:execution:greeter:awsemu-1a2b3c
 ```
 
-Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), Firehose (delivery streams), CloudFormation (stacks), AppConfig (applications, environments and profiles), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
+Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), Firehose (delivery streams), CloudFormation (stacks), ECR (repositories), ECS (clusters), AppConfig (applications, environments and profiles), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
 
 ## Any operation: `awsemu call`
 

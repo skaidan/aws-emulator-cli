@@ -99,6 +99,8 @@ ORDER = (
     "apigateway",
     "cognito",
     "cloudformation",
+    "ecr",
+    "ecs",
 )
 
 _REGISTRY: dict[str, Service] | None = None

@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/ecs-ls.schema.json",
+  "title": "awsemu ecs ls --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "name",
+      "pending_tasks",
+      "running_tasks",
+      "services",
+      "status",
+      "tasks"
+    ],
+    "properties": {
+      "name": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      },
+      "running_tasks": {
+        "type": "integer"
+      },
+      "pending_tasks": {
+        "type": "integer"
+      },
+      "services": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "desired",
+            "name",
+            "pending",
+            "running",
+            "status",
+            "task_definition"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "desired": {
+              "type": "integer"
+            },
+            "running": {
+              "type": "integer"
+            },
+            "pending": {
+              "type": "integer"
+            },
+            "task_definition": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "tasks": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "desired_status",
+            "group",
+            "status",
+            "task",
+            "task_definition"
+          ],
+          "properties": {
+            "task": {
+              "type": "string"
+            },
+            "task_definition": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "desired_status": {
+              "type": "string"
+            },
+            "group": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}
