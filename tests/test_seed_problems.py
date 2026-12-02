@@ -33,7 +33,7 @@ ERRORS = [
         "version: 2\nzzz: 1\n",
         [
             "seed.yaml:1  version: unsupported version 2 (this awsemu reads version 1)",
-            "seed.yaml:2  zzz: unknown field (allowed: apis, buckets, functions, parameters, queues, rules, secrets, "
+            "seed.yaml:2  zzz: unknown field (allowed: apis, buckets, functions, kms_keys, parameters, queues, rules, secrets, "
             "state_machines, streams, tables, topics, user_pools, version)",
         ],
     ),

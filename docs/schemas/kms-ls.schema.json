@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/kms-ls.schema.json",
+  "title": "awsemu kms ls --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "aliases",
+      "description",
+      "keyId",
+      "keySpec",
+      "keyState",
+      "keyUsage"
+    ],
+    "properties": {
+      "keyId": {
+        "type": "string"
+      },
+      "aliases": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "keySpec": {
+        "type": "string"
+      },
+      "keyUsage": {
+        "type": "string"
+      },
+      "keyState": {
+        "type": "string"
+      },
+      "description": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **KMS**: `kms_keys:` in seeds (`{aliases, description, key_spec, key_usage, policy}`; a key is identified by its first alias, applying is idempotent, creates missing aliases, updates the description and policy only when they differ, fails an entry that would change `key_spec`/`key_usage`, and never deletes), `awsemu kms ls [--json]` (customer-managed keys with their aliases; AWS-managed keys and keys pending deletion are left out), and KMS keys in `overview`, `ui`, `watch`, `describe` (`key/ID` and `alias/NAME` ARNs) and shell completion. `seed export`, snapshots and `seed import --profile` keep aliases, descriptions, non-default specs and non-default key policies, never key material.
+
 ## 0.15.2 — 2026-12-02
 
 ### Added

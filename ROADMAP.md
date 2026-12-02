@@ -216,7 +216,7 @@ Evidence: the emulator has 438 service models, and the public fidelity suite has
 
 **Next: services that are configuration people seed**
 
-- ⬜ **KMS** (95.8%) keys and aliases in seeds (so `alias/my-app` exists before the app starts), and `awsemu kms ls`. `seed import --profile` reads aliases and key policies (never key material).
+- ✅ **KMS** (95.8%) keys and aliases in seeds (so `alias/my-app` exists before the app starts), and `awsemu kms ls`. `seed import --profile` reads aliases and key policies (never key material). Done: `kms_keys:` in seeds (`aliases` with the first one naming the key, `description`, `key_spec`, `key_usage`, `policy`; idempotent, never deletes, a changed spec or usage fails the entry), `awsemu kms ls [--json]` (customer-managed keys only), keys in `overview`, `ui`, `watch`, `describe` (key and alias ARNs) and completion, `seed export`, snapshots and `seed import --profile` of aliases, descriptions and non-default policies (never key material; keys without an alias are skipped with a note). Checked on emulator 1.0.987: `CreateKey`, `CreateAlias`, `ListAliases`, `GetKeyPolicy`, `PutKeyPolicy` and `UpdateKeyDescription` work.
 - ⬜ **EventBridge Scheduler** (94.6%) and **Pipes** (93.9%) under `awsemu events`: `schedules ls`, `pipes ls`, and both in seeds, `describe` and `check`.
 - ⬜ **SES v2** (81.0%) and **SES** (93.0%): verified identities in seeds, and `awsemu ses sent [--to ADDR] [--follow]` to see the mail your code sent, if the emulator keeps sent messages in a readable form (check first; otherwise the proxy log can show them).
 - ⬜ **AppConfig** (98.1%, data plane 100%): applications, profiles and hosted versions in seeds, and `awsemu appconfig get APP ENV PROFILE` to read what the app would see.

@@ -29,6 +29,7 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 | `awsemu install --list --json` | [install-list.schema.json](install-list.schema.json) |
 | `awsemu issues SERVICE --json` | [issues.schema.json](issues.schema.json) |
 | `awsemu kinesis read --json (each line)` | [kinesis-read-line.schema.json](kinesis-read-line.schema.json) |
+| `awsemu kms ls --json` | [kms-ls.schema.json](kms-ls.schema.json) |
 | `awsemu overview --json` | [overview.schema.json](overview.schema.json) |
 | `awsemu proxy calls --json` | [proxy-calls.schema.json](proxy-calls.schema.json) |
 | `awsemu proxy cost --json` | [proxy-cost.schema.json](proxy-cost.schema.json) |

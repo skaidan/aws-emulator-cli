@@ -406,6 +406,28 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
                         elif isinstance(val, (dict, list, bool)) or val is None:
                             v.add(up + ("attributes", k), "must be text or a number")
 
+    # kms keys
+    aliases_seen: dict[str, tuple[Any, ...]] = {}
+    for path, kk in items("kms_keys"):
+        aliases = kk.get("aliases")
+        if not aliases:
+            v.add(path, "'aliases' is required: a list like [alias/my-app]")
+        elif not isinstance(aliases, list):
+            v.add(path + ("aliases",), "must be a list of aliases")
+        for j, alias in enumerate(aliases if isinstance(aliases, list) else []):
+            ap = path + ("aliases", j)
+            if not isinstance(alias, str) or not alias.startswith("alias/") or alias == "alias/":
+                v.add(ap, "must be an alias like alias/my-app")
+            elif alias.startswith("alias/aws/"):
+                v.add(ap, "alias/aws/ is reserved for AWS-managed keys")
+            elif alias in aliases_seen:
+                v.add(ap, f"duplicate alias '{alias}' (also at {_fmt_path(aliases_seen[alias])})")
+            else:
+                aliases_seen[alias] = ap
+        for field in ("description", "key_spec", "key_usage"):
+            v.type(kk, field, str, path, "text")
+        v.type(kk, "policy", dict, path, "a mapping (the key policy)")
+
     # state machines
     for path, sm in items("state_machines"):
         v.name(sm, path, machine_names)

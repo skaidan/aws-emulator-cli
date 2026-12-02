@@ -130,6 +130,16 @@ def test_import_reads_configuration_not_data():
         "kinesis": FakeClient(list_streams=[{"StreamNames": []}]),
         "stepfunctions": FakeClient(list_state_machines=[{"stateMachines": []}]),
         "events": FakeClient(list_rules=[{"Rules": []}]),
+        "kms": FakeClient(
+            list_keys=[{"Keys": [{"KeyId": "k1"}, {"KeyId": "k2"}]}],
+            list_aliases=[
+                {"Aliases": [{"AliasName": "alias/app", "TargetKeyId": "k1"}, {"AliasName": "alias/aws/s3"}]}
+            ],
+            describe_key=lambda KeyId: {
+                "KeyMetadata": {"KeyId": KeyId, "KeyManager": "CUSTOMER", "KeyState": "Enabled", "Description": "d"}
+            },
+            get_key_policy={"Policy": '{"Statement": [{"Sid": "Enable IAM User Permissions"}]}'},
+        ),
     }
     data, notes = ra.import_seed(FakeSession(clients), set(seedlib.SECTIONS))
     assert data["buckets"] == [{"name": "here"}]
@@ -139,8 +149,11 @@ def test_import_reads_configuration_not_data():
     assert data["secrets"] == [{"name": "db/password", "value": ra.PLACEHOLDER}]
     assert {"name": "/app/key", "value": ra.PLACEHOLDER, "type": "SecureString"} in data["parameters"]
     assert {"name": "/app/host", "value": "db"} in data["parameters"]
+    assert data["kms_keys"] == [{"aliases": ["alias/app"], "description": "d"}]
+    assert any("1 KMS key(s)" in n for n in notes) and any("without an alias" in n for n in notes)
     ops = [op for c in clients.values() for op, _ in c.calls]
     assert "get_secret_value" not in ops and "scan" not in ops and "get_object" not in ops
+    assert not {"decrypt", "generate_data_key", "create_key", "get_public_key"} & set(ops)
     assert dict(clients["ssm"].calls)["get_parameters"]["WithDecryption"] is False
     assert any("email" in n for n in notes) and any("functions" in n for n in notes)
     seedlib.load_text(seedlib.dump(data))  # a valid seed

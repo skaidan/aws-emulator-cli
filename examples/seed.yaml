@@ -57,6 +57,10 @@ parameters:
   - {name: /shop/allowed-origins, value: ["http://localhost:3000", "http://127.0.0.1:3000"]}
   - {name: /shop/signing-key, value: local-signing-key, type: SecureString}
 
+kms_keys:
+  - aliases: [alias/shop]
+    description: Encrypts the shop's data in local development
+
 apis:
   # Imported definition (YAML or JSON), deployed to the 'dev' stage:  awsemu api invoke shop-api GET /health
   - {name: shop-api, openapi: ./api/shop.yaml, type: rest}

@@ -1,6 +1,6 @@
 # Seeds: reproducible starting data
 
-The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users) so you can recreate it with one command.
+The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users and KMS keys with their aliases) so you can recreate it with one command.
 
 ```bash
 awsemu seed apply seed.yaml          # apply to an emulator that's already running
@@ -118,11 +118,20 @@ user_pools:
         attributes: {name: Ana}           # optional
       - {email: bob@example.com, password: "Passw0rd!x"}   # or the password itself
     identity_pool: true        # optional: an identity pool for this pool, with an authenticated role
+
+kms_keys:
+  - aliases: [alias/my-app, alias/my-app-old]   # the first one names the key; each starts with alias/
+    description: App data key  # optional
+    key_spec: SYMMETRIC_DEFAULT   # optional (also RSA_2048, ECC_NIST_P256...); can't change later
+    key_usage: ENCRYPT_DECRYPT    # optional (also SIGN_VERIFY...); can't change later
+    policy: {Version: "2012-10-17", Statement: [...]}   # optional: the key policy, as a mapping
 ```
 
 `apis` match by name. `function:` creates an HTTP API with a `$default` route and stage (re-applying reports `unchanged`, or `updated` when the function changed). `openapi:` imports the definition under the seed's `name` (it replaces the file's `info.title`); a REST API is deployed to `stage`, an HTTP API gets the `$default` stage with auto-deploy. Applying again overwrites an imported API with the file and deploys it again, so it always reports `updated`. HTTP APIs import JSON only, so awsemu converts YAML. Nothing is deleted. `seed export` writes the `function:` form and notes the APIs it leaves out (export those with `aws apigateway get-export`).
 
 `user_pools` match by name, and so do their clients (`name/client`) and users (`name/email`). A new pool gets the clients you list (`app` if you list none) with password, refresh-token and admin sign-in flows. A user is created confirmed, with its email verified, no email sent and a permanent password (so `awsemu cognito token` works at once). Give exactly one of `password` (plain text in the seed, like `secrets`, so keep such seeds out of version control) or `password_env` (the name of an environment variable; applying fails for that user when it isn't set). A user that exists gets its password and attributes set again and reports `updated`, so applying always resets the passwords to the seed's; nothing is deleted (users and clients you leave out stay). `identity_pool: true` creates the identity pool `NAME-ids`, which trusts every client of the pool and lets only signed-in users in, and the role `NAME-authenticated` (trust: `cognito-identity.amazonaws.com`, `sts:AssumeRoleWithWebIdentity`) for its authenticated identities; `awsemu cognito credentials` then turns a user's token into credentials for that role. `seed export` (and so `snapshot save`) writes pools, clients and `identity_pool: true`, but not users: their passwords can't be read, so a restore couldn't sign them in. A note says how many users each pool had; list them under `users:` yourself. `seed import` leaves user pools out: their users are personal data.
+
+`kms_keys` match by their first alias: if it exists, so does the key. A new key is created with the description, `key_spec` (default `SYMMETRIC_DEFAULT`), `key_usage` (default `ENCRYPT_DECRYPT`) and `policy` you give (AWS's default key policy when you give none), and every alias in the list is pointed at it. A key that exists gets a new description, a new policy and the aliases it lacks, only when they differ (the result is `updated`, or `unchanged`); an alias of another key, or a different `key_spec` or `key_usage`, fails that entry (a key can't change them: delete it or use another alias). Nothing is deleted. Aliases starting with `alias/aws/` are AWS's, and keys waiting for deletion are ignored. `seed export` (and `snapshot save`) and `seed import` write one entry per customer-managed key that has an alias: the description, `key_spec` and `key_usage` when they aren't the defaults, and `policy` unless it's the default key policy (one statement, "Enable IAM User Permissions"); a note counts the keys without an alias. Key material is never read, so a restored or imported key is a new key.
 
 Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) are relative to the seed file.
 
@@ -146,6 +155,7 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `rules[].targets` | one of `sqs`, `lambda`, `sns`, `stepfunctions` or `kinesis`, `input` | one of the five |
 | `apis` | `name`, one of `function` or `openapi`, `type` (`rest`, `http`), `stage` (REST) | `name`, `function` or `openapi` |
 | `user_pools` | `name`, `clients` (names), `users`, `identity_pool` | `name` |
+| `kms_keys` | `aliases`, `description`, `key_spec`, `key_usage`, `policy` | `aliases` (not empty) |
 | `user_pools[].users` | `email`, one of `password` or `password_env`, `attributes` | `email` and one of the two |
 
 ## Validation
@@ -202,7 +212,7 @@ parameter  /app/host      updated
 
 If a resource fails, `apply` carries on with the rest, marks it as `failed` with the reason and exits with code 1.
 
-The order is: buckets, queues, tables, streams, secrets, parameters, functions, state machines, topics and rules, so everything a function, a subscription or a rule points at exists first.
+The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, functions, state machines, topics and rules, so everything a function, a subscription or a rule points at exists first.
 
 ## Export
 
@@ -248,6 +258,7 @@ awsemu seed apply seed.yaml
 | `functions` | — | everything: their code isn't read |
 | `apis` | — | everything: definitions can hold secrets (integration headers, stage variables) |
 | `user_pools` | — | everything: users are personal data and passwords can't be read |
+| `kms_keys` | aliases, descriptions, key specs and usages, policies (when not the default) | key material: local keys are new; keys without an alias (noted) |
 
 How it's kept read-only and away from the wrong account:
 

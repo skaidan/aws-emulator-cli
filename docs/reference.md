@@ -31,6 +31,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`install`](#awsemu-install) — Install a given emulator version: the Linux package, or a Docker image.
 - [`issues`](#awsemu-issues) — The emulator's known gaps, from AWS's own issue files.
 - [`kinesis`](#awsemu-kinesis) — Kinesis: data streams and records.
+- [`kms`](#awsemu-kms) — KMS keys: the customer-managed keys and their aliases.
 - [`lambda`](#awsemu-lambda) — Lambda: deploy, invoke and inspect functions.
 - [`logs`](#awsemu-logs) — Show the emulator's log, prettified (also after it stopped).
 - [`mcp`](#awsemu-mcp) — An MCP server, so coding agents test against the emulator, never AWS.
@@ -966,6 +967,22 @@ awsemu kinesis rm [OPTIONS] STREAM
 | --- | --- |
 | `-y, --yes` | Don't ask for confirmation (for scripts). |
 
+## `awsemu kms`
+
+KMS keys: the customer-managed keys and their aliases.
+
+### `awsemu kms ls`
+
+List customer-managed keys with their aliases (never key material).
+
+```
+awsemu kms ls [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
 ## `awsemu lambda`
 
 Lambda: deploy, invoke and inspect functions. Alias: 'awsemu fn'.
@@ -1110,7 +1127,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|ssm|kinesis|events|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ssm|kinesis|events|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -1539,7 +1556,7 @@ awsemu seed export [OPTIONS]
 | `-o, --output FILE` | Write to this file (default: stdout). |
 | `--objects-dir DIRECTORY` | Save binary or large S3 objects, and Lambda functions' code, here (referenced from the seed). |
 | `--no-secrets` | Leave out secrets and SecureString parameters. |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys]` | Only these sections. Repeatable. |
 
 ### `awsemu seed import`
 
@@ -1564,7 +1581,7 @@ awsemu seed import [OPTIONS]
 | `--profile NAME` | The AWS profile to read with (required: the default credentials are never used).  [required] |
 | `--region REGION` | Region to read (default: the profile's). |
 | `-o, --output FILE` | Write to this file (default: stdout). |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys]` | Only these sections. Repeatable. |
 | `--yes` | Don't ask before reading the account. |
 
 ### `awsemu seed validate`
@@ -2075,7 +2092,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: dynamodb, events, kinesis, lambda, s3, secrets, sfn, sns, sqs, ssm). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: dynamodb, events, kinesis, kms, lambda, s3, secrets, sfn, sns, sqs, ssm). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |

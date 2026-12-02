@@ -22,6 +22,7 @@ SECTIONS = (
     "rules",
     "apis",
     "user_pools",
+    "kms_keys",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -42,6 +43,7 @@ FIELDS = {
     "rules": {"name", "bus", "description", "pattern", "schedule", "enabled", "targets"},
     "apis": {"name", "function", "openapi", "type", "stage"},
     "user_pools": {"name", "clients", "users", "identity_pool"},
+    "kms_keys": {"aliases", "description", "key_spec", "key_usage", "policy"},
     "users": {"email", "password", "password_env", "attributes"},
     "targets": {"sqs", "lambda", "sns", "stepfunctions", "kinesis", "input"},
 }
