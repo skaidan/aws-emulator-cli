@@ -290,3 +290,14 @@ def test_every_operation_awsemu_calls_exists_in_botocore_with_those_arguments(at
     for name, kwargs in athena.calls:
         assert name in ops, f"athena has no operation {name}"
         assert set(kwargs) <= set(model.operation_model(ops[name]).input_shape.members)
+
+
+def test_emulator_clients_speak_json_to_athena_whatever_botocore_ships():
+    """botocore 1.44.18 moved Athena to rest-json, which the emulator rejects; awsemu ships the json model."""
+    from awsemu import clients
+
+    session = clients._session_for("k", "s")
+    model = session.client("athena", region_name="us-east-1").meta.service_model
+    assert model.protocol == "json" and "StartQueryExecution" in model.operation_names
+    assert session.client("sqs", region_name="us-east-1").meta.service_model.service_name == "sqs"  # others: botocore's
+    assert (clients.MODELS / "athena" / "2017-05-18" / "service-2.json.gz").is_file()
