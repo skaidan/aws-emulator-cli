@@ -143,6 +143,17 @@ appconfig:
           values: {dark-mode: {enabled: true}}
       - {name: motd, content: "Welcome", content_type: text/plain}   # content_type is optional
 
+delivery_streams:
+  - name: clicks
+    source: {stream: clicks-raw}   # optional: read a Kinesis stream (or {arn: ...}); default: direct puts
+    s3:
+      bucket: analytics            # required
+      prefix: clicks/              # optional
+      buffer_seconds: 60           # optional: 60-900 (default 300)
+      buffer_mb: 5                 # optional: 1-128 (default 5)
+      compression: GZIP            # optional: UNCOMPRESSED (default), GZIP, ZIP, Snappy, HADOOP_SNAPPY
+    role: arn:aws:iam::000000000000:role/firehose   # optional: default, a role awsemu creates
+
 schedules:
   - name: nightly
     group: default             # optional; the group is created if missing
@@ -167,6 +178,8 @@ pipes:
 `user_pools` match by name, and so do their clients (`name/client`) and users (`name/email`). A new pool gets the clients you list (`app` if you list none) with password, refresh-token and admin sign-in flows. A user is created confirmed, with its email verified, no email sent and a permanent password (so `awsemu cognito token` works at once). Give exactly one of `password` (plain text in the seed, like `secrets`, so keep such seeds out of version control) or `password_env` (the name of an environment variable; applying fails for that user when it isn't set). A user that exists gets its password and attributes set again and reports `updated`, so applying always resets the passwords to the seed's; nothing is deleted (users and clients you leave out stay). `identity_pool: true` creates the identity pool `NAME-ids`, which trusts every client of the pool and lets only signed-in users in, and the role `NAME-authenticated` (trust: `cognito-identity.amazonaws.com`, `sts:AssumeRoleWithWebIdentity`) for its authenticated identities; `awsemu cognito credentials` then turns a user's token into credentials for that role. `seed export` (and so `snapshot save`) writes pools, clients and `identity_pool: true`, but not users: their passwords can't be read, so a restore couldn't sign them in. A note says how many users each pool had; list them under `users:` yourself. `seed import` leaves user pools out: their users are personal data.
 
 `kms_keys` match by their first alias: if it exists, so does the key. A new key is created with the description, `key_spec` (default `SYMMETRIC_DEFAULT`), `key_usage` (default `ENCRYPT_DECRYPT`) and `policy` you give (AWS's default key policy when you give none), and every alias in the list is pointed at it. A key that exists gets a new description, a new policy and the aliases it lacks, only when they differ (the result is `updated`, or `unchanged`); an alias of another key, or a different `key_spec` or `key_usage`, fails that entry (a key can't change them: delete it or use another alias). Nothing is deleted. Aliases starting with `alias/aws/` are AWS's, and keys waiting for deletion are ignored. `seed export` (and `snapshot save`) and `seed import` write one entry per customer-managed key that has an alias: the description, `key_spec` and `key_usage` when they aren't the defaults, and `policy` unless it's the default key policy (one statement, "Enable IAM User Permissions"); a note counts the keys without an alias. Key material is never read, so a restored or imported key is a new key.
+
+`delivery_streams` match by name, and only S3 destinations (ExtendedS3) are known to seeds. A new delivery stream is created (waiting up to 30 s for `ACTIVE`) with the role `awsemu-firehose-role`, which awsemu creates, or the `role:` you give. A `source: {stream: NAME}` makes it read that Kinesis stream (awsemu lets its own role read it); without one, you put records in it directly (`awsemu firehose put`). One that exists is updated (`UpdateDestination`) when its bucket, prefix, buffering, compression or given role differ, and reports `unchanged` otherwise; its source can't change (the entry fails: delete the stream first), and neither can a stream whose destination isn't S3. Nothing is deleted. The bucket (and the Kinesis stream) must exist: the seed's `buckets` and `streams` are applied first, and a bucket or stream outside the seed is warned about. `seed export` (and `snapshot save`) writes S3 delivery streams (leaving out the role when it's awsemu's own) and notes the others it skips. `seed import` keeps only those whose bucket (and Kinesis source) it imported too, and never copies roles. The emulator doesn't write the records to the bucket (see the [services guide](services.md#firehose)).
 
 `schedules` match by group and name (`name`, or `group/name` outside the default group); `pipes` by name. A schedule or pipe needs a role, which awsemu creates (`awsemu-scheduler-role`, `awsemu-pipes-role`); give `role:` (an ARN) to use another. A new schedule creates its group if missing; one that exists is updated when the expression, time zone, state, description, input or target differ, and reports `unchanged` otherwise. A pipe is updated when its target, role, state, description or filter differ, after waiting for the emulator to finish creating it; a pipe's source can't change (the entry fails: delete the pipe first), and neither can a `table:` source without a stream. Nothing is deleted. `queue`, `function`, `topic` and `stream` take names, like rule targets; the other seed sections they name are warned about when missing from the file. `seed export` (and `snapshot save`) writes shortcuts where it can (`arn:` otherwise) and leaves out the role when it's awsemu's own. `seed import` keeps only the schedules and pipes whose target and source it imported too (queues, topics, streams and tables; never functions) and never copies roles. The emulator stores them but may not run them (see the [services guide](services.md#scheduler-and-pipes)).
 
@@ -196,6 +209,9 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `rules[].targets` | one of `sqs`, `lambda`, `sns`, `stepfunctions` or `kinesis`, `input` | one of the five |
 | `apis` | `name`, one of `function` or `openapi`, `type` (`rest`, `http`), `stage` (REST) | `name`, `function` or `openapi` |
 | `user_pools` | `name`, `clients` (names), `users`, `identity_pool` | `name` |
+| `delivery_streams` | `name`, `source`, `s3`, `role` | `name`, `s3` |
+| `delivery_streams[].source` | one of `stream` or `arn` | one of them |
+| `delivery_streams[].s3` | `bucket`, `prefix`, `buffer_seconds` (60-900), `buffer_mb` (1-128), `compression` | `bucket` |
 | `kms_keys` | `aliases`, `description`, `key_spec`, `key_usage`, `policy` | `aliases` (not empty) |
 | `email_identities` | `name` (an email address or a domain) | `name` |
 | `appconfig` | `name`, `description`, `environments`, `profiles` | `name` |
@@ -254,6 +270,7 @@ parameter  /app/host      updated
 | Trigger | Gives the function's role the permissions Lambda needs to read the queue or stream (the emulator checks them, like AWS), then creates the event source mapping | Adjusts `batch_size` and `enabled` |
 | State machine | Creates it (with the role `awsemu-sfn-role`) | Updates the definition if it differs; **error** if `express` changed (the type can't change) |
 | Rule | Creates it (and its bus if missing) | Updates the pattern, schedule, state or description if they differ |
+| Delivery stream | Creates it, with the role `awsemu-firehose-role`, and waits for `ACTIVE` | Updates the S3 destination (bucket, prefix, buffering, compression, role) if it differs; **error** if the source changed or the destination isn't S3 |
 | Schedule | Creates it (and its group if missing), with the role `awsemu-scheduler-role` | Updates the expression, time zone, state, description, input or target if they differ |
 | Pipe | Creates it, with the role `awsemu-pipes-role` | Updates the target, role, state, description or filter if they differ; **error** if the source changed |
 | Rule targets | Sets them, with the queue policy, the Lambda permission, or a role for Step Functions and Kinesis | Makes them match the seed: adds, changes, and removes the targets the seed no longer lists |
@@ -262,7 +279,7 @@ parameter  /app/host      updated
 
 If a resource fails, `apply` carries on with the rest, marks it as `failed` with the reason and exits with code 1.
 
-The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, SES identities, AppConfig, functions, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
+The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, SES identities, AppConfig, functions, delivery streams, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
 
 ## Export
 
@@ -311,6 +328,7 @@ awsemu seed apply seed.yaml
 | `kms_keys` | aliases, descriptions, key specs and usages, policies (when not the default) | key material: local keys are new; keys without an alias (noted) |
 | `email_identities` | the names (read-only: `ListIdentities`, `GetIdentityVerificationAttributes`) | nothing: locally they verify themselves |
 | `appconfig` | applications, environments and hosted profiles, **with their content** (the latest version; feature flags without timestamps) | profiles whose configuration isn't hosted (S3, SSM, noted); older versions, deployments |
+| `delivery_streams` | S3 destinations (bucket, prefix, buffering, compression, Kinesis source) whose bucket and source were imported too | the others (noted); roles |
 | `schedules`, `pipes` | those whose target (and source) was imported too | the others (noted); roles |
 
 How it's kept read-only and away from the wrong account:

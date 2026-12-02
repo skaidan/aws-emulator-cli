@@ -50,6 +50,8 @@ def schema_for(args: tuple) -> str | None:
         "kms ls": "kms-ls",
         "appconfig ls": "appconfig-ls",
         "appconfig get": "appconfig-get",
+        "firehose ls": "firehose-ls",
+        "firehose put": "firehose-put",
         "ses identities": "ses-identities",
         "ses sent": "ses-sent",
         "events schedules": "events-schedules",

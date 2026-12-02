@@ -89,6 +89,7 @@ ORDER = (
     "appconfig",
     "ssm",
     "kinesis",
+    "firehose",
     "events",
     "scheduler",
     "pipes",

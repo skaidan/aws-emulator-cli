@@ -61,6 +61,12 @@ kms_keys:
   - aliases: [alias/shop]
     description: Encrypts the shop's data in local development
 
+delivery_streams:
+  # Firehose writes what you put to the bucket after the buffer time:  awsemu firehose put shop-events '{"page": "/"}'
+  # (it also takes  source: {stream: NAME}  to read a Kinesis stream, and  --file FILE  puts a record per line)
+  - name: shop-events
+    s3: {bucket: shop-assets, prefix: events/, buffer_seconds: 60, compression: GZIP}
+
 schedules:
   # Sends {"task": "close-day"} to the orders queue every night at 02:00 Madrid time
   - name: close-day

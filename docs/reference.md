@@ -26,6 +26,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`exec`](#awsemu-exec) — Run COMMAND with the environment pointed at the emulator.
 - [`explain`](#awsemu-explain) — Say whether a failed call is a known emulator difference or likely your code.
 - [`fidelity`](#awsemu-fidelity) — How closely the emulator matches AWS: published scores, or the tests run here.
+- [`firehose`](#awsemu-firehose) — Firehose: delivery streams to S3, and putting records in them.
 - [`iam`](#awsemu-iam) — IAM permissions your code needs, from the calls it made (the proxy's log).
 - [`image`](#awsemu-image) — Build the Docker image (AWS doesn't publish a prebuilt one).
 - [`init`](#awsemu-init) — Create awsemu.toml in this folder.
@@ -816,6 +817,38 @@ awsemu fidelity show [OPTIONS] [SERVICES]...
 | `--refresh` | Download again instead of using the cache. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
+## `awsemu firehose`
+
+Firehose: delivery streams to S3, and putting records in them.
+
+### `awsemu firehose ls`
+
+List delivery streams with their status, source and destination.
+
+```
+awsemu firehose ls [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu firehose put`
+
+Put one record, or a record per line of a file: 'awsemu firehose put clicks '{"page": "/"}''.
+
+Each line of --file ends with a newline (Firehose doesn't add one), so S3 objects keep one record per line.
+Exits 1 if any record failed.
+
+```
+awsemu firehose put [OPTIONS] STREAM [DATA]
+```
+
+| Option | Description |
+| --- | --- |
+| `--file FILENAME` | One record per line of a file ('-' = stdin). |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
 ## `awsemu iam`
 
 IAM permissions your code needs, from the calls it made (the proxy's log).
@@ -1185,7 +1218,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -1614,7 +1647,7 @@ awsemu seed export [OPTIONS]
 | `-o, --output FILE` | Write to this file (default: stdout). |
 | `--objects-dir DIRECTORY` | Save binary or large S3 objects, and Lambda functions' code, here (referenced from the seed). |
 | `--no-secrets` | Leave out secrets and SecureString parameters. |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
 
 ### `awsemu seed import`
 
@@ -1639,7 +1672,7 @@ awsemu seed import [OPTIONS]
 | `--profile NAME` | The AWS profile to read with (required: the default credentials are never used).  [required] |
 | `--region REGION` | Region to read (default: the profile's). |
 | `-o, --output FILE` | Write to this file (default: stdout). |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
 | `--yes` | Don't ask before reading the account. |
 
 ### `awsemu seed validate`
@@ -2187,7 +2220,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, dynamodb, events, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, dynamodb, events, firehose, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |

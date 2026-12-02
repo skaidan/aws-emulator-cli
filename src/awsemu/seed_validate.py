@@ -10,6 +10,7 @@ from typing import Any
 
 from .seed_schema import (
     API_TYPES,
+    COMPRESSIONS,
     APPCONFIG_TYPES,
     FIELDS,
     KEY_TYPES,
@@ -564,5 +565,35 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.type(pipe, "filter", dict, path, "a mapping (an EventBridge event pattern)")
         end(pipe, "source", PIPE_SOURCES, path)
         end(pipe, "target", PIPE_TARGETS, path)
+
+    # delivery streams: an S3 destination and, optionally, a Kinesis stream as the source
+    delivery_names: dict[str, tuple[Any, ...]] = {}
+    bucket_names = {
+        b["name"] for b in data.get("buckets") or [] if isinstance(b, dict) and isinstance(b.get("name"), str)
+    }
+    for path, ds in items("delivery_streams"):
+        v.name(ds, path, delivery_names)
+        v.type(ds, "role", str, path, "text")
+        if "source" in ds:
+            end(ds, "source", ("stream", "arn"), path)
+        s3, where = ds.get("s3"), path + ("s3",)
+        if not isinstance(s3, dict):
+            v.add(where if "s3" in ds else path, "'s3' is required: a mapping with at least a 'bucket'")
+            continue
+        v.keys(s3, FIELDS["delivery_s3"], where)
+        bucket = s3.get("bucket")
+        if not isinstance(bucket, str) or not bucket:
+            v.add(where + ("bucket",) if "bucket" in s3 else where, "'bucket' is required (the name of a bucket)")
+        elif bucket not in bucket_names:
+            where_bucket = _fmt_path(where + ("bucket",))
+            seed.warnings.append(
+                f"{where_bucket}: '{bucket}' isn't in this seed; it must already exist when you apply it"
+            )
+        v.type(s3, "prefix", str, where, "text")
+        for key, low, high, what in (("buffer_seconds", 60, 900, "seconds"), ("buffer_mb", 1, 128, "MB")):
+            if v.type(s3, key, int, where, "a whole number") and key in s3 and not low <= s3[key] <= high:
+                v.add(where + (key,), f"must be between {low} and {high} ({what}, AWS limits)")
+        if "compression" in s3 and s3["compression"] not in COMPRESSIONS:
+            v.add(where + ("compression",), f"must be one of {', '.join(COMPRESSIONS)}")
 
     return v.problems

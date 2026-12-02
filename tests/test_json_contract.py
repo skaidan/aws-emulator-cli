@@ -301,6 +301,21 @@ def test_appconfig(runner, monkeypatch, running):
     assert got["content"] == {"a": 1} and got["contentType"] == "application/json"
 
 
+def test_firehose(runner, monkeypatch, running):
+    from awsemu.commands import firehose as cmd
+    from tests import test_firehose
+
+    monkeypatch.setattr(cmd, "client", lambda service, port: test_firehose.Firehose([test_firehose.stream()]))
+    found = run_json(runner, "firehose", "ls", "--json")
+    assert found == [{"name": "clicks", "status": "ACTIVE", "source": "", "destination": "s3://logs/"}]
+    assert run_json(runner, "firehose", "put", "clicks", "x", "--json") == {
+        "stream": "clicks",
+        "sent": 1,
+        "failed": 0,
+        "errors": [],
+    }
+
+
 def test_ses(runner, monkeypatch, running):
     from awsemu.commands import ses as cmd
     from tests import test_ses

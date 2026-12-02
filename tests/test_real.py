@@ -1473,3 +1473,62 @@ def test_appconfig_seed_get_and_export(emu, tmp_path):
     )
     run(emu, "seed", "validate", str(saved))
     assert "created" not in run(emu, "seed", "apply", str(saved)).output
+
+
+def test_firehose_seed_ls_put_and_export(emu, tmp_path):
+    """delivery_streams in a seed (two of them, one reading Kinesis) -> ls -> put -> update -> export round trip."""
+    seed = tmp_path / "firehose.yaml"
+    text = (
+        "version: 1\nbuckets:\n  - {name: real-fh-out}\nstreams:\n  - {name: real-fh-raw}\n"
+        "delivery_streams:\n"
+        "  - {name: real-fh-direct, s3: {bucket: real-fh-out, prefix: direct/, buffer_seconds: 60, buffer_mb: 1}}\n"
+        "  - name: real-fh-fed\n    source: {stream: real-fh-raw}\n"
+        "    s3: {bucket: real-fh-out, prefix: fed/, compression: GZIP}\n"
+    )
+    seed.write_text(text)
+    first = run(emu, "seed", "apply", str(seed)).output
+    assert first.count("created") >= 4  # bucket, stream and the two delivery streams
+    found = {s["name"]: s for s in json.loads(run(emu, "firehose", "ls", "--json").output)}
+    assert found["real-fh-direct"]["status"] == "ACTIVE" and found["real-fh-direct"]["source"] == ""
+    assert found["real-fh-direct"]["destination"] == "s3://real-fh-out/direct/"
+    assert found["real-fh-fed"]["source"].endswith(":stream/real-fh-raw")
+    assert found["real-fh-fed"]["destination"] == "s3://real-fh-out/fed/"
+    assert "real-fh-fed" in run(emu, "firehose", "ls").output
+    assert {"real-fh-direct", "real-fh-fed"} <= set(
+        json.loads(run(emu, "overview", "--json").output)["firehose"]["items"]
+    )
+    arn = f"arn:aws:firehose:us-east-1:{ACCOUNT_ID}:deliverystream/real-fh-fed"
+    assert json.loads(run(emu, "describe", arn).output)["DeliveryStreamType"] == "KinesisStreamAsSource"
+
+    one = json.loads(run(emu, "firehose", "put", "real-fh-direct", '{"page": "/"}', "--json").output)
+    assert one == {"stream": "real-fh-direct", "sent": 1, "failed": 0, "errors": []}
+    lines = tmp_path / "events.jsonl"
+    lines.write_text("".join(f'{{"n": {i}}}\n' for i in range(600)))  # two batches
+    many = json.loads(run(emu, "firehose", "put", "real-fh-direct", "--file", str(lines), "--json").output)
+    assert many["sent"] == 600 and many["failed"] == 0
+    refused = run(emu, "firehose", "put", "real-fh-fed", "x", ok=False)  # Firehose refuses puts on a Kinesis source
+    assert refused.exit_code != 0
+
+    again = run(emu, "seed", "apply", str(seed)).output
+    assert "created" not in again and "updated" not in again and "unchanged" in again
+    seed.write_text(text.replace("buffer_mb: 1", "buffer_mb: 2").replace("GZIP", "Snappy"))
+    changed = run(emu, "seed", "apply", str(seed)).output
+    assert "2 updated" in changed
+    seed.write_text(text.replace("source: {stream: real-fh-raw}", "source: {stream: real-fh-other}"))
+    assert "source can't change" in run(emu, "seed", "apply", str(seed), ok=False).output
+
+    saved = tmp_path / "saved.yaml"
+    run(emu, "seed", "export", "-o", str(saved), "-s", "delivery_streams")
+    exported = saved.read_text()
+    assert (
+        "real-fh-direct" in exported and "real-fh-raw" in exported and "Snappy" in exported and "role" not in exported
+    )
+    run(emu, "seed", "validate", str(saved))
+    assert "created" not in run(emu, "seed", "apply", str(saved)).output
+
+    # the emulator 1.0.987 never wrote the records to the bucket (60 s buffer, 200 s): assert it only if it does
+    objects = client("s3", emu).list_objects_v2(Bucket="real-fh-out", Prefix="direct/").get("Contents", [])
+    if objects:
+        assert (
+            b'{"page": "/"}' in client("s3", emu).get_object(Bucket="real-fh-out", Key=objects[0]["Key"])["Body"].read()
+        )

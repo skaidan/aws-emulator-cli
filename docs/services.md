@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -279,6 +279,21 @@ awsemu kinesis rm clicks --yes
 
 `read` shows the data as compact JSON if it is JSON, as text if it's UTF-8, and in hex otherwise.
 
+## Firehose
+
+```bash
+awsemu firehose ls                                   # stream, status, source (stream or direct), destination
+awsemu firehose ls --json                            # [{name, status, source, destination}]
+awsemu firehose put clicks '{"page": "/"}'           # one record
+awsemu firehose put clicks --file events.jsonl       # a record per line, sent in batches of 500
+cat events.jsonl | awsemu firehose put clicks --file -
+awsemu describe arn:aws:firehose:us-east-1:000000000000:deliverystream/clicks
+```
+
+Delivery streams are created from a [seed](seeds.md) (`delivery_streams:`: an S3 destination, and optionally a Kinesis stream as the source) or with boto3 and the AWS CLI. Firehose doesn't add a newline between records, so `put --file` ends each line with one and S3 objects keep one record per line; `put DATA` sends `DATA` as is. A delivery stream that reads a Kinesis stream takes no `put` (Firehose refuses it: put records in the Kinesis stream). `put` exits with 1 when some records failed and says which. `awsemu proxy cost` counts the bytes put in 5 KB steps ($0.029 per GB; a batch is counted by its request bytes, so it errs high).
+
+What the emulator does (checked on emulator 1.0.987): `CreateDeliveryStream` needs the bucket to exist and a role that exists and trusts `firehose.amazonaws.com` (a seed creates `awsemu-firehose-role`; for a Kinesis source the role must also be allowed to read the stream, which it does by an inline policy), and the stream is `ACTIVE` after about three seconds. `PutRecord`, `PutRecordBatch`, `UpdateDestination` and `ListDeliveryStreams` work, and HTTP endpoint and Redshift destinations are accepted. The emulator **doesn't deliver records to S3**: nothing had landed in the bucket 200 seconds after putting records in a stream with a 60-second buffer, so use `put` to test that your code sends, not that the objects arrive.
+
 ## CloudWatch Logs
 
 ```bash
@@ -384,7 +399,7 @@ awsemu describe arn:aws:s3:::photos/cat.jpg
 awsemu describe arn:aws:states:us-east-1:000000000000:execution:greeter:awsemu-1a2b3c
 ```
 
-Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), AppConfig (applications, environments and profiles), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
+Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), Firehose (delivery streams), AppConfig (applications, environments and profiles), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
 
 ## Any operation: `awsemu call`
 

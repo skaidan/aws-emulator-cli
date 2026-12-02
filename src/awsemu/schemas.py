@@ -210,6 +210,18 @@ def _appconfig_get() -> type:
     return ConfigOut
 
 
+def _firehose_stream() -> type:
+    from .services.firehose import StreamOut
+
+    return StreamOut
+
+
+def _firehose_put() -> type:
+    from .services.firehose import PutOut
+
+    return PutOut
+
+
 def _ses_identity() -> type:
     from .services.ses import IdentityOut
 
@@ -388,6 +400,8 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "kms-ls": array(from_type(_kms_key())),
     "appconfig-ls": array(from_type(_appconfig_app())),
     "appconfig-get": from_type(_appconfig_get()),
+    "firehose-ls": array(from_type(_firehose_stream())),
+    "firehose-put": from_type(_firehose_put()),
     "ses-identities": array(from_type(_ses_identity())),
     "ses-sent": array(from_type(_ses_sent())),
     "ses-sent-line": from_type(_ses_sent()),
@@ -433,6 +447,8 @@ COMMANDS: dict[str, str] = {
     "kms-ls": "awsemu kms ls --json",
     "appconfig-ls": "awsemu appconfig ls --json",
     "appconfig-get": "awsemu appconfig get APP ENV PROFILE --json",
+    "firehose-ls": "awsemu firehose ls --json",
+    "firehose-put": "awsemu firehose put STREAM DATA --json",
     "ses-identities": "awsemu ses identities --json",
     "ses-sent": "awsemu ses sent --json",
     "ses-sent-line": "awsemu ses sent --follow --json (each line)",
