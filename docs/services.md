@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -189,6 +189,21 @@ awsemu describe arn:aws:kms:us-east-1:000000000000:key/KEYID     # or …:alias/
 
 Only customer-managed keys are listed: AWS-managed keys (`alias/aws/…`) and keys waiting for deletion are left out, and key material is never read. Create keys and aliases with `aws kms` or boto3, or have a [seed](seeds.md) do it (`kms_keys:`), so `alias/my-app` exists before your app starts. Keys show in `overview` (by their first alias, or their id), `ui`, `watch`, `describe` and shell completion. Checked on emulator 1.0.987: `CreateKey`, `CreateAlias`, `ListAliases`, `GetKeyPolicy`, `PutKeyPolicy` and `UpdateKeyDescription` work.
 
+## SES
+
+```bash
+awsemu ses identities          # email addresses and domains, with their verification status
+awsemu ses identities --json   # [{identity, type, status}]
+awsemu ses sent                # the mail your code sent: time, from, to, subject
+awsemu ses sent --to ana@example.com --body    # only mail to Ana (To, Cc or Bcc), with the body
+awsemu ses sent --follow       # keep showing new mail; --json gives one object per line
+awsemu describe arn:aws:ses:us-east-1:000000000000:identity/noreply@example.com
+```
+
+Identities are the part of SES the emulator handles well: create them with `aws ses verify-email-identity`, boto3 or a [seed](seeds.md) (`email_identities:`), and the emulator verifies them a few seconds later, with no email or DNS (checked on emulator 1.0.987). Both APIs see the same identities (SES and SES v2), but `ses identities` and the seed use the SES one: a domain made with SES v2's `CreateEmailIdentity` stays `Pending`. `SendEmail` and `SendRawEmail` (both APIs) work, and the emulator is as strict as AWS's sandbox: the sender **and every recipient** must be verified, except `success@simulator.amazonses.com` and the other simulator addresses. So seed the recipients too.
+
+**Reading what was sent:** the emulator keeps no sent mail anywhere readable (no endpoint, no file; `GetSendStatistics` and `GetSendQuota` only count), so `ses sent` reads the proxy's calls log. It only shows mail sent through a proxy that logs bodies: `awsemu proxy start -d --bodies` and `awsemu exec --proxy -- …` (or the pytest plugin's proxy), and only successful `SendEmail` and `SendRawEmail` calls (templated and bulk sends aren't shown). Raw messages are read with Python's `email` module; a body over 64 KB isn't logged, so that message isn't shown. `awsemu proxy cost` counts each send as one email ($0.10 per 1,000).
+
 ## SSM Parameter Store
 
 ```bash
@@ -356,7 +371,7 @@ awsemu describe arn:aws:s3:::photos/cat.jpg
 awsemu describe arn:aws:states:us-east-1:000000000000:execution:greeter:awsemu-1a2b3c
 ```
 
-Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
+Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
 
 ## Any operation: `awsemu call`
 

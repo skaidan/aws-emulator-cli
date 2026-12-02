@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/skaidan/aws-emulator-cli/main/docs/schemas/ses-sent.schema.json",
+  "title": "awsemu ses sent --json",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": [
+      "bcc",
+      "body",
+      "cc",
+      "operation",
+      "sender",
+      "subject",
+      "time",
+      "to"
+    ],
+    "properties": {
+      "time": {
+        "type": "string"
+      },
+      "sender": {
+        "type": "string"
+      },
+      "to": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "cc": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "bcc": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "subject": {
+        "type": "string"
+      },
+      "body": {
+        "type": "string"
+      },
+      "operation": {
+        "type": "string"
+      }
+    }
+  }
+}

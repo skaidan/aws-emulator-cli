@@ -198,6 +198,18 @@ def _kms_key() -> type:
     return KeyOut
 
 
+def _ses_identity() -> type:
+    from .services.ses import IdentityOut
+
+    return IdentityOut
+
+
+def _ses_sent() -> type:
+    from .services.ses import SentOut
+
+    return SentOut
+
+
 def _schedule() -> type:
     from .services.scheduler import ScheduleOut
 
@@ -362,6 +374,9 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "cognito-token": from_type(_cognito_token()),
     "cognito-credentials": from_type(_cognito_credentials()),
     "kms-ls": array(from_type(_kms_key())),
+    "ses-identities": array(from_type(_ses_identity())),
+    "ses-sent": array(from_type(_ses_sent())),
+    "ses-sent-line": from_type(_ses_sent()),
     "events-schedules": array(from_type(_schedule())),
     "events-pipes": array(from_type(_pipe())),
     "aws-list": AWS_OBJECTS,
@@ -402,6 +417,9 @@ COMMANDS: dict[str, str] = {
     "cognito-token": "awsemu cognito token POOL USER --json",
     "cognito-credentials": "awsemu cognito credentials POOL USER --json",
     "kms-ls": "awsemu kms ls --json",
+    "ses-identities": "awsemu ses identities --json",
+    "ses-sent": "awsemu ses sent --json",
+    "ses-sent-line": "awsemu ses sent --follow --json (each line)",
     "events-schedules": "awsemu events schedules --json",
     "events-pipes": "awsemu events pipes --json",
     "aws-list": "lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)",

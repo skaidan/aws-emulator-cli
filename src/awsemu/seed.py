@@ -25,6 +25,8 @@ how you get the same starting data after every start or reset::
       - {name: /app/db/host, value: localhost}
     kms_keys:
       - {aliases: [alias/my-app], description: App data key}   # key_spec, key_usage and policy are optional
+    email_identities:
+      - {name: noreply@example.com}   # or a domain: example.com
     streams:
       - {name: clicks, shards: 2}
     functions:

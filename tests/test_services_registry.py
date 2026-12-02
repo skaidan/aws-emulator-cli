@@ -54,6 +54,7 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "lambda",
         "secretsmanager",
         "kms",
+        "ses",
         "ssm",
         "kinesis",
         "events",
@@ -77,6 +78,7 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "lambda",
         "secrets",
         "kms",
+        "ses",
         "ssm",
         "kinesis",
         "events",
@@ -100,6 +102,7 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "api",
         "userpool",
         "kms-key",
+        "ses-identity",
         "schedule",
         "pipe",
     }

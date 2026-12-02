@@ -42,6 +42,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`s3`](#awsemu-s3) — S3: buckets and objects.
 - [`secrets`](#awsemu-secrets) — Secrets Manager: store and read secrets.
 - [`seed`](#awsemu-seed) — Seed files: the same starting data after every start or reset.
+- [`ses`](#awsemu-ses) — SES: verified identities, and the mail sent through the proxy.
 - [`sfn`](#awsemu-sfn) — Step Functions: state machines and executions.
 - [`shell`](#awsemu-shell) — Open a sub-shell already pointed at the emulator ('exit' to leave).
 - [`snapshot`](#awsemu-snapshot) — Save and restore a whole scenario (the emulator has no snapshots of its own).
@@ -1152,7 +1153,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ssm|kinesis|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|ssm|kinesis|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -1581,7 +1582,7 @@ awsemu seed export [OPTIONS]
 | `-o, --output FILE` | Write to this file (default: stdout). |
 | `--objects-dir DIRECTORY` | Save binary or large S3 objects, and Lambda functions' code, here (referenced from the seed). |
 | `--no-secrets` | Leave out secrets and SecureString parameters. |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|email_identities|schedules|pipes]` | Only these sections. Repeatable. |
 
 ### `awsemu seed import`
 
@@ -1606,7 +1607,7 @@ awsemu seed import [OPTIONS]
 | `--profile NAME` | The AWS profile to read with (required: the default credentials are never used).  [required] |
 | `--region REGION` | Region to read (default: the profile's). |
 | `-o, --output FILE` | Write to this file (default: stdout). |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|state_machines|rules|apis|user_pools|kms_keys|email_identities|schedules|pipes]` | Only these sections. Repeatable. |
 | `--yes` | Don't ask before reading the account. |
 
 ### `awsemu seed validate`
@@ -1616,6 +1617,43 @@ Check FILE without touching the emulator (errors show line and field).
 ```
 awsemu seed validate [OPTIONS] FILE
 ```
+
+## `awsemu ses`
+
+SES: verified identities, and the mail sent through the proxy.
+
+### `awsemu ses identities`
+
+List identities (email addresses and domains) and their verification status.
+
+Locally an identity created through SES (not SES v2) is verified a few seconds later, with no email or DNS.
+
+```
+awsemu ses identities [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+### `awsemu ses sent`
+
+The mail your code sent (SendEmail and SendRawEmail, SES and SES v2).
+
+The emulator doesn't keep sent mail, so this reads the proxy's calls log: it only shows mail sent through
+'awsemu proxy start -d --bodies' (or 'awsemu exec --proxy', or the pytest plugin's proxy) with bodies logged.
+With --json: a list; with --follow --json, one JSON object per line.
+
+```
+awsemu ses sent [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--to ADDR` | Only mail to this address (To, Cc or Bcc). |
+| `-f, --follow` | Keep showing new mail as it's sent (Ctrl-C to stop). |
+| `--body` | Also print each message's body. |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
 ## `awsemu sfn`
 
@@ -2117,7 +2155,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: dynamodb, events, kinesis, kms, lambda, pipes, s3, schedules, secrets, sfn, sns, sqs, ssm). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: dynamodb, events, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |

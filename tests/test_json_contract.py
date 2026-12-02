@@ -288,6 +288,18 @@ def test_events_schedules_and_pipes(runner, monkeypatch, running):
     assert [p["name"] for p in found] == ["orders"] and found[0]["state"] == "RUNNING"
 
 
+def test_ses(runner, monkeypatch, running):
+    from awsemu.commands import ses as cmd
+    from tests import test_ses
+
+    monkeypatch.setattr(cmd, "client", lambda service, port: test_ses.fake())
+    found = run_json(runner, "ses", "identities", "--json")
+    assert [i["identity"] for i in found] == ["a@example.com", "example.com"]
+    test_ses.write_log(None, test_ses.v1())
+    assert run_json(runner, "ses", "sent", "--json")[0]["subject"] == "Hi"
+    validate("ses-sent-line", run_json(runner, "ses", "sent", "--json")[0])
+
+
 def test_fidelity(runner, isolated_home, monkeypatch):
     from awsemu import fidelity as fid
 
