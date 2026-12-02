@@ -112,7 +112,7 @@ Operations with no fidelity tests yet are listed at the end: nothing is known ab
 
 For infrastructure, the **Services** table gives each service's score and, when you deploy with CloudFormation, SAM or CDK, how the tests that deploy that service **through CloudFormation** do. Terraform has no fidelity tests of its own: use the service score.
 
-Below it, `check` warns about each CloudFormation resource type the emulator is known to report as created without creating it (`AWS::SES::Template`, `AWS::CloudTrail::Trail`, `AWS::CloudTrail::EventDataStore`, `AWS::Events::Archive`, `AWS::Kinesis::StreamConsumer`, `AWS::Lambda::Url`, measured on emulator 1.0.961; `--json` adds `known_gap` to those resources). To deploy a template and see what really exists, use [`awsemu stack deploy`](services.md#cloudformation).
+Below it, `check` warns about each CloudFormation resource type the emulator is known to report as created without creating it (`AWS::SES::Template`, `AWS::CloudTrail::Trail`, `AWS::CloudTrail::EventDataStore`, `AWS::Events::Archive`, `AWS::Kinesis::StreamConsumer`, `AWS::Lambda::Url`, measured on emulator 1.0.961; `--json` adds `known_gap` to those resources). For RDS, the RDS Data API and ElastiCache it prints what the emulator does and doesn't do (`--json` adds `note` to the service; measured on emulator 1.0.961): instances run real servers, but with `--docker` their ports aren't published. To deploy a template and see what really exists, use [`awsemu stack deploy`](services.md#cloudformation).
 
 ### What explains each difference
 

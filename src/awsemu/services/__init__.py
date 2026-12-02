@@ -103,6 +103,8 @@ ORDER = (
     "ecs",
     "glue",
     "athena",
+    "rds",
+    "elasticache",
 )
 
 _REGISTRY: dict[str, Service] | None = None

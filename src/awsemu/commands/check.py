@@ -249,6 +249,8 @@ def check(
         )
         ui.echo()
         for s in report.services:
+            if s.service in chk.NOTES:
+                ui.warn(f"{s.service}: {chk.NOTES[s.service]}")
             for rtype, loc in s.resources:
                 if rtype in KNOWN_MISSING:
                     ui.warn(f"{rtype} ({loc.file}:{loc.line}): {GAP}. Seeds are more reliable: docs/seeds.md")

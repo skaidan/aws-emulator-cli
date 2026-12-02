@@ -171,6 +171,12 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
             if "Table" in name or "Partition" in name
             else f"arn:aws:glue:{r}:{a}:database/{resource}"
         ),
+        "rds": f"arn:aws:rds:{r}:{a}:{'cluster' if 'Cluster' in name else 'db'}:{resource}",
+        "elasticache": (
+            f"arn:aws:elasticache:{r}:{a}:replicationgroup:{resource}"
+            if "ReplicationGroup" in name
+            else f"arn:aws:elasticache:{r}:{a}:cluster:{resource}"
+        ),
         "athena": f"arn:aws:athena:{r}:{a}:workgroup/{resource}",
         "kms": f"arn:aws:kms:{r}:{a}:key/{resource}",
         "appconfig": f"arn:aws:appconfig:{r}:{a}:application/{resource}",

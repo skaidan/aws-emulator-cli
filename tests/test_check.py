@@ -1221,3 +1221,43 @@ def test_differences_and_calls_keep_what_they_were_given():
     index = chk.Index({"units": [wire("q", "pass", SQS, "SendMessage")]}, [])
     result, _ = chk.scan_from_calls([{"service": "sqs", "operation": "SendMessage"}], index)
     assert result.by_file["calls.jsonl (sqs)"].calls[0][1].line == 0
+
+
+def test_check_says_what_doesnt_work_in_the_services_awsemu_only_lists(runner, cached, tmp_path):
+    rds = "com.amazonaws.rds#AmazonRDSv19"
+    ecache = "com.amazonaws.elasticache#AmazonElastiCacheV9"
+    scores = {
+        **SCORES,
+        "units": [behavioral("rds.create", "pass", rds), behavioral("elasticache.list", "pass", ecache)],
+    }
+    manifest = [
+        {"check_id": "rds.create", "service": "rds", "labels": [], "path": "p", "operations": ["rds:CreateDBInstance"]},
+        {
+            "check_id": "elasticache.list",
+            "service": "elasticache",
+            "labels": [],
+            "path": "p",
+            "operations": ["elasticache:DescribeCacheClusters"],
+        },
+    ]
+    d = fid.cache_dir()
+    (d / "v1.0.385.json.gz").write_bytes(gzip.compress(json.dumps(scores).encode()))
+    (d / "manifest-v1.0.0.jsonl.gz").write_bytes(gzip.compress("\n".join(json.dumps(r) for r in manifest).encode()))
+    proj = tmp_path / "db"
+    proj.mkdir()
+    (proj / "app.py").write_text(
+        "import boto3\n"
+        'boto3.client("rds").create_db_instance()\n'
+        'boto3.client("elasticache").describe_cache_clusters()\n'
+    )
+
+    result = runner.invoke(cli, ["check", str(proj), "--no-explain"])
+    assert result.exit_code == 0, result.output
+    assert "real MySQL or PostgreSQL" in result.output and "memcached clusters are records only" in result.output
+    data = json.loads(runner.invoke(cli, ["check", str(proj), "--json", "--no-explain"]).output)
+    validate("check", data)
+    assert {s["service"]: s.get("note") for s in data["services"]} == {
+        "rds": chk.NOTES["rds"],
+        "elasticache": chk.NOTES["elasticache"],
+    }
+    assert all("1.0.961" in n for n in chk.NOTES.values())

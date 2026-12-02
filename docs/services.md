@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -483,6 +483,31 @@ What the emulator does (checked on emulator 1.0.961): it **really runs the SQL**
 
 **botocore 1.44.18 and later.** That release moved Athena from the `json` protocol to `rest-json`, and the emulator (checked up to 1.0.1024) only accepts `json`: every Athena call fails with `SerializationException: missing required header x-amz-target`. awsemu's own commands are not affected: its emulator clients load the `json` model of Athena that awsemu ships. Your own code is: until the emulator accepts `rest-json`, pin `botocore<1.44.18` in the environment that talks to the emulator, or point boto3 at awsemu's copy of the model with `AWS_DATA_PATH="$(python -c 'import awsemu.clients as c; print(c.MODELS)')"`.
 
+## RDS and the RDS Data API
+
+```bash
+awsemu overview -s rds                                            # instances, and clusters as cluster:NAME
+awsemu describe arn:aws:rds:us-east-1:000000000000:db:orders-db
+awsemu describe arn:aws:rds:us-east-1:000000000000:cluster:orders-cluster
+```
+
+Listing and `describe` only (also `awsemu ui` and `watch`): there are no commands and no seed section until the emulator's scores for RDS (73.8%) and the RDS Data API (82.2%) improve (ROADMAP v0.15). Create instances with boto3, the AWS CLI or Terraform; `awsemu check` says what doesn't work.
+
+What the emulator does (checked on emulator 1.0.961): `CreateDBInstance` (`postgres` 18.3 and `mysql` 8.4.4 with a `db.t3.micro`) answers `creating` and is `available` about 5 s later; the endpoint is `127.0.0.1` and a random port, and a **real MySQL or PostgreSQL server listens there** (the MySQL one sends its handshake). With `--docker` that port is **not published**, so only code inside the container sees it: an app on your machine can't connect (`--native` wasn't tried). `CreateDBCluster` (`aurora-postgresql` 17.9) is `available` in about 5 s with an endpoint name under `.rds.localhost`; `DeleteDBInstance` answers `deleting` and the instance is gone a moment later. The Data API **really runs SQL** (PostgreSQL dialect): after `ModifyDBCluster` with `EnableHttpEndpoint`, `ExecuteStatement` with the cluster ARN and a Secrets Manager secret ARN created a table, inserted rows and selected them back with typed values (`longValue`, `stringValue`), and a missing table gave `DatabaseErrorException` with the SQLState.
+
+## ElastiCache
+
+```bash
+awsemu overview -s elasticache                                    # clusters, replicationgroup:NAME, serverlesscache:NAME
+awsemu describe arn:aws:elasticache:us-east-1:000000000000:cluster:sessions
+awsemu describe arn:aws:elasticache:us-east-1:000000000000:replicationgroup:sessions-rg
+awsemu describe arn:aws:elasticache:us-east-1:000000000000:serverlesscache:sessions-cache
+```
+
+Listing and `describe` only, like RDS, until the emulator's score (85.7%) improves (ROADMAP v0.15).
+
+What the emulator does (checked on emulator 1.0.961): `CreateCacheCluster` (`redis` 7.1.0), `CreateReplicationGroup` and `CreateServerlessCache` are `available` in a few seconds, and **a real Redis listens** on the node's endpoint (`127.0.0.1` and a random port): it answered `PING` with `+PONG`, from inside the container's network; with `--docker` that port is **not published** to your machine. The serverless endpoint speaks TLS. A `memcached` cluster is **only a record**: its node's host name (`NAME-0001.000002.us-east-1.cache.amazonaws.com`) doesn't resolve and nothing listens on port 11211.
+
 ## Any resource by its ARN
 
 ```bash
@@ -492,7 +517,7 @@ awsemu describe arn:aws:s3:::photos/cat.jpg
 awsemu describe arn:aws:states:us-east-1:000000000000:execution:greeter:awsemu-1a2b3c
 ```
 
-Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), Firehose (delivery streams), CloudFormation (stacks), ECR (repositories), ECS (clusters), AppConfig (applications, environments and profiles), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
+Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SES (identities), Firehose (delivery streams), CloudFormation (stacks), ECR (repositories), ECS (clusters), RDS (instances and clusters), ElastiCache (clusters, replication groups and serverless caches), AppConfig (applications, environments and profiles), SSM, Kinesis, EventBridge (rules, buses, schedules and pipes), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
 
 ## Any operation: `awsemu call`
 
