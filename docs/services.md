@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -179,6 +179,16 @@ awsemu secrets rm db/password --yes                             # recoverable fo
 awsemu secrets rm db/password --now --yes                       # no recovery
 ```
 
+## KMS
+
+```bash
+awsemu kms ls                  # customer-managed keys: aliases, key id, spec, usage, state, description
+awsemu kms ls --json           # [{keyId, aliases, keySpec, keyUsage, keyState, description}]
+awsemu describe arn:aws:kms:us-east-1:000000000000:key/KEYID     # or …:alias/my-app
+```
+
+Only customer-managed keys are listed: AWS-managed keys (`alias/aws/…`) and keys waiting for deletion are left out, and key material is never read. Create keys and aliases with `aws kms` or boto3, or have a [seed](seeds.md) do it (`kms_keys:`), so `alias/my-app` exists before your app starts. Keys show in `overview` (by their first alias, or their id), `ui`, `watch`, `describe` and shell completion. Checked on emulator 1.0.987: `CreateKey`, `CreateAlias`, `ListAliases`, `GetKeyPolicy`, `PutKeyPolicy` and `UpdateKeyDescription` work.
+
 ## SSM Parameter Store
 
 ```bash
@@ -334,7 +344,7 @@ awsemu describe arn:aws:s3:::photos/cat.jpg
 awsemu describe arn:aws:states:us-east-1:000000000000:execution:greeter:awsemu-1a2b3c
 ```
 
-Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, SSM, Kinesis, EventBridge (rules and buses), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
+Works with ARNs of S3, SQS, DynamoDB, SNS (topics and subscriptions), Lambda, Secrets Manager, KMS (keys and aliases), SSM, Kinesis, EventBridge (rules and buses), Step Functions (state machines and executions), CloudWatch Logs and IAM (roles, users and policies). The output is JSON.
 
 ## Any operation: `awsemu call`
 

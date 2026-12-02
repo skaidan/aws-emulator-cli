@@ -192,6 +192,12 @@ def _cognito_token() -> type:
     return TokenOut
 
 
+def _kms_key() -> type:
+    from .services.kms import KeyOut
+
+    return KeyOut
+
+
 def _issue_out() -> type:
     from .issues import IssueOut
 
@@ -343,6 +349,7 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "cognito-users": array(from_type(_cognito_user())),
     "cognito-token": from_type(_cognito_token()),
     "cognito-credentials": from_type(_cognito_credentials()),
+    "kms-ls": array(from_type(_kms_key())),
     "aws-list": AWS_OBJECTS,
 }
 
@@ -380,6 +387,7 @@ COMMANDS: dict[str, str] = {
     "cognito-users": "awsemu cognito users POOL --json",
     "cognito-token": "awsemu cognito token POOL USER --json",
     "cognito-credentials": "awsemu cognito credentials POOL USER --json",
+    "kms-ls": "awsemu kms ls --json",
     "aws-list": "lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)",
 }
 

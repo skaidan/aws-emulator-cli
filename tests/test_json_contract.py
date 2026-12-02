@@ -267,6 +267,15 @@ def test_cognito(runner, monkeypatch, running):
     assert set(token) == {"idToken", "accessToken", "refreshToken", "expiresIn", "tokenType"}
 
 
+def test_kms(runner, monkeypatch, running):
+    from awsemu.commands import kms as cmd
+    from tests.test_kms import fake
+
+    monkeypatch.setattr(cmd, "client", lambda service, port: fake())
+    keys = run_json(runner, "kms", "ls", "--json")
+    assert [k["keyId"] for k in keys] == ["k1", "k2"] and keys[0]["aliases"] == ["alias/app-old", "alias/my-app"]
+
+
 def test_fidelity(runner, isolated_home, monkeypatch):
     from awsemu import fidelity as fid
 

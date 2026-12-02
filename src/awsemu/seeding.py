@@ -25,6 +25,7 @@ APPLY_ORDER = (
     "streams",
     "secrets",
     "parameters",
+    "kms_keys",
     "user_pools",
     "functions",
     "apis",

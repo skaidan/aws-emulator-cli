@@ -23,6 +23,8 @@ how you get the same starting data after every start or reset::
       - {name: db/password, value: s3cr3t}
     parameters:
       - {name: /app/db/host, value: localhost}
+    kms_keys:
+      - {aliases: [alias/my-app], description: App data key}   # key_spec, key_usage and policy are optional
     streams:
       - {name: clicks, shards: 2}
     functions:

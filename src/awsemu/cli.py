@@ -48,6 +48,7 @@ LAZY_COMMANDS: dict[str, str] = {
     "lambda": "lambda_:lambda_",
     "secrets": "secrets:secrets",
     "ssm": "secrets:ssm",
+    "kms": "kms:kms",
     "events": "events:events",
     "kinesis": "kinesis:kinesis",
     "cwlogs": "cwlogs:cwlogs",

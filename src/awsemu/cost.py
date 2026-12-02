@@ -51,7 +51,6 @@ PRICES: dict[str, tuple[float, str]] = {
 }
 # Priced services awsemu has no registry module for (the others: each service's ``cost`` hook).
 OTHER: dict[str, Callable[[dict[str, Any]], list[tuple[str, float]]]] = {
-    "kms": lambda call: [("kms.request", 1)],
     "cloudwatch": lambda call: [("cloudwatch.put_metric", 1)] if call["operation"] == "PutMetricData" else [],
     "sts": lambda call: [],  # no request charge
 }

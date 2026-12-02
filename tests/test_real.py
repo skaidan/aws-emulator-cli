@@ -1294,3 +1294,40 @@ def test_cognito_lambda_triggers(emu, tmp_path):
     attempt("PostConfirmation", sign_up, lambda pid, cid: idp.admin_confirm_sign_up(UserPoolId=pid, Username="u@b.co"))
     attempt("UserMigration", lambda pid, cid: None, lambda pid, cid: sign_in(pid, cid, "new@b.co"))
     attempt("CustomMessage", lambda pid, cid: None, sign_up)
+
+
+def test_kms_seed_ls_and_export(emu, tmp_path):
+    """kms_keys in a seed -> kms ls -> apply again changes nothing -> export gives the same keys back."""
+    seed = tmp_path / "kms.yaml"
+    policy = (
+        '{"Version": "2012-10-17", "Statement": [{"Sid": "Mine", "Effect": "Allow", '
+        '"Principal": {"AWS": "*"}, "Action": "kms:*", "Resource": "*"}]}'
+    )
+    seed.write_text(
+        "version: 1\nkms_keys:\n"
+        "  - {aliases: [alias/real-app, alias/real-app-old], description: App data key}\n"
+        "  - {aliases: [alias/real-signer], key_spec: RSA_2048, key_usage: SIGN_VERIFY, policy: " + policy + "}\n"
+    )
+    first = run(emu, "seed", "apply", str(seed)).output
+    assert first.count("created") >= 2
+    keys = {k["aliases"][0]: k for k in json.loads(run(emu, "kms", "ls", "--json").output) if k["aliases"]}
+    assert keys["alias/real-app"]["aliases"] == ["alias/real-app", "alias/real-app-old"]
+    assert keys["alias/real-app"]["description"] == "App data key"
+    assert keys["alias/real-signer"]["keySpec"] == "RSA_2048" and keys["alias/real-signer"]["keyUsage"] == "SIGN_VERIFY"
+    assert "alias/real-app" in run(emu, "kms", "ls").output
+    assert "alias/real-app" in json.loads(run(emu, "overview", "--json").output)["kms"]["items"]
+
+    assert "unchanged" in run(emu, "seed", "apply", str(seed)).output  # nothing created twice
+    after = {k["aliases"][0] for k in json.loads(run(emu, "kms", "ls", "--json").output) if k["aliases"]}
+    assert after == set(keys)
+
+    saved = tmp_path / "saved.yaml"
+    run(emu, "seed", "export", "-o", str(saved), "-s", "kms_keys")
+    text = saved.read_text()
+    assert "alias/real-app" in text and "App data key" in text and "RSA_2048" in text and "Mine" in text
+    run(emu, "seed", "validate", str(saved))
+
+    # a key can't change its spec: the entry fails, the exit code says so
+    seed.write_text("version: 1\nkms_keys:\n  - {aliases: [alias/real-app], key_spec: RSA_2048}\n")
+    result = run(emu, "seed", "apply", str(seed), ok=False)
+    assert result.exit_code != 0 and "can't change key_spec/key_usage" in result.output
