@@ -1821,4 +1821,5 @@ def test_glue_tables_in_a_seed_and_athena_queries_over_them(emu, tmp_path):
     assert "real_analytics" in exported and "header: true" in exported and "s3://real-lake/events/" in exported
     run(emu, "seed", "validate", str(saved))
     seed.write_text(saved.read_text())
-    assert results() == ["unchanged"] * 3
+    after = results()  # the export holds every Glue database on the shared emulator (other tests seed some too)
+    assert len(after) >= 3 and set(after) == {"unchanged"}
