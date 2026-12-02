@@ -198,6 +198,18 @@ def _kms_key() -> type:
     return KeyOut
 
 
+def _schedule() -> type:
+    from .services.scheduler import ScheduleOut
+
+    return ScheduleOut
+
+
+def _pipe() -> type:
+    from .services.pipes import PipeOut
+
+    return PipeOut
+
+
 def _issue_out() -> type:
     from .issues import IssueOut
 
@@ -350,6 +362,8 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "cognito-token": from_type(_cognito_token()),
     "cognito-credentials": from_type(_cognito_credentials()),
     "kms-ls": array(from_type(_kms_key())),
+    "events-schedules": array(from_type(_schedule())),
+    "events-pipes": array(from_type(_pipe())),
     "aws-list": AWS_OBJECTS,
 }
 
@@ -388,6 +402,8 @@ COMMANDS: dict[str, str] = {
     "cognito-token": "awsemu cognito token POOL USER --json",
     "cognito-credentials": "awsemu cognito credentials POOL USER --json",
     "kms-ls": "awsemu kms ls --json",
+    "events-schedules": "awsemu events schedules --json",
+    "events-pipes": "awsemu events pipes --json",
     "aws-list": "lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)",
 }
 

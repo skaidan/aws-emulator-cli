@@ -88,6 +88,8 @@ ORDER = (
     "ssm",
     "kinesis",
     "events",
+    "scheduler",
+    "pipes",
     "stepfunctions",
     "logs",
     "iam",

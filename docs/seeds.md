@@ -1,6 +1,6 @@
 # Seeds: reproducible starting data
 
-The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users and KMS keys with their aliases) so you can recreate it with one command.
+The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users, KMS keys with their aliases, EventBridge Scheduler schedules and Pipes) so you can recreate it with one command.
 
 ```bash
 awsemu seed apply seed.yaml          # apply to an emulator that's already running
@@ -125,6 +125,24 @@ kms_keys:
     key_spec: SYMMETRIC_DEFAULT   # optional (also RSA_2048, ECC_NIST_P256...); can't change later
     key_usage: ENCRYPT_DECRYPT    # optional (also SIGN_VERIFY...); can't change later
     policy: {Version: "2012-10-17", Statement: [...]}   # optional: the key policy, as a mapping
+
+schedules:
+  - name: nightly
+    group: default             # optional; the group is created if missing
+    expression: cron(0 2 * * ? *)   # rate(...), cron(...) or at(2030-01-01T09:00:00)
+    timezone: Europe/Madrid    # optional (default UTC)
+    enabled: true              # optional
+    description: Close the day # optional
+    target: {queue: orders}    # exactly one of queue, function, topic or arn
+    input: {task: close-day}   # optional: text, or a mapping sent as JSON
+
+pipes:
+  - name: orders-to-fn
+    source: {queue: orders}    # exactly one of queue, stream (Kinesis), table (its DynamoDB stream) or arn
+    target: {function: handle-order}   # exactly one of queue, function, topic, bus or arn
+    filter: {body: {type: [order]}}    # optional: an EventBridge event pattern
+    enabled: true              # optional
+    description: Orders to the handler # optional
 ```
 
 `apis` match by name. `function:` creates an HTTP API with a `$default` route and stage (re-applying reports `unchanged`, or `updated` when the function changed). `openapi:` imports the definition under the seed's `name` (it replaces the file's `info.title`); a REST API is deployed to `stage`, an HTTP API gets the `$default` stage with auto-deploy. Applying again overwrites an imported API with the file and deploys it again, so it always reports `updated`. HTTP APIs import JSON only, so awsemu converts YAML. Nothing is deleted. `seed export` writes the `function:` form and notes the APIs it leaves out (export those with `aws apigateway get-export`).
@@ -132,6 +150,8 @@ kms_keys:
 `user_pools` match by name, and so do their clients (`name/client`) and users (`name/email`). A new pool gets the clients you list (`app` if you list none) with password, refresh-token and admin sign-in flows. A user is created confirmed, with its email verified, no email sent and a permanent password (so `awsemu cognito token` works at once). Give exactly one of `password` (plain text in the seed, like `secrets`, so keep such seeds out of version control) or `password_env` (the name of an environment variable; applying fails for that user when it isn't set). A user that exists gets its password and attributes set again and reports `updated`, so applying always resets the passwords to the seed's; nothing is deleted (users and clients you leave out stay). `identity_pool: true` creates the identity pool `NAME-ids`, which trusts every client of the pool and lets only signed-in users in, and the role `NAME-authenticated` (trust: `cognito-identity.amazonaws.com`, `sts:AssumeRoleWithWebIdentity`) for its authenticated identities; `awsemu cognito credentials` then turns a user's token into credentials for that role. `seed export` (and so `snapshot save`) writes pools, clients and `identity_pool: true`, but not users: their passwords can't be read, so a restore couldn't sign them in. A note says how many users each pool had; list them under `users:` yourself. `seed import` leaves user pools out: their users are personal data.
 
 `kms_keys` match by their first alias: if it exists, so does the key. A new key is created with the description, `key_spec` (default `SYMMETRIC_DEFAULT`), `key_usage` (default `ENCRYPT_DECRYPT`) and `policy` you give (AWS's default key policy when you give none), and every alias in the list is pointed at it. A key that exists gets a new description, a new policy and the aliases it lacks, only when they differ (the result is `updated`, or `unchanged`); an alias of another key, or a different `key_spec` or `key_usage`, fails that entry (a key can't change them: delete it or use another alias). Nothing is deleted. Aliases starting with `alias/aws/` are AWS's, and keys waiting for deletion are ignored. `seed export` (and `snapshot save`) and `seed import` write one entry per customer-managed key that has an alias: the description, `key_spec` and `key_usage` when they aren't the defaults, and `policy` unless it's the default key policy (one statement, "Enable IAM User Permissions"); a note counts the keys without an alias. Key material is never read, so a restored or imported key is a new key.
+
+`schedules` match by group and name (`name`, or `group/name` outside the default group); `pipes` by name. A schedule or pipe needs a role, which awsemu creates (`awsemu-scheduler-role`, `awsemu-pipes-role`); give `role:` (an ARN) to use another. A new schedule creates its group if missing; one that exists is updated when the expression, time zone, state, description, input or target differ, and reports `unchanged` otherwise. A pipe is updated when its target, role, state, description or filter differ, after waiting for the emulator to finish creating it; a pipe's source can't change (the entry fails: delete the pipe first), and neither can a `table:` source without a stream. Nothing is deleted. `queue`, `function`, `topic` and `stream` take names, like rule targets; the other seed sections they name are warned about when missing from the file. `seed export` (and `snapshot save`) writes shortcuts where it can (`arn:` otherwise) and leaves out the role when it's awsemu's own. `seed import` keeps only the schedules and pipes whose target and source it imported too (queues, topics, streams and tables; never functions) and never copies roles. The emulator stores them but may not run them (see the [services guide](services.md#scheduler-and-pipes)).
 
 Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) are relative to the seed file.
 
@@ -156,6 +176,10 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `apis` | `name`, one of `function` or `openapi`, `type` (`rest`, `http`), `stage` (REST) | `name`, `function` or `openapi` |
 | `user_pools` | `name`, `clients` (names), `users`, `identity_pool` | `name` |
 | `kms_keys` | `aliases`, `description`, `key_spec`, `key_usage`, `policy` | `aliases` (not empty) |
+| `schedules` | `name`, `group`, `expression`, `timezone`, `enabled`, `description`, `target`, `input`, `role` | `name`, `expression`, `target` |
+| `schedules[].target` | one of `queue`, `function`, `topic` or `arn` | one of the four |
+| `pipes` | `name`, `source`, `target`, `filter`, `enabled`, `description`, `role` | `name`, `source`, `target` |
+| `pipes[].source`, `pipes[].target` | source: one of `queue`, `stream`, `table` or `arn`; target: one of `queue`, `function`, `topic`, `bus` or `arn` | one of them |
 | `user_pools[].users` | `email`, one of `password` or `password_env`, `attributes` | `email` and one of the two |
 
 ## Validation
@@ -206,13 +230,15 @@ parameter  /app/host      updated
 | Trigger | Gives the function's role the permissions Lambda needs to read the queue or stream (the emulator checks them, like AWS), then creates the event source mapping | Adjusts `batch_size` and `enabled` |
 | State machine | Creates it (with the role `awsemu-sfn-role`) | Updates the definition if it differs; **error** if `express` changed (the type can't change) |
 | Rule | Creates it (and its bus if missing) | Updates the pattern, schedule, state or description if they differ |
+| Schedule | Creates it (and its group if missing), with the role `awsemu-scheduler-role` | Updates the expression, time zone, state, description, input or target if they differ |
+| Pipe | Creates it, with the role `awsemu-pipes-role` | Updates the target, role, state, description or filter if they differ; **error** if the source changed |
 | Rule targets | Sets them, with the queue policy, the Lambda permission, or a role for Step Functions and Kinesis | Makes them match the seed: adds, changes, and removes the targets the seed no longer lists |
 
 `apply` **never deletes** resources (only the targets of a rule the seed describes). To start from scratch, use `awsemu reset --seed seed.yaml`.
 
 If a resource fails, `apply` carries on with the rest, marks it as `failed` with the reason and exits with code 1.
 
-The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, functions, state machines, topics and rules, so everything a function, a subscription or a rule points at exists first.
+The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, functions, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
 
 ## Export
 
@@ -259,6 +285,7 @@ awsemu seed apply seed.yaml
 | `apis` | — | everything: definitions can hold secrets (integration headers, stage variables) |
 | `user_pools` | — | everything: users are personal data and passwords can't be read |
 | `kms_keys` | aliases, descriptions, key specs and usages, policies (when not the default) | key material: local keys are new; keys without an alias (noted) |
+| `schedules`, `pipes` | those whose target (and source) was imported too | the others (noted); roles |
 
 How it's kept read-only and away from the wrong account:
 

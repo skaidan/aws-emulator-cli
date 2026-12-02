@@ -276,6 +276,18 @@ def test_kms(runner, monkeypatch, running):
     assert [k["keyId"] for k in keys] == ["k1", "k2"] and keys[0]["aliases"] == ["alias/app-old", "alias/my-app"]
 
 
+def test_events_schedules_and_pipes(runner, monkeypatch, running):
+    from awsemu.commands import events as cmd
+    from tests.test_scheduler_pipes import pipe, pipes_client, sched_client, schedule
+
+    monkeypatch.setattr(cmd, "client", lambda service, port: sched_client([schedule()]))
+    found = run_json(runner, "events", "schedules", "--json")
+    assert [s["name"] for s in found] == ["nightly"] and found[0]["expression"] == "rate(5 minutes)"
+    monkeypatch.setattr(cmd, "client", lambda service, port: pipes_client([pipe()]))
+    found = run_json(runner, "events", "pipes", "--json")
+    assert [p["name"] for p in found] == ["orders"] and found[0]["state"] == "RUNNING"
+
+
 def test_fidelity(runner, isolated_home, monkeypatch):
     from awsemu import fidelity as fid
 

@@ -48,6 +48,8 @@ def schema_for(args: tuple) -> str | None:
         "cognito token": "cognito-token",
         "cognito pool": "cognito-pool-create",
         "kms ls": "kms-ls",
+        "events schedules": "events-schedules",
+        "events pipes": "events-pipes",
         "issues": "issues",
     }.get(key) or {"overview": "overview", "doctor": "doctor", "explain": "explain", "issues": "issues"}.get(
         words[0] if words else ""

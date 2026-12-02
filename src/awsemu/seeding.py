@@ -32,6 +32,8 @@ APPLY_ORDER = (
     "state_machines",
     "topics",
     "rules",
+    "schedules",
+    "pipes",
 )
 
 

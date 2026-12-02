@@ -45,6 +45,10 @@ how you get the same starting data after every start or reset::
       - name: orders-created
         pattern: {source: [app.orders]}        # or schedule: rate(5 minutes)
         targets: [{sqs: jobs}, {lambda: resize}]
+    schedules:
+      - {name: nightly, expression: "cron(0 2 * * ? *)", timezone: Europe/Madrid, target: {queue: jobs}}
+    pipes:
+      - {name: orders-to-fn, source: {queue: orders}, target: {function: resize}, filter: {body: {type: [order]}}}
 
 This module and seed_validate parse and validate (no AWS calls). Errors carry the line
 and the field path, e.g. ``seed.yaml:12 queues[1].dlq: unknown queue 'x'``.

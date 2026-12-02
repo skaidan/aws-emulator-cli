@@ -178,7 +178,7 @@ awsemu lambda ls   |   awsemu lambda info NAME   |   awsemu lambda rm NAME
 
 `lambda deploy` guesses the handler and runtime from the code (`def handler(...)` in Python, `exports.handler` / `export const handler` in Node), creates an execution role if you don't pass `--role` and, if the function already exists, updates it. A folder's `requirements.txt` is installed into the package, and `--watch` redeploys each time you save.
 
-There's also `awsemu secrets`, `ssm`, `events`, `kinesis`, `cwlogs` (CloudWatch Logs), `api` (API Gateway), `cognito` (user pools and tokens), `kms` (keys and aliases), `sfn` and `describe ARN`: examples of all of them in the [services guide](docs/services.md).
+There's also `awsemu secrets`, `ssm`, `events`, `kinesis`, `cwlogs` (CloudWatch Logs), `api` (API Gateway), `cognito` (user pools and tokens), `kms` (keys and aliases), `events schedules` and `events pipes`, `sfn` and `describe ARN`: examples of all of them in the [services guide](docs/services.md).
 
 For any other service or operation: `awsemu call <service> <operation> -p Key=value` (through boto3, nothing else to install) or `awsemu aws <service> <operation> ...` (the AWS CLI).
 

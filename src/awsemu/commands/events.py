@@ -1,4 +1,4 @@
-"""``awsemu events``: EventBridge buses, rules and events."""
+"""``awsemu events``: EventBridge buses, rules, schedules, pipes and events."""
 
 from __future__ import annotations
 
@@ -11,6 +11,9 @@ from ..clients import client
 from ..completion import complete
 from ..context import Ctx, handle_errors, pass_ctx, json_option, yes_option
 from ..grants import allow_lambda, allow_queue
+from ..jsontypes import dump
+from ..services import pipes as pipes_svc
+from ..services import scheduler as scheduler_svc
 from ._common import client_error, is_error, load_json_arg
 
 bus_option = click.option("--bus", default="default", show_default=True, help="Event bus name.")
@@ -18,7 +21,7 @@ bus_option = click.option("--bus", default="default", show_default=True, help="E
 
 @click.group()
 def events():
-    """EventBridge: buses, rules and events. Alias: 'awsemu eb'."""
+    """EventBridge: buses, rules, schedules, pipes and events. Alias: 'awsemu eb'."""
 
 
 @events.command(name="buses")
@@ -64,13 +67,53 @@ def rules(c: Ctx, bus: str, as_json: bool):
     rows = []
     for r in items:
         what = r.get("ScheduleExpression") or r.get("EventPattern", "")
-        targets = ", ".join(t["Arn"].split(":", 5)[-1] for t in r["Targets"])
+        targets = ", ".join(short(t["Arn"]) for t in r["Targets"])
         rows.append([r["Name"], r.get("State", ""), what if len(what) <= 60 else what[:57] + "…", targets])
     ui.table(
         ["rule", "state", "pattern / schedule", "targets"],
         rows,
         title=f"bus: {bus}",
         empty="No rules. Try 'awsemu events rule NAME --pattern ... --to-sqs QUEUE'.",
+    )
+
+
+def short(arn: str) -> str:
+    """``arn:aws:sqs:…:jobs`` -> ``jobs`` (what the tables show of an ARN)."""
+    return arn.split(":", 5)[-1]
+
+
+@events.command(name="schedules")
+@click.option("--group", metavar="GROUP", help="Only this schedule group (default: all).")
+@json_option
+@pass_ctx
+@handle_errors
+def schedules(c: Ctx, group: str | None, as_json: bool):
+    """List EventBridge Scheduler schedules with their expression, state and target."""
+    found = scheduler_svc.schedules(client("scheduler", c.port), group)
+    if as_json:
+        ui.print_json(dump(found))
+        return
+    ui.table(
+        ["schedule", "group", "expression", "state", "target"],
+        [[s.name, s.group, s.expression, s.state, short(s.target)] for s in found],
+        empty="No schedules. Add some under 'schedules:' in a seed.",
+    )
+
+
+@events.command(name="pipes")
+@json_option
+@pass_ctx
+@handle_errors
+def pipes(c: Ctx, as_json: bool):
+    """List EventBridge pipes with their state, source and target."""
+    found = pipes_svc.pipes(client("pipes", c.port))
+    if as_json:
+        ui.print_json(dump(found))
+        return
+    ui.table(
+        ["pipe", "state", "source", "target"],
+        [[p.name, p.state, short(p.source), short(p.target)] for p in found],
+        empty="No pipes. Add some under 'pipes:' in a seed.",
     )
 
 

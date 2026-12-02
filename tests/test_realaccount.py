@@ -129,7 +129,19 @@ def test_import_reads_configuration_not_data():
         ),
         "kinesis": FakeClient(list_streams=[{"StreamNames": []}]),
         "stepfunctions": FakeClient(list_state_machines=[{"stateMachines": []}]),
-        "events": FakeClient(list_rules=[{"Rules": []}]),
+        "events": FakeClient(
+            list_rules=[{"Rules": [{"Name": "nightly", "ScheduleExpression": "rate(1 day)"}]}],
+            list_targets_by_rule=[
+                {
+                    "Targets": [
+                        {"Arn": "arn:aws:sqs:eu-west-1:123:jobs", "Input": '{"run": 1}'},
+                        {"Arn": "arn:aws:sqs:eu-west-1:123:elsewhere"},
+                    ]
+                }
+            ],
+        ),
+        "scheduler": FakeClient(list_schedules=[{"Schedules": []}]),
+        "pipes": FakeClient(list_pipes=[{"Pipes": []}]),
         "kms": FakeClient(
             list_keys=[{"Keys": [{"KeyId": "k1"}, {"KeyId": "k2"}]}],
             list_aliases=[
@@ -149,6 +161,10 @@ def test_import_reads_configuration_not_data():
     assert data["secrets"] == [{"name": "db/password", "value": ra.PLACEHOLDER}]
     assert {"name": "/app/key", "value": ra.PLACEHOLDER, "type": "SecureString"} in data["parameters"]
     assert {"name": "/app/host", "value": "db"} in data["parameters"]
+    assert data["rules"] == [
+        {"name": "nightly", "schedule": "rate(1 day)", "targets": [{"sqs": "jobs", "input": {"run": 1}}]}
+    ]
+    assert any("left out target sqs:elsewhere" in n for n in notes)
     assert data["kms_keys"] == [{"aliases": ["alias/app"], "description": "d"}]
     assert any("1 KMS key(s)" in n for n in notes) and any("without an alias" in n for n in notes)
     ops = [op for c in clients.values() for op, _ in c.calls]

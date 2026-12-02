@@ -1331,3 +1331,49 @@ def test_kms_seed_ls_and_export(emu, tmp_path):
     seed.write_text("version: 1\nkms_keys:\n  - {aliases: [alias/real-app], key_spec: RSA_2048}\n")
     result = run(emu, "seed", "apply", str(seed), ok=False)
     assert result.exit_code != 0 and "can't change key_spec/key_usage" in result.output
+
+
+def test_schedules_and_pipes_seed_ls_and_export(emu, tmp_path):
+    """schedules and pipes in a seed, listed, applied again (no change), updated and exported."""
+    seed = tmp_path / "wiring.yaml"
+    seed.write_text(
+        "version: 1\nqueues:\n  - {name: real-jobs}\n  - {name: real-in}\n  - {name: real-out}\n"
+        "schedules:\n"
+        "  - {name: real-nightly, expression: 'rate(5 minutes)', target: {queue: real-jobs}, input: {task: close}}\n"
+        "  - name: real-weekly\n    group: real-ops\n    expression: cron(0 2 ? * MON *)\n    timezone: Europe/Madrid\n"
+        "    enabled: false\n    description: Weekly\n    target: {queue: real-jobs}\n"
+        "pipes:\n"
+        "  - {name: real-move, source: {queue: real-in}, target: {queue: real-out}, filter: {body: {type: [order]}}}\n"
+    )
+    first = run(emu, "seed", "apply", str(seed)).output
+    assert first.count("created") >= 6  # three queues, two schedules, a pipe
+    found = {s["name"]: s for s in json.loads(run(emu, "events", "schedules", "--json").output)}
+    assert found["real-nightly"]["group"] == "default" and found["real-nightly"]["expression"] == "rate(5 minutes)"
+    assert found["real-weekly"]["group"] == "real-ops" and found["real-weekly"]["state"] == "DISABLED"
+    assert found["real-weekly"]["timezone"] == "Europe/Madrid"
+    only = json.loads(run(emu, "events", "schedules", "--group", "real-ops", "--json").output)
+    assert [s["name"] for s in only] == ["real-weekly"]
+    assert "real-nightly" in run(emu, "events", "schedules").output
+    pipes = {p["name"]: p for p in json.loads(run(emu, "events", "pipes", "--json").output)}
+    assert pipes["real-move"]["source"].endswith(":real-in") and pipes["real-move"]["target"].endswith(":real-out")
+    assert "real-move" in run(emu, "events", "pipes").output
+    overview = json.loads(run(emu, "overview", "--json").output)
+    assert "real-ops/real-weekly" in overview["scheduler"]["items"] and "real-move" in overview["pipes"]["items"]
+    arn = f"arn:aws:scheduler:us-east-1:{ACCOUNT_ID}:schedule/real-ops/real-weekly"
+    assert json.loads(run(emu, "describe", arn).output)["Name"] == "real-weekly"
+
+    again = run(emu, "seed", "apply", str(seed)).output
+    assert "created" not in again and "failed" not in again and again.count("unchanged") >= 3
+
+    seed.write_text(
+        seed.read_text().replace("rate(5 minutes)", "rate(10 minutes)").replace("[order]", "[order, refund]")
+    )
+    changed = run(emu, "seed", "apply", str(seed)).output
+    assert "2 updated" in changed  # the schedule and the pipe
+
+    saved = tmp_path / "saved.yaml"
+    run(emu, "seed", "export", "-o", str(saved), "-s", "schedules", "-s", "pipes")
+    text = saved.read_text()
+    assert "rate(10 minutes)" in text and "Europe/Madrid" in text and "real-ops" in text and "refund" in text
+    assert "queue: real-jobs" in text and "queue: real-in" in text and "role:" not in text
+    run(emu, "seed", "validate", str(saved))

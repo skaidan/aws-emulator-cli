@@ -144,6 +144,49 @@ def target_from_arn(value: str) -> dict[str, Any] | None:
     return None
 
 
+# What schedules and pipes call their ends in seeds, and the service each is in ARNs.
+SHORTCUTS = {"queue": "sqs", "function": "lambda", "topic": "sns", "stream": "kinesis"}
+
+
+def shortcut_arn(entry: dict[str, Any], port: int) -> str:
+    """The ARN of ``{queue: NAME}``, ``{function: …}``, ``{topic: …}``, ``{stream: …}``, ``{bus: …}``,
+    ``{table: …}`` (its DynamoDB stream) or ``{arn: …}``."""
+    kind, name = next(iter(entry.items()))
+    if kind == "arn":
+        return str(name)
+    if kind == "bus":
+        return arn("events", f"event-bus/{name}")
+    if kind == "table":
+        stream = clients.client("dynamodb", port).describe_table(TableName=name)["Table"].get("LatestStreamArn")
+        if not stream:
+            raise RuntimeError(f"table {name} has no stream (enable one to use it as a source)")
+        return str(stream)
+    service = SHORTCUTS[kind]
+    return arn(service, {"lambda": f"function:{name}", "kinesis": f"stream/{name}"}.get(service, name))
+
+
+def shortcut_from_arn(value: str) -> dict[str, Any]:
+    """The inverse of :func:`shortcut_arn`: ``{queue: NAME}`` and the like, or ``{arn: value}``."""
+    parts = value.split(":", 5)
+    if len(parts) == 6 and parts[2] == "events" and parts[5].startswith("event-bus/"):
+        return {"bus": parts[5].split("/", 1)[1]}
+    if len(parts) == 6 and parts[2] == "dynamodb" and parts[5].startswith("table/") and "/stream/" in parts[5]:
+        return {"table": parts[5].split("/")[1]}
+    target = target_from_arn(value)
+    kind = next(iter(target)) if target else ""
+    for shortcut, service in SHORTCUTS.items():
+        if service == kind and target:
+            return {shortcut: target[kind]}
+    return {"arn": value}
+
+
+def is_local(entry: dict[str, Any], data: dict[str, Any]) -> bool:
+    """Is what ``entry`` (a shortcut of :func:`shortcut_arn`) names in the sections imported so far?"""
+    kind, name = next(iter(entry.items()))
+    section = {"queue": "queues", "function": "functions", "topic": "topics", "stream": "streams", "table": "tables"}
+    return name in {x["name"] for x in data.get(section.get(kind, ""), [])}
+
+
 def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     ev = clients.client("events", port)
     rules = []
@@ -206,8 +249,6 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
             targets = []
             for tp in ev.get_paginator("list_targets_by_rule").paginate(Rule=r["Name"]):
                 for t in tp.get("Targets", []):
-                    from .services.events import target_from_arn
-
                     target = target_from_arn(t["Arn"])
                     kind = next(iter(target)) if target else ""
                     if not target or target[kind] not in local_targets.get(kind, set()):

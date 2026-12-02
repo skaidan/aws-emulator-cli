@@ -239,6 +239,8 @@ def test_example_seed_is_valid():
         "parameters": 3,
         "apis": 1,
         "kms_keys": 1,
+        "schedules": 1,
+        "pipes": 1,
     }
 
 

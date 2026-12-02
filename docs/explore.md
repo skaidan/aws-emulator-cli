@@ -45,6 +45,8 @@ What each resource shows:
 | SSM | The parameter; `SecureString` values show as `****` |
 | Kinesis | Stream summary |
 | EventBridge | The bus and its rules |
+| EventBridge schedules | The schedule: expression, time zone, target (`GROUP/NAME`) |
+| EventBridge pipes | The pipe: source, target, filter and state |
 | Step Functions | The state machine and its latest executions |
 | CloudWatch Logs, IAM | The log group, the role |
 
@@ -67,7 +69,7 @@ Watching dynamodb, sqs every 2s. Ctrl+C to stop.
 ```
 
 - `+` created, `-` deleted, `~` changed. Buckets show their object count (up to 1000), queues their visible messages and tables their items (up to 10,000).
-- It watches S3, SQS, DynamoDB, SNS, Lambda, Secrets Manager, KMS, SSM, Kinesis, EventBridge (rules) and Step Functions. Choose which with `-s`, the interval with `-i` (default 2 s), and just the initial snapshot with `--once`.
+- It watches S3, SQS, DynamoDB, SNS, Lambda, Secrets Manager, KMS, SSM, Kinesis, EventBridge (rules, schedules and pipes) and Step Functions. Choose which with `-s`, the interval with `-i` (default 2 s), and just the initial snapshot with `--once`.
 - If a service fails during one look, its last state is kept: a one-off failure doesn't show up as "everything deleted".
 
 **Why it polls instead of showing the calls:** the emulator doesn't log the requests it receives. We checked in CI: even with `RUST_LOG=debug`, its log only shows startup, shutdown and the TLS handshake. So `watch` compares the state every few seconds: you see the effect of the calls, not the calls.
