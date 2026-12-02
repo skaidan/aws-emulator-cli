@@ -55,7 +55,7 @@ awsemu seed validate seed.yaml; [ $? -eq 2 ] && echo "fix the seed"
 Every `--json` output has a **JSON Schema** in [`docs/schemas/`](schemas/README.md), and the tests validate real outputs against them, so scripts can check what they read.
 
 - `--json` prints one JSON document to standard output (`kinesis read --json`, `cwlogs tail --json` and `stack events --json` print one object per line, see below). Warnings and errors go to standard error.
-- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `events schedules`, `events pipes`, `firehose ls`, `firehose put`, `ecr ls`, `ecs ls`, `stack ls`, `stack events`, `stack outputs`, `stack deploy`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls`, `ses identities`, `appconfig ls`, `appconfig get` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
+- **awsemu's own summaries** (`status`, `overview`, `doctor`, `fidelity`, `check`, `install --list`, `issues`, `snapshot ls`, `proxy status`, `proxy calls`, `proxy faults`, `events schedules`, `events pipes`, `firehose ls`, `firehose put`, `ecr ls`, `ecs ls`, `glue ls`, `athena query`, `stack ls`, `stack events`, `stack outputs`, `stack deploy`, `sqs ls`, `sns ls`, `ddb ls`, `kinesis read`) use `snake_case` keys; `cwlogs ls`, `cwlogs tail`, `api ls`, `kms ls`, `ses identities`, `appconfig ls`, `appconfig get` and the `cognito` commands keep the AWS camelCase names (`api routes` and `api invoke` use plain lowercase words).
 - **AWS resources passed through** keep AWS's own field names (`PascalCase` or `camelCase`, as the AWS API returns them): buckets, objects, messages, functions, state machines, executions, rules, buses, subscriptions, secrets, parameters, streams.
 - Dates are ISO 8601 strings (`2026-11-16T12:00:00+00:00`). Numbers stored by DynamoDB come out as JSON numbers; binary data as base64.
 - `null` means "not known" or "doesn't apply" (for example `pid` when awsemu didn't start the emulator).
@@ -355,6 +355,24 @@ Customer-managed keys only; `aliases` is empty for a key without one.
 ```
 
 `tasks` is empty unless `--cluster` names the cluster. `task_definition` is `family:revision`.
+
+### `awsemu glue ls --json`
+
+```json
+[{"database": "shop", "table": "orders", "format": "csv", "location": "s3://shop-assets/reports/orders/", "columns": 3, "partitions": 0}]
+```
+
+`format` is `csv`, `json` or `parquet`, and `""` for a table made some other way (another SerDe, a view). `partitions` counts partition keys.
+
+### `awsemu athena query SQL --json`
+
+```json
+{"query_id": "0d0f...", "state": "SUCCEEDED", "scanned_bytes": 49, "output_location": "s3://awsemu-athena-results/0d0f....csv",
+ "columns": [{"name": "customer", "type": "varchar"}, {"name": "spent", "type": "double"}],
+ "rows": [{"customer": "ann", "spent": "19.75"}, {"customer": "bob", "spent": "30.0"}]}
+```
+
+Every value is text, as Athena returns it; SQL `NULL` is `null`. `rows` are objects by column name (a name that appears twice keeps its last value: give columns distinct aliases); `columns` keeps the order and the Athena types. A statement without a result set (DDL) has empty `columns` and `rows`. A query that fails prints no JSON: the reason goes to stderr and the exit code is 1.
 
 ### `awsemu stack ls --json`
 

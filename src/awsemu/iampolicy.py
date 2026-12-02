@@ -166,6 +166,12 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "firehose": f"arn:aws:firehose:{r}:{a}:deliverystream/{resource}",
         "ecr": f"arn:aws:ecr:{r}:{a}:repository/{resource}",
         "ecs": f"arn:aws:ecs:{r}:{a}:cluster/{resource}",
+        "glue": (
+            f"arn:aws:glue:{r}:{a}:table/{resource}/*"
+            if "Table" in name or "Partition" in name
+            else f"arn:aws:glue:{r}:{a}:database/{resource}"
+        ),
+        "athena": f"arn:aws:athena:{r}:{a}:workgroup/{resource}",
         "kms": f"arn:aws:kms:{r}:{a}:key/{resource}",
         "appconfig": f"arn:aws:appconfig:{r}:{a}:application/{resource}",
         "ses": f"arn:aws:ses:{r}:{a}:identity/{resource}",

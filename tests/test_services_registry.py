@@ -73,8 +73,21 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "cloudformation",
         "ecr",
         "ecs",
+        "glue",
+        "athena",
     ]  # also the keys of `overview --json`
-    assert list(DETAILS) == [*common, "logs", "iam", "apigateway", "cognito-idp", "cloudformation", "ecr", "ecs"]
+    assert list(DETAILS) == [
+        *common,
+        "logs",
+        "iam",
+        "apigateway",
+        "cognito-idp",
+        "cloudformation",
+        "ecr",
+        "ecs",
+        "glue",
+        "athena",
+    ]
     assert list(COLLECTORS) == [
         "s3",
         "sqs",
@@ -95,6 +108,8 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "stacks",
         "ecr",
         "ecs",
+        "glue",
+        "athena",
     ]
     assert set(HANDLERS) == {
         *common[:-1],
@@ -106,6 +121,8 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "cloudformation",
         "ecr",
         "ecs",
+        "glue",
+        "athena",
     }
     assert set(_listers()) == {
         "s3path",
@@ -130,6 +147,8 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "stack",
         "repository",
         "cluster",
+        "glue-database",
+        "workgroup",
     }
 
 

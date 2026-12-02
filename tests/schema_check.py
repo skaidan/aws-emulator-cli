@@ -54,6 +54,8 @@ def schema_for(args: tuple) -> str | None:
         "firehose put": "firehose-put",
         "ecr ls": "ecr-ls",
         "ecs ls": "ecs-ls",
+        "glue ls": "glue-ls",
+        "athena query": "athena-query",
         "stack ls": "stack-ls",
         "stack events": "stack-events-line",
         "stack outputs": "stack-outputs",

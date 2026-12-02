@@ -52,6 +52,8 @@ RESOURCE_KEYS = (
     "LogGroupName",
     "logGroupName",
     "EventBusName",
+    "DatabaseName",
+    "WorkGroup",
     "Name",
     "KeyId",
     "RoleName",

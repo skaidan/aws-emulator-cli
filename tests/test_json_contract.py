@@ -336,6 +336,34 @@ def test_ecr_and_ecs(runner, monkeypatch, running):
     assert found[0]["services"][0]["task_definition"] == "web:1" and found[0]["tasks"][0]["task"] == "t1"
 
 
+def test_glue_and_athena(runner, monkeypatch, running):
+    from awsemu.commands import glue as glue_cmd
+    from tests import test_athena, test_glue
+
+    f = test_glue.Glue(["analytics"], [test_glue.stored("clicks", header=True)])
+    monkeypatch.setattr(glue_cmd, "client", lambda service, port: f)
+    assert run_json(runner, "glue", "ls", "--json") == [
+        {
+            "database": "analytics",
+            "table": "clicks",
+            "format": "csv",
+            "location": "s3://lake/clicks/",
+            "columns": 2,
+            "partitions": 0,
+        }
+    ]
+    g = test_athena.Athena(rows=[("1", None)])
+    monkeypatch.setattr("awsemu.clients.client", lambda service, port: g)
+    assert run_json(runner, "athena", "query", "SELECT 1", "--json") == {
+        "query_id": "q1",
+        "state": "SUCCEEDED",
+        "scanned_bytes": 43,
+        "output_location": "s3://res/out/q1.csv",
+        "columns": [{"name": "n", "type": "integer"}, {"name": "s", "type": "varchar"}],
+        "rows": [{"n": "1", "s": None}],
+    }
+
+
 def test_stack(runner, monkeypatch, running, tmp_path):
     from awsemu import clients
     from awsemu.commands import stack as cmd

@@ -57,6 +57,8 @@ LAZY_COMMANDS: dict[str, str] = {
     "stack": "stack:stack",
     "ecr": "ecr:ecr",
     "ecs": "ecs:ecs",
+    "glue": "glue:glue",
+    "athena": "athena:athena",
     "cwlogs": "cwlogs:cwlogs",
     "api": "apigw:api",
     "cognito": "cognito:cognito",

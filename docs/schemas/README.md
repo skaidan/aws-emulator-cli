@@ -11,6 +11,7 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 | `awsemu api routes API --json` | [api-routes.schema.json](api-routes.schema.json) |
 | `awsemu appconfig get APP ENV PROFILE --json` | [appconfig-get.schema.json](appconfig-get.schema.json) |
 | `awsemu appconfig ls --json` | [appconfig-ls.schema.json](appconfig-ls.schema.json) |
+| `awsemu athena query SQL --json` | [athena-query.schema.json](athena-query.schema.json) |
 | `lists of AWS resources as AWS returns them (s3 ls, lambda ls, sfn ls, secrets ls, ssm ls…)` | [aws-list.schema.json](aws-list.schema.json) |
 | `awsemu check --json` | [check.schema.json](check.schema.json) |
 | `awsemu check --iam --json` | [check-iam.schema.json](check-iam.schema.json) |
@@ -34,6 +35,7 @@ can be added without notice (docs/scripting.md), so don't set `additionalPropert
 | `awsemu fidelity run … --json` | [fidelity-run.schema.json](fidelity-run.schema.json) |
 | `awsemu firehose ls --json` | [firehose-ls.schema.json](firehose-ls.schema.json) |
 | `awsemu firehose put STREAM DATA --json` | [firehose-put.schema.json](firehose-put.schema.json) |
+| `awsemu glue ls --json` | [glue-ls.schema.json](glue-ls.schema.json) |
 | `awsemu install --list --json` | [install-list.schema.json](install-list.schema.json) |
 | `awsemu issues SERVICE --json` | [issues.schema.json](issues.schema.json) |
 | `awsemu kinesis read --json (each line)` | [kinesis-read-line.schema.json](kinesis-read-line.schema.json) |

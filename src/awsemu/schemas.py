@@ -234,6 +234,18 @@ def _ecs_cluster() -> type:
     return ClusterOut
 
 
+def _glue_table() -> type:
+    from .services.glue import TableOut
+
+    return TableOut
+
+
+def _athena_query() -> type:
+    from .services.athena import QueryOut
+
+    return QueryOut
+
+
 def _stack_out() -> type:
     from .services.cloudformation import StackOut
 
@@ -440,6 +452,8 @@ SCHEMAS: dict[str, dict[str, Any]] = {
     "firehose-put": from_type(_firehose_put()),
     "ecr-ls": array(from_type(_ecr_repository())),
     "ecs-ls": array(from_type(_ecs_cluster())),
+    "glue-ls": array(from_type(_glue_table())),
+    "athena-query": from_type(_athena_query()),
     "stack-ls": array(from_type(_stack_out())),
     "stack-events-line": from_type(_stack_event()),
     "stack-outputs": array(from_type(_stack_output())),
@@ -493,6 +507,8 @@ COMMANDS: dict[str, str] = {
     "firehose-put": "awsemu firehose put STREAM DATA --json",
     "ecr-ls": "awsemu ecr ls --json",
     "ecs-ls": "awsemu ecs ls --json",
+    "glue-ls": "awsemu glue ls --json",
+    "athena-query": "awsemu athena query SQL --json",
     "stack-ls": "awsemu stack ls --json",
     "stack-events-line": "awsemu stack events NAME --json (each line)",
     "stack-outputs": "awsemu stack outputs NAME --json",

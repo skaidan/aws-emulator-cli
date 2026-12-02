@@ -9,6 +9,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 
 - [`api`](#awsemu-api) — API Gateway: REST, HTTP and WebSocket APIs.
 - [`appconfig`](#awsemu-appconfig) — AppConfig: applications, environments and profiles, and what the app would read.
+- [`athena`](#awsemu-athena) — Athena: SQL over S3 data (tables come from Glue, see 'awsemu glue ls').
 - [`aws`](#awsemu-aws) — Run the AWS CLI against the emulator: 'awsemu aws s3 ls'.
 - [`call`](#awsemu-call) — Call any operation of any service, and print the response as JSON.
 - [`check`](#awsemu-check) — Find the AWS operations your project uses and the known emulator differences for them.
@@ -29,6 +30,7 @@ Global options (before the command): `--port/-p PORT` (default: `$AWSEMU_PORT`, 
 - [`explain`](#awsemu-explain) — Say whether a failed call is a known emulator difference or likely your code.
 - [`fidelity`](#awsemu-fidelity) — How closely the emulator matches AWS: published scores, or the tests run here.
 - [`firehose`](#awsemu-firehose) — Firehose: delivery streams to S3, and putting records in them.
+- [`glue`](#awsemu-glue) — Glue: databases and tables of the Data Catalog (the ones Athena queries).
 - [`iam`](#awsemu-iam) — IAM permissions your code needs, from the calls it made (the proxy's log).
 - [`image`](#awsemu-image) — Build the Docker image (AWS doesn't publish a prebuilt one).
 - [`init`](#awsemu-init) — Create awsemu.toml in this folder.
@@ -142,6 +144,31 @@ awsemu appconfig ls [OPTIONS]
 | Option | Description |
 | --- | --- |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
+## `awsemu athena`
+
+Athena: SQL over S3 data (tables come from Glue, see 'awsemu glue ls').
+
+### `awsemu athena query`
+
+Run a SQL statement and print its result: 'awsemu athena query "SELECT * FROM clicks" --database analytics'.
+
+Waits for the query to finish and exits 1 with Athena's reason if it fails. The emulator runs the SQL
+over the S3 objects the tables point at (csv, json, parquet) and writes the results as CSV to the output location.
+
+```
+awsemu athena query [OPTIONS] [SQL]
+```
+
+| Option | Description |
+| --- | --- |
+| `--file FILENAME` | Read the SQL from a file ('-' = stdin). |
+| `--database TEXT` | The database unqualified tables are in. |
+| `--workgroup TEXT` | The workgroup to run in.  [default: primary] |
+| `--output S3_URL` | Where Athena writes the results (default: the workgroup's, else s3://awsemu-athena-results/). |
+| `--timeout FLOAT` | Seconds to wait for the query to finish.  [default: 60] |
+| `--json` | Print the result as JSON: columns and rows by column name. |
+| `--csv` | Print the rows as CSV, with a header line. |
 
 ## `awsemu aws`
 
@@ -904,6 +931,22 @@ awsemu firehose put [OPTIONS] STREAM [DATA]
 | `--file FILENAME` | One record per line of a file ('-' = stdin). |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
+## `awsemu glue`
+
+Glue: databases and tables of the Data Catalog (the ones Athena queries).
+
+### `awsemu glue ls`
+
+List tables with their database, format, S3 location and number of columns.
+
+```
+awsemu glue ls [OPTIONS]
+```
+
+| Option | Description |
+| --- | --- |
+| `--json` | Machine-readable JSON output (format: docs/scripting.md). |
+
 ## `awsemu iam`
 
 IAM permissions your code needs, from the calls it made (the proxy's log).
@@ -1273,7 +1316,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp|cloudformation|ecr|ecs]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp|cloudformation|ecr|ecs|glue|athena]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -1702,7 +1745,7 @@ awsemu seed export [OPTIONS]
 | `-o, --output FILE` | Write to this file (default: stdout). |
 | `--objects-dir DIRECTORY` | Save binary or large S3 objects, and Lambda functions' code, here (referenced from the seed). |
 | `--no-secrets` | Leave out secrets and SecureString parameters. |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|glue_databases|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
 
 ### `awsemu seed import`
 
@@ -1727,7 +1770,7 @@ awsemu seed import [OPTIONS]
 | `--profile NAME` | The AWS profile to read with (required: the default credentials are never used).  [required] |
 | `--region REGION` | Region to read (default: the profile's). |
 | `-o, --output FILE` | Write to this file (default: stdout). |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|glue_databases|email_identities|appconfig|schedules|pipes]` | Only these sections. Repeatable. |
 | `--yes` | Don't ask before reading the account. |
 
 ### `awsemu seed validate`
@@ -2348,7 +2391,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, dynamodb, ecr, ecs, events, firehose, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm, stacks). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: appconfig, athena, dynamodb, ecr, ecs, events, firehose, glue, kinesis, kms, lambda, pipes, s3, schedules, secrets, ses, sfn, sns, sqs, ssm, stacks). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |
