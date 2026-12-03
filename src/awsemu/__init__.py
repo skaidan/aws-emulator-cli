@@ -1,3 +1,3 @@
 """A friendly CLI for AWS Emulator."""
 
-__version__ = "0.15.4"
+__version__ = "0.15.5"
