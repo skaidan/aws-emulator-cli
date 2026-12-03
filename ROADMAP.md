@@ -202,7 +202,7 @@ Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,16
 - ✅ An architecture test (import-linter, `lint-imports` in CI) that stops the core importing Click or Rich, and commands importing each other. The command-to-command exceptions left are listed in `pyproject.toml`, to remove with **Layers**.
 - ✅ Update `docs/architecture.md` with the new layers and the service registry, and a "how to add a service" guide in CONTRIBUTING.md. Done: layers, registry, pipeline and the module list are current, and the guide is a checked numbered list.
 
-## v0.15 — More services ✅ (released in 0.15.1 to 0.15.5, the rest in the next release)
+## v0.15 — More services ✅ (released in 0.15.1 to 0.15.6)
 
 Goal: the services people use next to the ten awsemu already covers get the same treatment (their own commands, seed sections, `overview`, `describe`, `watch`, the UI, completion and `check`). Today they only work through `awsemu call` and `describe`.
 
