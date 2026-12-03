@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [ACM](#acm) · [Route 53](#route-53) · [CloudWatch alarms](#cloudwatch-alarms) · [X-Ray](#x-ray) · [S3 Tables](#s3-tables) · [S3 Vectors](#s3-vectors) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [ACM](#acm) · [Route 53](#route-53) · [CloudWatch alarms](#cloudwatch-alarms) · [X-Ray](#x-ray) · [S3 Tables](#s3-tables) · [S3 Vectors](#s3-vectors) · [Bedrock](#bedrock) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -577,6 +577,80 @@ awsemu describe arn:aws:s3vectors:us-east-1:000000000000:bucket/shop-embeddings/
 Seeds, `overview`, `describe` (also `awsemu ui` and `watch`) and shell completion; no commands. `vector_buckets:` in a [seed](seeds.md) creates vector buckets and their indexes (`dimension`, `distance` `cosine` or `euclidean`, `data_type` `float32`) when missing. An index can't be changed once made, so an existing one that differs is reported `failed` (give it another name); nothing is deleted, and **vectors are never part of a seed, export or import**. Put them with boto3 (`put_vectors`).
 
 What the emulator does (checked on emulator 1.0.1031): `CreateVectorBucket`, `CreateIndex` (`float32`, `cosine` and `euclidean`), `GetIndex` and `ListIndexes` work; a duplicate is `ConflictException` (also an index with other settings), a missing bucket or index `NotFoundException`, and a vector of another length than the index `ValidationException`. `PutVectors`, `ListVectors`, `GetVectors` (with `returnData` and `returnMetadata`), `QueryVectors` and `DeleteVectors` work, and **the search is real**: with `euclidean` and four points, `QueryVectors` returned the nearest first with the right distances (`returnDistance`), and `topK` and `returnMetadata` were respected. The index reports `indexMode` `ENHANCED` and AES256 encryption.
+
+## Bedrock
+
+No commands, seed sections or `overview` rows: the emulator answers the Bedrock APIs (`bedrock`, `bedrock-runtime`, `bedrock-agent`, `bedrock-agent-runtime`) with **canned responses**, since no model runs locally. Use it to test the code around the model, not what the model says. `awsemu check` says so for `bedrock-runtime`. A runnable example with a retry handler and its throttling tests is in [examples/bedrock](../examples/bedrock) (`pytest examples/bedrock`).
+
+What the emulator answers (checked on emulator 1.0.1031; botocore 1.44.15 and 1.44.18 use the same protocol, `rest-json`, for all four services, so both work unchanged):
+
+| API | Answer |
+|---|---|
+| `ListFoundationModels`, `GetFoundationModel` | A static catalogue of 123 models from 19 providers (Anthropic, Amazon, Meta, Mistral, Cohere, OpenAI, Stability AI…); `byProvider` filters. A retired model (`anthropic.claude-3-haiku-20240307-v1:0`, `amazon.titan-text-express-v1`) is `ResourceNotFoundException` ("reached the end of its life"); a made-up id `ValidationException`. |
+| `ListInferenceProfiles` | 15 system profiles (`us.anthropic.claude-3-haiku-20240307-v1:0`…). Invoking with a `us.` profile id or a model ARN works. |
+| `ListProvisionedModelThroughputs`, `ListCustomModels` | Empty. |
+| `CreateGuardrail`, `ListGuardrails`, `DeleteGuardrail` | Work (`READY` at once, version `DRAFT`). |
+| `ApplyGuardrail` | A word policy is applied: a blocked word gives `action: GUARDRAIL_INTERVENED`, the `blockedInputMessaging` text in `outputs`, and the word in `assessments`; clean text gives `NONE`. Unknown guardrail: `ValidationException`. |
+| `Converse` | `output.message` (`role: assistant`, one `text` block), `stopReason: end_turn`, `usage` (`inputTokens` about one per word, `outputTokens`, `totalTokens`) and `metrics.latencyMs` (1 ms). |
+| `ConverseStream` | A real event stream boto3 reads: `messageStart`, many `contentBlockDelta`, `contentBlockStop`, `messageStop`, then `metadata` with `usage` and `metrics`. |
+| `InvokeModel` | The provider's native body: Claude (`type: message`, `content`, `stop_reason`, `usage`), Nova (`output.message`), Llama (`generation`, `prompt_token_count`), with the header `x-amzn-bedrock-performanceconfig-latency`. |
+| `InvokeModelWithResponseStream` | Claude's events (`message_start`, `content_block_delta`, `message_stop` with `amazon-bedrock-invocationMetrics`) as `chunk.bytes`. |
+| `CountTokens` | `inputTokens` (about one per word). |
+| `Retrieve` / `RetrieveAndGenerate` | `retrievalResults: []`; `RetrieveAndGenerate` a canned `output.text`, no citations. A missing knowledge base is `ResourceNotFoundException`. |
+| `InvokeInlineAgent` | A canned `chunk` that names the model and the turn. |
+| `Rerank` | A tiny `relevanceScore` per source (8e-07 for one document); not a ranking you can rely on. |
+| `CreateKnowledgeBase`, `ListKnowledgeBases` | Work (`CREATING`), with any role and storage configuration; nothing is ingested. |
+| `CreateAgent` | **`AccessDeniedException`**: "Amazon Bedrock Agents is in Maintenance Mode. New agent creation is not available for accounts without prior service usage" (what AWS says to new accounts). `ListAgents` is always empty, `GetAgent`/`DeleteAgent` of any id `ResourceNotFoundException`, `CreateAgentAlias` `NotImplemented` (501), and `InvokeAgent` `ResourceNotFoundException`. |
+
+The canned text is the same on every call for the same model and request: `No language model runs in this emulator. MODEL generated no text for this request. The request carried N message(s) and M input token(s).` It doesn't depend on what you asked, so don't assert on it beyond that. `maxTokens` cuts it (`stopReason: max_tokens`, `outputTokens` equal to the limit).
+
+A request with `toolConfig` gets a `toolUse` block (`stopReason: tool_use`) calling the **first tool**, or the one `toolChoice: {"tool": {"name": ...}}` names, with every property filled by its type: a string with its own name (`{"city": "city"}`), a number `0`, a boolean `false`. The next turn, with a `toolResult`, gets text that echoes the result. So your tool loop runs, with arguments that are not meaningful.
+
+A guardrail given to `Converse` (`guardrailConfig`) is applied to the prompt: a blocked word returns `stopReason: guardrail_intervened`, the guardrail's `blockedInputMessaging` as the text and zero usage.
+
+Errors worth testing, which the emulator answers like Bedrock:
+
+| Request | Error |
+|---|---|
+| unknown model id (`foo.bar`) | `ValidationException` 400 "The provided model identifier is invalid." |
+| retired model | `ResourceNotFoundException` 404 |
+| embeddings model through `InvokeModel` (`amazon.titan-embed-text-v2:0`) | **`ModelErrorException` 424**: "No model runs in Amazon Bedrock Runtime emulator, so it serves no embedding inference". The emulator never returns an embedding. |
+| embeddings model through `Converse` | `ValidationException` "does not support the Converse API" |
+| body that isn't JSON, or lacks `messages` | `ValidationException` "Malformed input request…" |
+| first message not from the user, or none | `ValidationException` "A conversation must start with a user message" |
+| unknown `guardrailConfig` | `ValidationException` |
+| a very large prompt (about 400,000 words, or a 5 MB body; the 5 MB one took 2 s) | `ValidationException` "Input Tokens Exceeded" |
+
+### What you can test
+
+- **Request shapes**: model ids and ARNs, the message and content-block structure, `system`, `inferenceConfig`, `toolConfig`, images (any bytes are accepted), the provider's native `InvokeModel` body (Claude, Nova and Llama bodies are checked against the provider's schema: a missing `messages` or `prompt` is `ValidationException`). Record them with [`awsemu proxy start --bodies`](proxy.md) and look at what your code sent.
+- **Response parsing**: the `output.message.content[0].text` path, `usage` and `stopReason` handling, `max_tokens` truncation, `toolUse` blocks and the tool loop, the stream events of `ConverseStream` and `InvokeModelWithResponseStream` (boto3's event stream works).
+- **Error handling**: the errors in the table above, including a model that is retired and an embeddings call that fails.
+- **Throttling, outages and latency**, with the [proxy's faults](proxy.md#fault-rules): the emulator never throttles by itself, so inject it. `throttle` answers Bedrock with its own `ThrottlingException` (429), and an explicit code works too:
+
+  ```bash
+  awsemu proxy start -d
+  awsemu proxy faults add 'bedrock-runtime:Converse=ThrottlingException:429 x2'          # twice, then it works
+  awsemu proxy faults add 'bedrock-runtime:InvokeModel=ModelNotReadyException:429 x1'
+  awsemu proxy faults add 'bedrock-runtime:Converse=ServiceUnavailableException:503@20%'
+  awsemu proxy faults add 'bedrock-runtime:ConverseStream=ModelTimeoutException:408'
+  awsemu proxy faults add 'bedrock-runtime=latency:2s'                                  # a slow model
+  awsemu exec --proxy -- python app.py
+  awsemu proxy stop
+  ```
+
+  Any error code is accepted and written the way Bedrock does (give the status after the code: without one an unknown code is 400). boto3 (standard retry mode, as awsemu's clients use) retried `ThrottlingException`, `TooManyRequestsException`, `ServiceUnavailableException` (503), `InternalServerException` (500), `ModelNotReadyException` and a dropped connection (`reset`) and did not retry `ModelTimeoutException`, `ModelErrorException`, `ValidationException` or `AccessDeniedException`. A fault also works on the stream calls (the error arrives before the stream starts). In pytest, `aws_faults.add(...)` and `aws_faults.client("bedrock-runtime")` do the same (see the example).
+
+### What you can't
+
+- **Model quality**: no real answer, summary, translation, classification or code; the same canned text for every prompt and every model. Prompt engineering and evaluation can't be tried here.
+- **Real tool use**: the tool called is always the first one (or the one `toolChoice` names), with placeholder arguments; the model never decides to answer with text instead, or to call two tools. Test your tool functions and loop, not the choice.
+- **Embeddings and rerank**: `InvokeModel` on a Titan or Cohere embedding model fails (`ModelErrorException`), so a RAG pipeline needs its own fake embedder in tests; `Rerank` scores are not meaningful. Image, video and speech models were not tried.
+- **Knowledge bases and agents**: `Retrieve` never finds anything (nothing is ingested), `RetrieveAndGenerate` has no citations, and agents can't be created, so `InvokeAgent` can't be run. Prompt flows, aliases and agent versions are not there.
+- **Guardrail semantics**: only the word policy was tried (it works, in `ApplyGuardrail` and `Converse`); topics, content filters, PII and grounding checks were not and may not be evaluated.
+- **Quotas and cost**: no tokens-per-minute quotas, no cross-region profile routing, no provisioned throughput, no billing (`awsemu proxy cost` doesn't price Bedrock). Only what you inject throttles.
+- **Token counts** are a word count, not a tokenizer: don't size prompts against a real context window with them.
+- `[resource]` fault rules (`bedrock-runtime[MODEL]`) don't match: the proxy's call log has no resource for Bedrock calls, because the model id travels in the URL path. Target the operation instead.
 
 ## Any resource by its ARN
 

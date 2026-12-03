@@ -2063,3 +2063,75 @@ def test_xray_s3tables_and_s3vectors_in_a_seed(emu, tmp_path):
     assert "float32:" not in exported and "key:" not in exported
     run(emu, "seed", "validate", str(saved))
     assert "created" not in run(emu, "seed", "apply", str(saved)).output
+
+
+def test_bedrock_runtime_is_canned_and_faults_reach_boto3(emu):
+    """What docs/services.md says about Bedrock: canned answers with the right shapes, errors, faults via the proxy."""
+    from botocore.exceptions import ClientError
+
+    from awsemu import proxy as px
+
+    model = "anthropic.claude-haiku-4-5-20251001-v1:0"
+    msg = [{"role": "user", "content": [{"text": "Say hi"}]}]
+    rt = client("bedrock-runtime", emu)
+
+    # Converse: a message, a stop reason, usage and metrics; the text says no model runs
+    out = rt.converse(modelId=model, messages=msg)
+    assert out["output"]["message"]["role"] == "assistant" and out["stopReason"] == "end_turn"
+    assert "No language model runs" in out["output"]["message"]["content"][0]["text"]
+    usage = out["usage"]
+    assert usage["inputTokens"] == 2 and usage["totalTokens"] == usage["inputTokens"] + usage["outputTokens"]
+    assert "latencyMs" in out["metrics"]
+    # maxTokens cuts the canned text
+    cut = rt.converse(modelId=model, messages=msg, inferenceConfig={"maxTokens": 5})
+    assert cut["stopReason"] == "max_tokens" and cut["usage"]["outputTokens"] == 5
+    # a toolConfig gives a toolUse block with placeholder input
+    schema = {"json": {"type": "object", "properties": {"city": {"type": "string"}}}}
+    tools = {"tools": [{"toolSpec": {"name": "get_weather", "inputSchema": schema}}]}
+    used = rt.converse(modelId=model, messages=msg, toolConfig=tools)
+    assert used["stopReason"] == "tool_use"
+    assert used["output"]["message"]["content"][0]["toolUse"]["name"] == "get_weather"
+    # the stream is an event stream boto3 reads, ending with the usage
+    events = list(rt.converse_stream(modelId=model, messages=msg)["stream"])
+    assert "messageStart" in events[0] and "metadata" in events[-1]
+    streamed = "".join(e["contentBlockDelta"]["delta"]["text"] for e in events if "contentBlockDelta" in e)
+    assert "No language model runs" in streamed
+    # InvokeModel with Claude's native body
+    request = {
+        "anthropic_version": "bedrock-2023-05-31",
+        "max_tokens": 50,
+        "messages": [{"role": "user", "content": "hi"}],
+    }
+    native = json.loads(rt.invoke_model(modelId=model, body=json.dumps(request))["body"].read())
+    assert native["type"] == "message" and native["stop_reason"] == "end_turn"
+
+    def code(call, **kw):
+        with pytest.raises(ClientError) as exc:
+            call(**kw)
+        return exc.value.response["Error"]["Code"]
+
+    assert code(rt.converse, modelId="no.such-model", messages=msg) == "ValidationException"
+    assert code(rt.converse, modelId="amazon.titan-embed-text-v2:0", messages=msg) == "ValidationException"
+    embed = json.dumps({"inputText": "hello"})
+    assert code(rt.invoke_model, modelId="amazon.titan-embed-text-v2:0", body=embed) == "ModelErrorException"
+    assert code(rt.invoke_model, modelId=model, body=b"not json") == "ValidationException"
+
+    # faults through the proxy: boto3 sees the error code and retries
+    server = px.ProxyServer(emu, 0)
+    server.start_thread()
+    try:
+        via = client("bedrock-runtime", emu, endpoint_url=server.endpoint_url, ca=str(server.files.ca))
+        server.faults.add(px.faults.parse("bedrock-runtime:Converse=ThrottlingException:429 x1"))
+        assert via.converse(modelId=model, messages=msg)["ResponseMetadata"]["RetryAttempts"] == 1
+        server.faults.add(px.faults.parse("bedrock-runtime:Converse=ThrottlingException:429"))
+        assert code(via.converse, modelId=model, messages=msg) == "ThrottlingException"
+        server.faults.clear()
+        server.faults.add(px.faults.parse("bedrock-runtime:Converse=latency:200ms"))
+        started = time.time()
+        via.converse(modelId=model, messages=msg)
+        assert time.time() - started >= 0.2
+        errors = [c["error"] for c in server.calls_after(0) if c["service"] == "bedrock-runtime"]
+        assert errors.count("ThrottlingException") == 4 and errors.count(None) == 2
+    finally:
+        server.shutdown()
+        server.server_close()
