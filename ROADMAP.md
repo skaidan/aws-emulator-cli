@@ -202,7 +202,7 @@ Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,16
 - ✅ An architecture test (import-linter, `lint-imports` in CI) that stops the core importing Click or Rich, and commands importing each other. The command-to-command exceptions left are listed in `pyproject.toml`, to remove with **Layers**.
 - ✅ Update `docs/architecture.md` with the new layers and the service registry, and a "how to add a service" guide in CONTRIBUTING.md. Done: layers, registry, pipeline and the module list are current, and the guide is a checked numbered list.
 
-## v0.15 — More services 🚧 (first parts released in 0.15.1 to 0.15.5)
+## v0.15 — More services ✅ (released in 0.15.1 to 0.15.5, the rest in the next release)
 
 Goal: the services people use next to the ten awsemu already covers get the same treatment (their own commands, seed sections, `overview`, `describe`, `watch`, the UI, completion and `check`). Today they only work through `awsemu call` and `describe`.
 
@@ -233,9 +233,9 @@ Evidence: the emulator has 438 service models, and the public fidelity suite has
 
 **For every new service**
 
-- ⬜ `check` knows its operations' fidelity, the proxy's cost estimate has its prices, `iam policy` covers it, `seed import --profile` reads it (read-only, with the same care for secrets), and the MCP server exposes it.
-- ⬜ Real-emulator tests for each command in CI, like the existing services.
-- ⬜ A `docs/services.md` section per service, with what the emulator does not support yet and a link to the score.
+- ✅ `check` knows its operations' fidelity, the proxy's cost estimate has its prices, `iam policy` covers it, `seed import --profile` reads it (read-only, with the same care for secrets), and the MCP server exposes it. Checked for every service added in v0.15: `check` and the MCP server cover them generically; every one has its `iam policy` ARN template; `proxy cost` and `seed import` are hooks or say why not in the registry's `missing` (volume-based prices the calls log can't show; secrets in API definitions; personal data in user pools; infrastructure-only or listing-only services).
+- ✅ Real-emulator tests for each command in CI, like the existing services. Every v0.15 service has one in `tests/test_real.py`, run in CI against the newest emulator (on a shared emulator, so they assert only on their own resources).
+- ✅ A `docs/services.md` section per service, with what the emulator does not support yet and a link to the score. Each says what the emulator version it names does and doesn't do; the guide's introduction links to the fidelity tests and `awsemu fidelity SERVICE` for the current score.
 
 ## v0.16 — More services: APIs, search, streaming and AI
 
