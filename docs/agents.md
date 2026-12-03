@@ -2,6 +2,19 @@
 
 A coding agent writes code that calls AWS; the only way to know it works is to run it. With the emulator, the agent runs that code on your machine, reads the real AWS error when something is wrong, fixes it and tries again, without an AWS account and without waiting for deployments. `awsemu` gives the agent that loop as tools, through an **MCP server**, with guard rails so it can never test against a real account by mistake.
 
+This guide covers both **testing AWS code with AI agents** and **building multi-agent systems** that coordinate to process data.
+
+---
+
+## Two Paths
+
+| Use Case | Guide | Examples |
+|----------|-------|----------|
+| **Testing code with AI agents** | Use the MCP server (below) | Write Lambda code, agent tests it |
+| **Building multi-agent systems** | Coordinate agents with Lambda + queues | [Agentic Architectures](agentic-architectures.md) |
+
+---
+
 ## Add the server to your agent
 
 ```bash
@@ -75,6 +88,18 @@ AWS's emulator README suggests installing an `aws-emulator` skill (`aws agent-to
 
 The same Agent Toolkit also configures the **AWS MCP Server**, which reaches your **real** AWS account with your credentials. Keep the two apart in the agent's instructions: `awsemu` tools for testing, the AWS MCP Server only when you mean to touch AWS.
 
+## Multi-Agent Systems
+
+For systems with multiple coordinating agents, see [Agentic Architectures](agentic-architectures.md). It includes:
+
+- **3-agent orchestration**: Orchestrator → Processor → Monitor pattern
+- **Fan-out/Fan-in**: Parallel processing with aggregation
+- **Event-driven chains**: EventBridge-based workflows
+- **Fault injection testing**: Testing agent error handling
+- **Real-time SQS coordination**: Message-based agent communication
+
+Each architecture includes complete working examples in [`examples/agentic-system/`](../examples/agentic-system/), ready to run with `awsemu`.
+
 ## A line for your `AGENTS.md`
 
 Agents follow the project's instructions file (`AGENTS.md`, `CLAUDE.md`…). Something like:
@@ -84,4 +109,6 @@ Agents follow the project's instructions file (`AGENTS.md`, `CLAUDE.md`…). Som
 - Run tests against AWS Emulator, never a real account: `awsemu up`, then `awsemu exec -- pytest`.
 - The awsemu MCP tools manage the emulator; when an AWS call fails, use explain_failure before
   changing the code: the emulator may differ from AWS.
+- For multi-agent systems, see the [agentic architectures guide](docs/agentic-architectures.md).
 ```
+

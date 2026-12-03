@@ -47,6 +47,7 @@ DynamoDB tables  1      users
 - [Testing and CI](docs/testing.md): pytest plugin, GitHub Action, Testcontainers (Python, Java, Node), scripts and Docker Compose.
 - [IAM](docs/iam.md): the least-privilege policy your calls need, and what your infrastructure doesn't grant.
 - [AI coding agents](docs/agents.md): an MCP server (`awsemu mcp`) so agents test against the emulator, never AWS.
+- [**Agentic Architectures**](docs/agentic-architectures.md): **NEW** — Build multi-agent systems (orchestration, fan-out/fan-in, event-driven) with complete working examples.
 - [Scripting](docs/scripting.md): stable JSON output and exit codes.
 - [Troubleshooting](docs/troubleshooting.md): what each error means.
 - [Command reference](docs/reference.md): every command and option.

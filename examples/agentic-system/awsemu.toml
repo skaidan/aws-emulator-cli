@@ -1,0 +1,19 @@
+# Project configuration for agentic-system example
+[emulator]
+# Use a fixed port for consistency in examples
+port = 9297
+# Use native binary if available, fall back to Docker
+mode = "auto"
+
+[seed]
+# Apply this seed on start
+file = "seeds/agentic-orchestration.yaml"
+
+[proxy]
+# Enable proxy to monitor all AWS API calls
+enabled = false  # Set to true to enable: awsemu proxy start -d --bodies
+# Log request and response bodies (useful for debugging)
+bodies = true
+# Optional: inject faults to test error handling
+# throttle = {service = "s3", delay_ms = 100}
+# fail = {service = "lambda", error_code = 503}

@@ -1,0 +1,87 @@
+# Seed for agentic-system example
+# Apply with: awsemu start --seed examples/agentic-system/seeds/agentic-orchestration.yaml
+version: 1
+
+description: "Multi-agent orchestration system: Orchestrator → Processor → Monitor"
+
+# S3 Buckets for data processing pipeline
+buckets:
+  - name: input-data
+    description: "Input data for processing"
+    versioning: true
+    objects:
+      - key: batch-example.json
+        json: [1, 2, 3, 4, 5]
+  
+  - name: processing-output
+    description: "Output from processor agent"
+    versioning: false
+  
+  - name: archives
+    description: "Long-term storage and temp files"
+    versioning: false
+    lifecycle:
+      - prefix: temp/
+        expiration: 1  # Delete after 1 day
+
+# SQS Queues for inter-agent communication
+queues:
+  - name: orchestrator-tasks
+    description: "Tasks for the orchestrator to route"
+    visibility_timeout: 300
+    message_retention: 86400
+  
+  - name: processor-results
+    description: "Results from processor (optional, for confirmation)"
+    visibility_timeout: 300
+  
+  - name: monitor-events
+    description: "Events sent to monitor agent"
+    visibility_timeout: 300
+
+# DynamoDB Tables for job tracking
+tables:
+  - name: job-status
+    description: "Current status of all jobs"
+    pk: job-id
+    sk: timestamp:N
+    ttl: 86400  # Auto-delete after 24 hours
+    items:
+      - job-id: example-job-001
+        timestamp: 1699564800
+        status: completed
+        bucket: input-data
+        key: batch-example.json
+        output_key: processed/example-job-001/result.json
+        created_by: orchestrator
+  
+  - name: agent-state
+    description: "Individual agent state tracking"
+    pk: agent-id
+    sk: timestamp:N
+    ttl: 3600  # Shorter TTL for state
+
+# SNS Topics for notifications
+topics:
+  - name: processor-notifications
+    description: "Notifications when processing completes"
+  
+  - name: monitor-alerts
+    description: "Alerts from monitoring agent"
+
+# CloudWatch Logs (auto-created by Lambda, but can be pre-configured)
+logs:
+  groups:
+    - name: /aws/lambda/agent-orchestrator
+      retention: 7
+    - name: /aws/lambda/agent-processor
+      retention: 7
+    - name: /aws/lambda/agent-monitor
+      retention: 7
+
+# CloudWatch Namespaces for metrics
+# (Metrics are published by agents at runtime)
+cloudwatch:
+  namespaces:
+    - name: AwsEmulatorAgents
+      description: "Custom metrics from agent system"
