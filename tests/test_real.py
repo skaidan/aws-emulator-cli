@@ -1956,3 +1956,110 @@ def test_acm_route53_and_cloudwatch_alarms_in_a_seed(emu, tmp_path):
     assert f"vpc: {vpc}" in exported and "topic: real-alarms" in exported
     run(emu, "seed", "validate", str(saved))
     assert "created" not in run(emu, "seed", "apply", str(saved)).output
+
+
+def test_xray_s3tables_and_s3vectors_in_a_seed(emu, tmp_path):
+    """Two sampling rules, table buckets and vector buckets: apply, overview, describe, update, export round trip.
+
+    Measured on emulator 1.0.1031: every call answers at once (no waiting), so nothing here polls.
+    """
+    pytest.importorskip("boto3")
+    seed = tmp_path / "newer.yaml"
+    text = (
+        "version: 1\n"
+        "sampling_rules:\n"
+        "  - {name: real-checkout, priority: 120, fixed_rate: 0.5, reservoir_size: 2, service_name: real-shop,"
+        " url_path: /pay*}\n"
+        "  - {name: real-health, priority: 121, fixed_rate: 0}\n"
+        "table_buckets:\n"
+        "  - name: real-lake\n"
+        "    namespaces:\n"
+        "      - {name: sales, tables: [{name: orders}, {name: refunds}]}\n"
+        "      - {name: marketing}\n"
+        "  - {name: real-lake-two, namespaces: [{name: logs, tables: [{name: events}]}]}\n"
+        "vector_buckets:\n"
+        "  - name: real-embeddings\n"
+        "    indexes:\n"
+        "      - {name: real-docs, dimension: 3, distance: cosine}\n"
+        "      - {name: real-points, dimension: 2, distance: euclidean}\n"
+        "  - {name: real-embeddings-two, indexes: [{name: real-more, dimension: 4}]}\n"
+    )
+    seed.write_text(text)
+    first = run(emu, "seed", "apply", str(seed)).output
+    assert first.count("created") >= 14  # 2 rules, 2 buckets, 3 namespaces, 3 tables, 2 buckets, 3 indexes
+    again = run(emu, "seed", "apply", str(seed)).output
+    assert "created" not in again and "updated" not in again and "failed" not in again
+
+    listed = json.loads(run(emu, "overview", "--json").output)
+    assert {"rule:real-checkout", "rule:real-health"} <= set(listed["xray"]["items"])
+    assert {"real-lake", "real-lake-two"} <= set(listed["s3tables"]["items"])
+    assert {"real-embeddings", "real-embeddings-two"} <= set(listed["s3vectors"]["items"])
+
+    # a group isn't in a seed: one made by hand is listed and described
+    xr = client("xray", emu)
+    xr.create_group(GroupName="real-group", FilterExpression='service("real-shop")')
+    assert "real-group" in json.loads(run(emu, "overview", "--json").output)["xray"]["items"]
+    group_arn = next(g["GroupARN"] for g in xr.get_groups()["Groups"] if g["GroupName"] == "real-group")
+    assert json.loads(run(emu, "describe", group_arn).output)["FilterExpression"] == 'service("real-shop")'
+    rule = json.loads(run(emu, "describe", f"arn:aws:xray:us-east-1:{ACCOUNT_ID}:sampling-rule/real-checkout").output)
+    assert rule["SamplingRule"]["FixedRate"] == 0.5 and rule["SamplingRule"]["ServiceName"] == "real-shop"
+
+    tb = client("s3tables", emu)
+    lake_arn = next(b["arn"] for b in tb.list_table_buckets()["tableBuckets"] if b["name"] == "real-lake")
+    assert lake_arn == f"arn:aws:s3tables:us-east-1:{ACCOUNT_ID}:bucket/real-lake"
+    lake = json.loads(run(emu, "describe", lake_arn).output)
+    assert sorted(lake["Namespaces"]) == ["marketing", "sales"]
+    assert sorted(t["name"] for t in lake["Tables"]) == ["orders", "refunds"]
+    table_arn = next(t["tableARN"] for t in lake["Tables"] if t["name"] == "orders")
+    described = json.loads(run(emu, "describe", table_arn).output)
+    assert described["format"] == "ICEBERG" and described["namespace"] == ["sales"]
+
+    vb = client("s3vectors", emu)
+    arn = f"arn:aws:s3vectors:us-east-1:{ACCOUNT_ID}:bucket/real-embeddings"
+    bucket = json.loads(run(emu, "describe", arn).output)
+    assert {(i["indexName"], i["dimension"], i["distanceMetric"]) for i in bucket["Indexes"]} == {
+        ("real-docs", 3, "cosine"),
+        ("real-points", 2, "euclidean"),
+    }
+    # the emulator really searches: the nearest vectors come first
+    vectors = {"a": [0.0, 0.0], "b": [1.0, 1.0], "c": [5.0, 5.0]}
+    vb.put_vectors(
+        vectorBucketName="real-embeddings",
+        indexName="real-points",
+        vectors=[{"key": k, "data": {"float32": v}} for k, v in vectors.items()],
+    )
+
+    def nearest(point):
+        found = vb.query_vectors(
+            vectorBucketName="real-embeddings", indexName="real-points", queryVector={"float32": point}, topK=3
+        )
+        return [v["key"] for v in found["vectors"]]
+
+    assert nearest([0.9, 0.9]) == ["b", "a", "c"]
+
+    # a changed seed updates a sampling rule; an index can't change, so it is reported as failed, and nothing is lost
+    changed = text.replace("fixed_rate: 0.5", "fixed_rate: 0.25").replace(
+        "{name: real-docs, dimension: 3, distance: cosine}", "{name: real-docs, dimension: 5, distance: cosine}"
+    )
+    seed.write_text(changed)
+    out = run(emu, "seed", "apply", str(seed), ok=False).output
+    assert "updated" in out and "failed" in out and "can't be changed" in out and "created" not in out
+    rules = {r["SamplingRule"]["RuleName"]: r["SamplingRule"] for r in xr.get_sampling_rules()["SamplingRuleRecords"]}
+    assert rules["real-checkout"]["FixedRate"] == 0.25
+    assert vb.get_index(vectorBucketName="real-embeddings", indexName="real-docs")["index"]["dimension"] == 3
+    assert nearest([5.0, 5.0]) == ["c", "b", "a"]  # the vectors are still there
+    seed.write_text(text)
+    run(emu, "seed", "apply", str(seed))
+
+    # export: names and settings of the rules, buckets and indexes, never vectors or table data
+    saved = tmp_path / "saved.yaml"
+    run(emu, "seed", "export", "-o", str(saved), "-s", "sampling_rules", "-s", "table_buckets", "-s", "vector_buckets")
+    exported = saved.read_text()
+    assert (
+        "name: real-checkout" in exported and "service_name: real-shop" in exported and "name: Default" not in exported
+    )
+    assert "name: real-lake" in exported and "name: refunds" in exported and "name: marketing" in exported
+    assert "name: real-docs" in exported and "dimension: 3" in exported and "distance: euclidean" in exported
+    assert "float32:" not in exported and "key:" not in exported
+    run(emu, "seed", "validate", str(saved))
+    assert "created" not in run(emu, "seed", "apply", str(saved)).output

@@ -114,6 +114,26 @@ alarms:
     comparison: GreaterThanThreshold
     actions: [{topic: order-events}]
 
+sampling_rules:
+  # Sample half of the checkout requests, plus one a second
+  - {name: shop-checkout, priority: 100, fixed_rate: 0.5, reservoir_size: 1, service_name: shop, url_path: /checkout*}
+  - {name: shop-health, priority: 50, fixed_rate: 0, url_path: /health}
+
+table_buckets:
+  # Iceberg tables with no data: the emulator keeps no rows to query
+  - name: shop-lake
+    namespaces:
+      - name: sales
+        tables: [{name: orders}, {name: refunds}]
+      - name: marketing
+
+vector_buckets:
+  # Indexes only: put vectors with boto3 (put_vectors) and search them with query_vectors
+  - name: shop-embeddings
+    indexes:
+      - {name: product-descriptions, dimension: 384, distance: cosine}
+      - {name: product-images, dimension: 512, distance: euclidean}
+
 delivery_streams:
   # Firehose writes what you put to the bucket after the buffer time:  awsemu firehose put shop-events '{"page": "/"}'
   # (it also takes  source: {stream: NAME}  to read a Kinesis stream, and  --file FILE  puts a record per line)

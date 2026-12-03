@@ -42,6 +42,9 @@ APPLY_ORDER = (
     "schedules",
     "pipes",
     "alarms",
+    "sampling_rules",
+    "table_buckets",
+    "vector_buckets",
 )
 
 

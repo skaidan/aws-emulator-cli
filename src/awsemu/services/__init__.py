@@ -108,6 +108,9 @@ ORDER = (
     "acm",
     "route53",
     "cloudwatch",
+    "xray",
+    "s3tables",
+    "s3vectors",
 )
 
 _REGISTRY: dict[str, Service] | None = None

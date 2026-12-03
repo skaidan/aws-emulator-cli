@@ -43,7 +43,7 @@ DynamoDB tables  1      users
 - [Will my project work?](docs/compatibility.md): `check`, `fidelity --compare`, `install` and the version pin.
 - [Project settings](docs/project-config.md): `awsemu.toml`, `init`, `up` and `down`.
 - [Seeds](docs/seeds.md): reproducible starting data (format, validation, `apply` and `export`), and snapshots.
-- [Services guide](docs/services.md): S3, SQS, DynamoDB, SNS, Lambda, Secrets Manager, SSM, EventBridge, Kinesis, CloudWatch Logs, API Gateway, Cognito user pools, KMS keys, SES identities, AppConfig, Firehose delivery streams, CloudFormation stacks, ECR repositories, ECS clusters, RDS and ElastiCache (listing only), ACM certificates, Route 53 zones, CloudWatch alarms, Glue tables, Athena queries, Step Functions and `describe`, with examples.
+- [Services guide](docs/services.md): S3, SQS, DynamoDB, SNS, Lambda, Secrets Manager, SSM, EventBridge, Kinesis, CloudWatch Logs, API Gateway, Cognito user pools, KMS keys, SES identities, AppConfig, Firehose delivery streams, CloudFormation stacks, ECR repositories, ECS clusters, RDS and ElastiCache (listing only), ACM certificates, Route 53 zones, CloudWatch alarms, X-Ray sampling rules, S3 table and vector buckets, Glue tables, Athena queries, Step Functions and `describe`, with examples.
 - [Testing and CI](docs/testing.md): pytest plugin, GitHub Action, Testcontainers (Python, Java, Node), scripts and Docker Compose.
 - [IAM](docs/iam.md): the least-privilege policy your calls need, and what your infrastructure doesn't grant.
 - [AI coding agents](docs/agents.md): an MCP server (`awsemu mcp`) so agents test against the emulator, never AWS.

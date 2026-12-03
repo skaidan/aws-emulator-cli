@@ -20,6 +20,7 @@ from .seed_schema import (
     FIELDS,
     GLUE_FORMATS,
     KEY_TYPES,
+    MAX_VECTOR_DIMENSION,
     PARAM_TYPES,
     PIPE_SOURCES,
     PIPE_TARGETS,
@@ -27,7 +28,10 @@ from .seed_schema import (
     SECTIONS,
     STARTING_POSITIONS,
     TAG_MUTABILITIES,
+    TABLE_FORMATS,
     TARGET_KINDS,
+    VECTOR_DATA_TYPES,
+    VECTOR_DISTANCES,
     VERSION,
     Problem,
     Seed,
@@ -38,6 +42,9 @@ from .seed_schema import (
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 REPOSITORY_RE = re.compile(r"^(?:[a-z0-9]+(?:[._-][a-z0-9]+)*/)*[a-z0-9]+(?:[._-][a-z0-9]+)*$")  # ECR's rule
 GLUE_NAME_RE = re.compile(r"^[a-z0-9_-]{1,255}$")  # Glue keeps names in lower case
+TABLE_BUCKET_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$")  # 3-63: lower case, digits, hyphens
+VECTOR_INDEX_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$")  # 3-63: lower case, digits, hyphens, dots
+TABLE_NAME_RE = re.compile(r"^[a-z0-9](?:[a-z0-9_]{0,253}[a-z0-9])?$")  # namespaces and tables, 1-255
 ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -542,6 +549,99 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
                     v.add(ap + (action_kinds[0],), "must be a name (or an ARN, for 'arn')")
                 elif action_kinds[0] == "topic":
                     known("sns", act["topic"], ap + ("topic",))
+
+    # x-ray sampling rules
+    rule_names: dict[str, tuple[Any, ...]] = {}
+    for path, rule in items("sampling_rules"):
+        v.name(rule, path, rule_names)
+        if v.type(rule, "priority", int, path, "a whole number from 1 to 9999"):
+            if "priority" not in rule:
+                v.add(path, "'priority' is required: a whole number from 1 to 9999")
+            elif not 1 <= rule["priority"] <= 9999:
+                v.add(path + ("priority",), "must be from 1 to 9999")
+        if "fixed_rate" not in rule:
+            v.add(path, "'fixed_rate' is required: a number from 0 to 1")
+        elif (
+            isinstance(rule["fixed_rate"], bool)
+            or not isinstance(rule["fixed_rate"], (int, float))
+            or not 0 <= rule["fixed_rate"] <= 1
+        ):
+            v.add(path + ("fixed_rate",), "must be a number from 0 to 1")
+        if v.type(rule, "reservoir_size", int, path, "a whole number") and rule.get("reservoir_size", 0) < 0:
+            v.add(path + ("reservoir_size",), "must not be negative")
+        for key in ("service_name", "service_type", "host", "http_method", "url_path", "resource_arn"):
+            if key in rule and (not isinstance(rule[key], str) or not rule[key]):
+                v.add(path + (key,), "must be text ('*' matches anything)")
+
+    # s3 table buckets, their namespaces and tables
+    table_buckets: dict[str, tuple[Any, ...]] = {}
+    for path, tb in items("table_buckets"):
+        name = v.name(tb, path, table_buckets)
+        if name and not TABLE_BUCKET_RE.match(name):
+            v.add(path + ("name",), "must be 3-63 characters: lowercase letters, digits and hyphens")
+        spaces = tb.get("namespaces", [])
+        if not isinstance(spaces, list):
+            v.add(path + ("namespaces",), "must be a list of namespaces")
+            spaces = []
+        space_names: dict[str, tuple[Any, ...]] = {}
+        for j, ns in enumerate(spaces):
+            np_ = path + ("namespaces", j)
+            if not isinstance(ns, dict):
+                v.add(np_, "each namespace must be a mapping with a 'name'")
+                continue
+            v.keys(ns, FIELDS["namespaces"], np_)
+            ns_name = v.name(ns, np_, space_names)
+            if ns_name and not TABLE_NAME_RE.match(ns_name):
+                v.add(np_ + ("name",), "must be lowercase letters, digits and underscores (1-255 characters)")
+            found = ns.get("tables", [])
+            if not isinstance(found, list):
+                v.add(np_ + ("tables",), "must be a list of tables")
+                found = []
+            s3_table_names: dict[str, tuple[Any, ...]] = {}
+            for k, table in enumerate(found):
+                tbl_path = np_ + ("tables", k)
+                if not isinstance(table, dict):
+                    v.add(tbl_path, "each table must be a mapping with a 'name'")
+                    continue
+                v.keys(table, FIELDS["s3_tables"], tbl_path)
+                table_name = v.name(table, tbl_path, s3_table_names)
+                if table_name and not TABLE_NAME_RE.match(table_name):
+                    v.add(tbl_path + ("name",), "must be lowercase letters, digits and underscores (1-255 characters)")
+                if "format" in table and table["format"] not in TABLE_FORMATS:
+                    v.add(tbl_path + ("format",), f"must be {', '.join(TABLE_FORMATS)}")
+
+    # s3 vector buckets and their indexes
+    vector_buckets: dict[str, tuple[Any, ...]] = {}
+    for path, vb in items("vector_buckets"):
+        name = v.name(vb, path, vector_buckets)
+        if name and not TABLE_BUCKET_RE.match(name):
+            v.add(path + ("name",), "must be 3-63 characters: lowercase letters, digits and hyphens")
+        found = vb.get("indexes", [])
+        if not isinstance(found, list):
+            v.add(path + ("indexes",), "must be a list of indexes")
+            found = []
+        index_names: dict[str, tuple[Any, ...]] = {}
+        for j, index in enumerate(found):
+            ip = path + ("indexes", j)
+            if not isinstance(index, dict):
+                v.add(ip, "each index must be a mapping with a 'name' and a 'dimension'")
+                continue
+            v.keys(index, FIELDS["vector_indexes"], ip)
+            index_name = v.name(index, ip, index_names)
+            if index_name and not VECTOR_INDEX_RE.match(index_name):
+                v.add(ip + ("name",), "must be 3-63 characters: lowercase letters, digits, hyphens and dots")
+            if "dimension" not in index:
+                v.add(ip, f"'dimension' is required: a whole number from 1 to {MAX_VECTOR_DIMENSION}")
+            elif (
+                not isinstance(index["dimension"], int)
+                or isinstance(index["dimension"], bool)
+                or not 1 <= index["dimension"] <= MAX_VECTOR_DIMENSION
+            ):
+                v.add(ip + ("dimension",), f"must be a whole number from 1 to {MAX_VECTOR_DIMENSION}")
+            if "distance" in index and index["distance"] not in VECTOR_DISTANCES:
+                v.add(ip + ("distance",), f"must be one of {', '.join(VECTOR_DISTANCES)}")
+            if "data_type" in index and index["data_type"] not in VECTOR_DATA_TYPES:
+                v.add(ip + ("data_type",), f"must be {', '.join(VECTOR_DATA_TYPES)}")
 
     # ecr repositories
     repository_names: dict[str, tuple[Any, ...]] = {}

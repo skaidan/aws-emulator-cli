@@ -263,6 +263,52 @@ def test_import_reads_configuration_not_data():
                 }
             ]
         ),
+        "xray": FakeClient(
+            get_sampling_rules=[
+                {
+                    "SamplingRuleRecords": [
+                        {
+                            "SamplingRule": {
+                                "RuleName": "Default",
+                                "Priority": 10000,
+                                "FixedRate": 0.05,
+                                "ReservoirSize": 1,
+                            }
+                        },
+                        {
+                            "SamplingRule": {
+                                "RuleName": "checkout",
+                                "Priority": 100,
+                                "FixedRate": 0.5,
+                                "ReservoirSize": 2,
+                                "ServiceName": "shop",
+                                "Host": "*",
+                                "Attributes": {},
+                            }
+                        },
+                    ]
+                }
+            ]
+        ),
+        "s3tables": FakeClient(
+            list_table_buckets=[
+                {
+                    "tableBuckets": [
+                        {"arn": "arn:aws:s3tables:eu-west-1:123:bucket/lake", "name": "lake", "type": "customer"},
+                        {"arn": "arn:aws:s3tables:eu-west-1:123:bucket/aws-s3", "name": "aws-s3", "type": "aws"},
+                    ]
+                }
+            ],
+            list_namespaces=[{"namespaces": [{"namespace": ["sales"]}]}],
+            list_tables=[{"tables": [{"namespace": ["sales"], "name": "orders"}]}],
+        ),
+        "s3vectors": FakeClient(
+            list_vector_buckets=[{"vectorBuckets": [{"vectorBucketName": "embeddings"}]}],
+            list_indexes=[{"indexes": [{"indexName": "docs"}]}],
+            get_index={
+                "index": {"indexName": "docs", "dimension": 8, "distanceMetric": "euclidean", "dataType": "float32"}
+            },
+        ),
         "kms": FakeClient(
             list_keys=[{"Keys": [{"KeyId": "k1"}, {"KeyId": "k2"}]}],
             list_aliases=[
@@ -297,6 +343,18 @@ def test_import_reads_configuration_not_data():
     ]
     assert any("delivery stream elsewhere: left out" in n for n in notes)
     assert data["email_identities"] == [{"name": "a@example.com"}]
+    assert data["sampling_rules"] == [
+        {"name": "checkout", "priority": 100, "fixed_rate": 0.5, "reservoir_size": 2, "service_name": "shop"}
+    ]
+    assert data["table_buckets"] == [
+        {"name": "lake", "namespaces": [{"name": "sales", "tables": [{"name": "orders"}]}]}
+    ]
+    assert data["vector_buckets"] == [
+        {
+            "name": "embeddings",
+            "indexes": [{"name": "docs", "dimension": 8, "distance": "euclidean", "data_type": "float32"}],
+        }
+    ]
     assert data["repositories"] == [
         {"name": "app/web", "scan_on_push": True, "tag_mutability": "IMMUTABLE", "lifecycle_policy": {"rules": []}}
     ]

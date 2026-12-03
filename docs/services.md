@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [ACM](#acm) · [Route 53](#route-53) · [CloudWatch alarms](#cloudwatch-alarms) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [ACM](#acm) · [Route 53](#route-53) · [CloudWatch alarms](#cloudwatch-alarms) · [X-Ray](#x-ray) · [S3 Tables](#s3-tables) · [S3 Vectors](#s3-vectors) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -541,6 +541,42 @@ awsemu describe arn:aws:cloudwatch:us-east-1:000000000000:alarm:slow-checkout
 Seeds, `overview`, `describe` (also `awsemu ui` and `watch`) and shell completion; no commands. `alarms:` in a [seed](seeds.md) creates metric alarms (and replaces one when it differs); composite alarms and dashboards aren't in seeds. Metric data is yours to put: `awsemu call cloudwatch PutMetricData ...` or boto3.
 
 What the emulator does (checked on emulator 1.0.1024): `PutMetricData` then `ListMetrics`, `GetMetricStatistics` (`Average`, `Sum`, `Maximum` per period) and `GetMetricData` (values, newest first) give the data back. A new alarm is `INSUFFICIENT_DATA` (`Unchecked: Initial alarm creation`), and **the emulator evaluates alarms** against the data: within seconds (under 8 s on 1.0.1024, about 30 s on 1.0.1031) an alarm whose average was above its threshold went to `ALARM` and one below it to `OK`, each with a `StateReason` that names the datapoints, and `DescribeAlarmHistory` records the change and `Successfully executed action arn:aws:sns:...` for each action. `SetAlarmState` also works and executes the actions. Whether the SNS topic delivers is **not confirmed**: a queue subscribed to it received nothing (not even from a direct `Publish`; the queue had no policy allowing SNS, which the emulator may check), so test the delivery yourself. `PutCompositeAlarm` works (the composite was `ALARM` at once), and `DescribeAlarms` lists composite alarms only when you ask for `AlarmTypes` (awsemu does). `PutDashboard`, `ListDashboards` and `GetDashboard` work (`arn:aws:cloudwatch::000000000000:dashboard/NAME`).
+
+## X-Ray
+
+```bash
+awsemu overview -s xray                                           # group names, and rule:NAME for sampling rules
+awsemu describe arn:aws:xray:us-east-1:000000000000:sampling-rule/shop-checkout
+awsemu describe arn:aws:xray:us-east-1:000000000000:group/web/ID
+```
+
+Seeds, `overview`, `describe` (also `awsemu ui` and `watch`) and shell completion; no commands. `sampling_rules:` in a [seed](seeds.md) creates sampling rules and updates the ones that differ; groups are listed and described but aren't in seeds (a service has one seed section), and traces are never part of a seed. The `Default` group and rule exist in every account, so `overview` leaves them out (`describe` still shows them), and a seed never touches the `Default` rule unless it names it.
+
+What the emulator does (checked on emulator 1.0.1031, with botocore 1.44.15 and 1.44.18, which use the same protocol, `rest-json`): `PutTraceSegments` took segment documents and `GetTraceSummaries`, `BatchGetTraces` and `GetServiceGraph` gave them back (summary, segments and a graph with the services) within the 3 s I waited. `CreateGroup` needs a `FilterExpression` (empty is `InvalidRequestException`), a second group with the same name is refused, `UpdateGroup` changes the filter and `DeleteGroup` of a missing group is `InvalidRequestException` (not `ResourceNotFound`). `CreateSamplingRule` takes the rule with `Version` 1, a duplicate is `InvalidRequestException` and `UpdateSamplingRule` changes it in place. `PutEncryptionConfig` answers `UPDATING`, and `GetEncryptionConfig` keeps saying `UPDATING`. **There is no X-Ray daemon**: nothing listens on UDP 2000 (the container has no UDP socket at all), so an SDK that sends segments to the daemon loses them; call `PutTraceSegments` (the `aws-xray-sdk` can't reach the emulator over the daemon path).
+
+## S3 Tables
+
+```bash
+awsemu overview -s s3tables                                       # the table bucket names
+awsemu describe arn:aws:s3tables:us-east-1:000000000000:bucket/shop-lake            # namespaces and tables
+awsemu describe arn:aws:s3tables:us-east-1:000000000000:bucket/shop-lake/table/ID   # one table
+```
+
+Seeds, `overview`, `describe` (also `awsemu ui` and `watch`) and shell completion; no commands. `table_buckets:` in a [seed](seeds.md) creates table buckets, their namespaces and Iceberg tables when missing; it never changes or deletes them, and **never has table data**.
+
+What the emulator does (checked on emulator 1.0.1031): `CreateTableBucket` answers the ARN (`arn:aws:s3tables:us-east-1:000000000000:bucket/NAME`), a second bucket with the same name is `ConflictException` and a name with capitals or underscores `BadRequestException`. `CreateNamespace` and `CreateTable` (`format` `ICEBERG`) work, `ListTables` works with or without a namespace, and a table's ARN ends in a UUID (`.../bucket/NAME/table/UUID`). `CreateTable` takes `metadata.iceberg.schema`, but nothing gives the schema back (`GetTable` has only `metadataLocation` and `warehouseLocation`, both `s3://UUID--table-s3...`), so seeds don't take columns. **Nothing queries the tables**: Athena says `CATALOG_NOT_FOUND` for `s3tablescatalog/BUCKET`.
+
+## S3 Vectors
+
+```bash
+awsemu overview -s s3vectors                                      # the vector bucket names
+awsemu describe arn:aws:s3vectors:us-east-1:000000000000:bucket/shop-embeddings                 # with its indexes
+awsemu describe arn:aws:s3vectors:us-east-1:000000000000:bucket/shop-embeddings/index/docs      # one index
+```
+
+Seeds, `overview`, `describe` (also `awsemu ui` and `watch`) and shell completion; no commands. `vector_buckets:` in a [seed](seeds.md) creates vector buckets and their indexes (`dimension`, `distance` `cosine` or `euclidean`, `data_type` `float32`) when missing. An index can't be changed once made, so an existing one that differs is reported `failed` (give it another name); nothing is deleted, and **vectors are never part of a seed, export or import**. Put them with boto3 (`put_vectors`).
+
+What the emulator does (checked on emulator 1.0.1031): `CreateVectorBucket`, `CreateIndex` (`float32`, `cosine` and `euclidean`), `GetIndex` and `ListIndexes` work; a duplicate is `ConflictException` (also an index with other settings), a missing bucket or index `NotFoundException`, and a vector of another length than the index `ValidationException`. `PutVectors`, `ListVectors`, `GetVectors` (with `returnData` and `returnMetadata`), `QueryVectors` and `DeleteVectors` work, and **the search is real**: with `euclidean` and four points, `QueryVectors` returned the nearest first with the right distances (`returnDistance`), and `topK` and `returnMetadata` were respected. The index reports `indexMode` `ENHANCED` and AES256 encryption.
 
 ## Any resource by its ARN
 
