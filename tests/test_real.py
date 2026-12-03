@@ -1726,9 +1726,13 @@ def test_stack_deploy_verify_update_outputs_events_and_rm(emu, tmp_path):
         f"      SourceArn: arn:aws:events:us-east-1:{ACCOUNT_ID}:event-bus/default\n"
     )
     result = run(emu, "stack", "deploy", str(gap), "--json", ok=False)
-    states = {r["type"]: r["state"] for r in json.loads(result.output)["resources"]}
-    assert states["AWS::SQS::Queue"] == "exists" and states["AWS::Events::Archive"] in ("missing", "exists")
-    assert result.exit_code == (1 if states["AWS::Events::Archive"] == "missing" else 0)
+    out = json.loads(result.output)
+    if out["status"] == "ROLLBACK_COMPLETE":  # emulator 1.0.1031+: the Archive handler fails ('eventSourceArn' null)
+        assert result.exit_code == 1 and "Arc" in out["reason"]
+    else:
+        states = {r["type"]: r["state"] for r in out["resources"]}
+        assert states["AWS::SQS::Queue"] == "exists" and states["AWS::Events::Archive"] in ("missing", "exists")
+        assert result.exit_code == (1 if states["AWS::Events::Archive"] == "missing" else 0)
 
     run(emu, "stack", "rm", "real-gap", "--yes")
     run(emu, "stack", "rm", "real-stack", "--yes")
@@ -1861,3 +1865,94 @@ def test_rds_and_elasticache_are_listed_and_described(emu):
     assert (
         json.loads(run(emu, "describe", f"{base}:replicationgroup:real-rg").output)["ReplicationGroupId"] == "real-rg"
     )
+
+
+def test_acm_route53_and_cloudwatch_alarms_in_a_seed(emu, tmp_path):
+    """Two certificates, zones and alarms: apply, overview, describe, update, export round trip."""
+    pytest.importorskip("boto3")
+    vpc = client("ec2", emu).create_vpc(CidrBlock="10.7.0.0/16")["Vpc"]["VpcId"]
+    seed = tmp_path / "dns.yaml"
+    text = (
+        "version: 1\n"
+        "topics:\n  - {name: real-alarms}\n"
+        "certificates:\n"
+        "  - {domain: real-a.example.com, alternative_names: [www.real-a.example.com]}\n"
+        "  - {domain: real-b.example.com}\n"
+        "hosted_zones:\n"
+        "  - name: real-pub.example.com\n"
+        "    records:\n"
+        "      - {name: www.real-pub.example.com, type: A, ttl: 60, values: [10.0.0.1, 10.0.0.2]}\n"
+        "      - {name: api.real-pub.example.com, type: CNAME, values: [www.real-pub.example.com]}\n"
+        "      - {name: real-pub.example.com, type: TXT, values: ['\"v=spf1 -all\"']}\n"
+        f"  - {{name: real-priv.example.com, private: true, vpc: {vpc}}}\n"
+        "alarms:\n"
+        "  - {name: real-hot, namespace: Real/Shop, metric: Latency, dimensions: {svc: api}, threshold: 20,"
+        " comparison: GreaterThanThreshold, actions: [{topic: real-alarms}], description: too slow}\n"
+        "  - {name: real-cold, namespace: Real/Shop, metric: Latency, dimensions: {svc: api}, threshold: 10000,"
+        " comparison: GreaterThanThreshold}\n"
+    )
+    seed.write_text(text)
+    first = run(emu, "seed", "apply", str(seed)).output
+    assert first.count("created") >= 6  # 2 certificates, 2 zones, 2 alarms (the topic may be counted too)
+    again = run(emu, "seed", "apply", str(seed)).output
+    assert "created" not in again and "updated" not in again and "failed" not in again
+
+    listed = json.loads(run(emu, "overview", "--json").output)
+    assert {"real-a.example.com", "real-b.example.com"} <= set(listed["acm"]["items"])
+    assert {"real-pub.example.com", "real-priv.example.com"} <= set(listed["route53"]["items"])
+    assert {"real-hot", "real-cold"} <= set(listed["cloudwatch"]["items"])
+
+    certs = client("acm", emu).list_certificates()["CertificateSummaryList"]
+    arn = next(c["CertificateArn"] for c in certs if c["DomainName"] == "real-a.example.com")
+    cert = json.loads(run(emu, "describe", arn).output)
+    assert cert["SubjectAlternativeNames"] == ["real-a.example.com", "www.real-a.example.com"]
+    assert cert["Type"] == "AMAZON_ISSUED"
+
+    r53 = client("route53", emu)
+    zone = next(z for z in r53.list_hosted_zones()["HostedZones"] if z["Name"] == "real-pub.example.com.")
+    zone_id = zone["Id"].split("/")[-1]
+    described = json.loads(run(emu, "describe", f"arn:aws:route53:::hostedzone/{zone_id}").output)
+    www = {(r["Name"], r["Type"]): r for r in described["RecordSets"]}[("www.real-pub.example.com.", "A")]
+    assert [v["Value"] for v in www["ResourceRecords"]] == ["10.0.0.1", "10.0.0.2"] and www["TTL"] == 60
+
+    base = f"arn:aws:cloudwatch:us-east-1:{ACCOUNT_ID}:alarm:"
+    alarm = json.loads(run(emu, "describe", base + "real-hot").output)
+    assert alarm["Threshold"] == 20 and alarm["AlarmActions"] == [f"arn:aws:sns:us-east-1:{ACCOUNT_ID}:real-alarms"]
+    assert alarm["AlarmDescription"] == "too slow"
+
+    # the emulator evaluates alarms against the metrics put: data above the threshold turns real-hot to ALARM
+    cw = client("cloudwatch", emu)
+    dims = [{"Name": "svc", "Value": "api"}]
+    cw.put_metric_data(
+        Namespace="Real/Shop", MetricData=[{"MetricName": "Latency", "Dimensions": dims, "Value": 500.0}]
+    )
+    states = {}
+    for _ in range(180):  # under 8 s on emulator 1.0.1024, about 30 s on 1.0.1031
+        found = cw.describe_alarms(AlarmNames=["real-hot", "real-cold"])["MetricAlarms"]
+        states = {a["AlarmName"]: a["StateValue"] for a in found}
+        if states.get("real-hot") == "ALARM":
+            break
+        time.sleep(1)
+    assert states["real-hot"] == "ALARM" and states["real-cold"] != "ALARM"
+
+    # a changed seed updates what differs, and only that
+    changed_text = text.replace("threshold: 20,", "threshold: 30,").replace("ttl: 60", "ttl: 120")
+    seed.write_text(changed_text.replace("10.0.0.2", "10.0.0.3"))
+    changed = run(emu, "seed", "apply", str(seed)).output
+    assert "real-hot" in changed and "updated" in changed and "created" not in changed
+    assert cw.describe_alarms(AlarmNames=["real-hot"])["MetricAlarms"][0]["Threshold"] == 30
+    rows = r53.list_resource_record_sets(HostedZoneId=zone_id)["ResourceRecordSets"]
+    after = {(r["Name"], r["Type"]): r for r in rows}[("www.real-pub.example.com.", "A")]
+    assert after["TTL"] == 120 and [v["Value"] for v in after["ResourceRecords"]] == ["10.0.0.1", "10.0.0.3"]
+    seed.write_text(text)
+    run(emu, "seed", "apply", str(seed))
+
+    # export: requested certificates, zones with their records (not the apex NS and SOA), alarms with the topic by name
+    saved = tmp_path / "saved.yaml"
+    run(emu, "seed", "export", "-o", str(saved), "-s", "certificates", "-s", "hosted_zones", "-s", "alarms")
+    exported = saved.read_text()
+    assert "real-a.example.com" in exported and "www.real-a.example.com" in exported
+    assert "real-pub.example.com" in exported and "10.0.0.1" in exported and "NS" not in exported
+    assert f"vpc: {vpc}" in exported and "topic: real-alarms" in exported
+    run(emu, "seed", "validate", str(saved))
+    assert "created" not in run(emu, "seed", "apply", str(saved)).output

@@ -212,6 +212,57 @@ def test_import_reads_configuration_not_data():
             ],
             get_lifecycle_policy={"lifecyclePolicyText": '{"rules": []}'},
         ),
+        "acm": FakeClient(
+            list_certificates=[
+                {
+                    "CertificateSummaryList": [
+                        {
+                            "CertificateArn": "arn:aws:acm:eu-west-1:123:certificate/1",
+                            "DomainName": "a.com",
+                            "Type": "AMAZON_ISSUED",
+                        },
+                        {
+                            "CertificateArn": "arn:aws:acm:eu-west-1:123:certificate/2",
+                            "DomainName": "b.com",
+                            "Type": "IMPORTED",
+                        },
+                    ]
+                }
+            ]
+        ),
+        "route53": FakeClient(
+            list_hosted_zones=[
+                {"HostedZones": [{"Id": "/hostedzone/Z1", "Name": "a.com.", "Config": {"PrivateZone": False}}]}
+            ],
+            list_resource_record_sets=[
+                {
+                    "ResourceRecordSets": [
+                        {"Name": "a.com.", "Type": "NS", "TTL": 172800, "ResourceRecords": [{"Value": "ns-1."}]},
+                        {"Name": "w.a.com.", "Type": "A", "TTL": 60, "ResourceRecords": [{"Value": "1.2.3.4"}]},
+                    ]
+                }
+            ],
+        ),
+        "cloudwatch": FakeClient(
+            describe_alarms=[
+                {
+                    "MetricAlarms": [
+                        {
+                            "AlarmName": "slow",
+                            "Namespace": "Shop",
+                            "MetricName": "Latency",
+                            "Statistic": "Sum",
+                            "Period": 300,
+                            "Threshold": 5.0,
+                            "ComparisonOperator": "LessThanThreshold",
+                            "EvaluationPeriods": 2,
+                            "AlarmActions": ["arn:aws:sns:eu-west-1:123:events", "arn:aws:sns:eu-west-1:123:theirs"],
+                        }
+                    ],
+                    "CompositeAlarms": [{"AlarmName": "c"}],
+                }
+            ]
+        ),
         "kms": FakeClient(
             list_keys=[{"Keys": [{"KeyId": "k1"}, {"KeyId": "k2"}]}],
             list_aliases=[
@@ -250,6 +301,15 @@ def test_import_reads_configuration_not_data():
         {"name": "app/web", "scan_on_push": True, "tag_mutability": "IMMUTABLE", "lifecycle_policy": {"rules": []}}
     ]
     assert any("1 ECR repositories" in n for n in notes)
+    assert data["certificates"] == [{"domain": "a.com"}]
+    assert any("1 imported ACM certificates left out" in n for n in notes)
+    assert data["hosted_zones"] == [
+        {"name": "a.com", "records": [{"name": "w.a.com", "type": "A", "ttl": 60, "values": ["1.2.3.4"]}]}
+    ]
+    assert data["alarms"][0]["actions"] == [{"topic": "events"}] and data["alarms"][0]["statistic"] == "Sum"
+    assert any("alarm slow: left out action" in n for n in notes) and any(
+        "1 CloudWatch alarms left out" in n for n in notes
+    )
     assert data["glue_databases"] == [
         {
             "name": "sales",

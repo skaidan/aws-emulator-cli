@@ -33,7 +33,7 @@ ERRORS = [
         "version: 2\nzzz: 1\n",
         [
             "seed.yaml:1  version: unsupported version 2 (this awsemu reads version 1)",
-            "seed.yaml:2  zzz: unknown field (allowed: apis, appconfig, buckets, delivery_streams, email_identities, functions, glue_databases, kms_keys, parameters, pipes, queues, repositories, rules, "
+            "seed.yaml:2  zzz: unknown field (allowed: alarms, apis, appconfig, buckets, certificates, delivery_streams, email_identities, functions, glue_databases, hosted_zones, kms_keys, parameters, pipes, queues, repositories, rules, "
             "schedules, secrets, state_machines, streams, tables, topics, user_pools, version)",
         ],
     ),
@@ -326,6 +326,40 @@ ERRORS = [
             "sqs, stepfunctions)",
             "seed.yaml:12  rules[0].targets[7]: give exactly one of sqs, lambda, sns, stepfunctions, kinesis",
             "seed.yaml:15  rules[1].targets: must be a list",
+        ],
+    ),
+    (
+        "certificates:\n  - {domain: a.com}\n  - {domain: a.com, validation: EMAIL}\n  - {alternative_names: [x]}\n",
+        [
+            "seed.yaml:3  certificates[1].domain: duplicate domain 'a.com' (also at certificates[0])",
+            "seed.yaml:3  certificates[1].validation: must be DNS",
+            "seed.yaml:4  certificates[2]: a non-empty 'domain' is required",
+        ],
+    ),
+    (
+        "hosted_zones:\n  - {name: a.com, private: true}\n  - {name: a.com, vpc: v}\n  - {name: b.com, records: [{name: x, type: SOA, values: []}, {name: y, type: A, ttl: -1, values: [1]}]}\n",
+        [
+            "seed.yaml:2  hosted_zones[0]: a private zone needs 'vpc: VPC_ID' (Route 53 refuses it without a VPC)",
+            "seed.yaml:3  hosted_zones[1].vpc: only a private zone has a VPC ('private: true')",
+            "seed.yaml:4  hosted_zones[2].records[0].type: must be one of A, AAAA, CAA, CNAME, MX, NAPTR, NS, PTR, SPF, SRV, TXT",
+            "seed.yaml:4  hosted_zones[2].records[0].values: 'values' is required: a list of texts",
+            "seed.yaml:4  hosted_zones[2].records[1].ttl: must not be negative",
+            "seed.yaml:4  hosted_zones[2].records[1].values: 'values' is required: a list of texts",
+        ],
+    ),
+    (
+        "alarms:\n  - {name: a, namespace: N, metric: M, threshold: high, comparison: Nope, period: 90, evaluation_periods: 0, statistic: p99, actions: [{topic: t}, {queue: q}]}\n  - {name: b}\n",
+        [
+            "seed.yaml:2  alarms[0].statistic: must be one of Average, Sum, Minimum, Maximum, SampleCount",
+            "seed.yaml:2  alarms[0].comparison: must be one of GreaterThanOrEqualToThreshold, GreaterThanThreshold, LessThanThreshold, LessThanOrEqualToThreshold",
+            "seed.yaml:2  alarms[0].period: must be 1, 5, 10, 20 or 30, or a multiple of 60 (seconds)",
+            "seed.yaml:2  alarms[0].evaluation_periods: must be at least 1",
+            "seed.yaml:2  alarms[0].threshold: must be a number",
+            "seed.yaml:2  alarms[0].actions[1]: give exactly one of topic, arn",
+            "seed.yaml:3  alarms[1]: 'namespace' is required",
+            "seed.yaml:3  alarms[1]: 'metric' is required",
+            "seed.yaml:3  alarms[1]: 'comparison' is required: must be one of GreaterThanOrEqualToThreshold, GreaterThanThreshold, LessThanThreshold, LessThanOrEqualToThreshold",
+            "seed.yaml:3  alarms[1]: 'threshold' is required (a number)",
         ],
     ),
 ]

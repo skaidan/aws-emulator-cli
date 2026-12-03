@@ -1,6 +1,6 @@
 # Seeds: reproducible starting data
 
-The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users, KMS keys with their aliases, ECR repositories, Glue databases and tables, SES identities, AppConfig applications with their hosted configuration, EventBridge Scheduler schedules and Pipes) so you can recreate it with one command.
+The emulator keeps everything in memory: stopping or restarting it loses it all. A **seed** is a YAML file describing what you want inside (buckets with objects, queues, tables with items, topics with subscriptions, secrets, parameters, Kinesis streams, Lambda functions from your local code with their triggers, Step Functions state machines, EventBridge rules, API Gateway APIs and Cognito user pools with their users, KMS keys with their aliases, ECR repositories, Glue databases and tables, ACM certificates, Route 53 hosted zones with their records, SES identities, AppConfig applications with their hosted configuration, EventBridge Scheduler schedules and Pipes, CloudWatch alarms) so you can recreate it with one command.
 
 ```bash
 awsemu seed apply seed.yaml          # apply to an emulator that's already running
@@ -147,6 +147,31 @@ glue_databases:
         columns: {id: int, customer: string, total: double}   # in order; Hive types (also array<...>, decimal(10,2))
         partitions: {dt: string}  # optional partition keys (the seed doesn't create partitions)
 
+certificates:                     # ACM: requested, never imported (see the services guide)
+  - domain: shop.example.com
+    alternative_names: [www.shop.example.com]   # optional
+    validation: DNS               # optional (DNS is the only one)
+
+hosted_zones:                     # Route 53
+  - name: shop.example.com
+    records:                      # optional; NS and SOA of the zone itself are made by Route 53
+      - {name: www.shop.example.com, type: A, ttl: 60, values: [10.0.0.10, 10.0.0.11]}   # ttl: 300 if left out
+      - {name: api.shop.example.com, type: CNAME, values: [www.shop.example.com]}
+  - {name: internal.example.com, private: true, vpc: vpc-0123456789abcdef0}   # a private zone needs its VPC
+
+alarms:                           # CloudWatch metric alarms
+  - name: slow-checkout
+    namespace: Shop
+    metric: CheckoutLatency
+    dimensions: {service: api}    # optional
+    statistic: Average            # Average (default), Sum, Minimum, Maximum or SampleCount
+    period: 60                    # seconds (default 60)
+    evaluation_periods: 1         # default 1
+    threshold: 500
+    comparison: GreaterThanThreshold   # also GreaterThanOrEqualToThreshold, LessThanThreshold, LessThanOrEqualToThreshold
+    actions: [{topic: order-events}]   # optional: SNS topics of this seed, or {arn: ...}
+    description: Checkout is slow      # optional
+
 email_identities:
   - {name: noreply@example.com}   # an email address (has an @) ...
   - {name: example.com}           # ... or a domain (has a dot)
@@ -208,6 +233,12 @@ pipes:
 
 `glue_databases` match by name, and their tables by name within the database. A missing database is created with its `description`; a missing table is created as an external table (`classification`, input and output format and SerDe for its `format`: OpenX `JsonSerDe` for json, `LazySimpleSerDe` with a comma for csv, `ParquetHiveSerDe` for parquet; `header: true` sets `skip.header.line.count`). One that exists is updated when its location, format, header, columns or partition keys differ (columns and types are compared in lower case, as Glue stores them), and reports `updated`; otherwise `unchanged`. Nothing is deleted and no data is touched: the objects at `location` are yours, and a seed can put them there with `buckets`. Query them with [`awsemu athena query`](services.md#athena).
 
+`certificates` match by `domain`: when no certificate has that domain, one is requested (`RequestCertificate`, DNS validation, with the `alternative_names`) and reports `created` with its ARN; if one exists, whatever its type or status, it is `unchanged` (a certificate's names can't change). Nothing is deleted, and **private keys are never part of a seed**: certificates you import (`ImportCertificate`) are left out of `seed export`, snapshots and `seed import --profile` with a note. The emulator never validates requested certificates (see [ACM](services.md#acm)). `seed export` and `seed import` write `domain` and `alternative_names` of the requested ones.
+
+`hosted_zones` match by name and by `private` (a public and a private zone may share a name). A missing zone is created (public, or private in `vpc`, in the emulator's Region) with `CallerReference` `awsemu-NAME.-public` (or `-private`); records are compared with what the zone has, by name and type, and only those that differ (another TTL or other values, in any order) are sent as one `UPSERT` batch, so the result is `created`, `updated` or `unchanged`. Names are case-insensitive and a final dot is optional; `*` works in names (`*.shop.example.com`). Records are plain (`values` are the record's texts: `"v=spf1 -all"` with its quotes for TXT, `10 mail.example.com` for MX); alias records aren't part of a seed. Nothing is deleted: not zones, not records you no longer list, and the apex NS and SOA stay as Route 53 made them. `seed export` writes zones with their records (without the apex NS and SOA, aliases noted; a private zone with its `vpc`); `seed import` leaves private zones out with a note, since their VPC doesn't exist locally. See [Route 53](services.md#route-53).
+
+`alarms` match by name and are metric alarms on one metric. A missing alarm is created and reports `created`; an existing one is compared field by field (namespace, metric, dimensions, statistic, period, evaluation periods, threshold, comparison, description and actions) and replaced with `PutMetricAlarm` when anything differs (`updated`), otherwise `unchanged`. `actions` are `{topic: NAME}` (an SNS topic, warned about when it isn't in the file) or `{arn: ...}`, and run when the alarm goes to `ALARM`. Nothing is deleted. Composite alarms, metric math and percentile alarms are not part of a seed: `seed export` and `seed import` leave them out with a note, and `seed import` keeps only actions to topics it imported too. See [CloudWatch alarms](services.md#cloudwatch-alarms).
+
 `email_identities` match by name: a missing one is created (`verify_email_identity` or `verify_domain_identity`, so the SES v2 API sees it too) and reports `created`, an existing one `unchanged`; nothing is deleted. The emulator verifies identities created this way a few seconds later, without an email or DNS, so mail can be sent from them (and to them: the emulator checks recipients too, except `*@simulator.amazonses.com`). `seed export` (and `snapshot save`) and `seed import` write the names; the status isn't part of a seed.
 
 `appconfig` entries match by application name, then environment and profile names; profiles are always hosted. For each profile awsemu creates what's missing, adds a hosted version only when the content or content type differs from the latest one (JSON is compared as data, and the timestamps the service adds to feature flags are ignored), and makes sure every environment listed has that latest version deployed. It reports `created`, `updated` (`version 2, deployed to dev, prod`) or `unchanged` per profile (`APP/PROFILE`), or per application when it has no profiles. The emulator serves a configuration only after a deployment, and the predefined `AppConfig.AllAtOnce` strategy bakes for ten minutes, during which the environment takes no other deployment; so awsemu creates its own strategy, `awsemu-all-at-once` (no duration, no bake time), and waits up to 30 s for each deployment. A profile without `content` keeps its latest version (and deploys it where it isn't). Nothing is deleted, and an environment that's busy with a deployment of yours makes the profile fail. Read the result with `awsemu appconfig get APP ENV PROFILE`.
@@ -240,6 +271,10 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `kms_keys` | `aliases`, `description`, `key_spec`, `key_usage`, `policy` | `aliases` (not empty) |
 | `repositories` | `name`, `scan_on_push`, `tag_mutability` (`MUTABLE`, `IMMUTABLE`), `lifecycle_policy` | `name` |
 | `glue_databases` | `name`, `description`, `tables` (`name`, `location`, `format`: `csv`, `json` or `parquet`, `header`, `columns`, `partitions`) | `name`; tables: `name`, `location`, `format`, `columns` |
+| `certificates` | `domain`, `alternative_names`, `validation` (`DNS`) | `domain` |
+| `hosted_zones` | `name`, `private`, `vpc`, `records` | `name`; `vpc` when `private` |
+| `hosted_zones[].records` | `name`, `type` (`A`, `AAAA`, `CAA`, `CNAME`, `MX`, `NAPTR`, `NS`, `PTR`, `SPF`, `SRV`, `TXT`), `ttl`, `values` | `name`, `type`, `values` |
+| `alarms` | `name`, `namespace`, `metric`, `dimensions`, `statistic`, `period`, `evaluation_periods`, `threshold`, `comparison`, `actions` (`topic` or `arn`), `description` | `name`, `namespace`, `metric`, `threshold`, `comparison` |
 | `email_identities` | `name` (an email address or a domain) | `name` |
 | `appconfig` | `name`, `description`, `environments`, `profiles` | `name` |
 | `appconfig[].profiles` | `name`, `type` (`AWS.Freeform`, `AWS.AppConfig.FeatureFlags`), `content` (mapping or text), `content_type` | `name` |
@@ -299,6 +334,9 @@ parameter  /app/host      updated
 | Rule | Creates it (and its bus if missing) | Updates the pattern, schedule, state or description if they differ |
 | Repository | Creates it with its scanning, tag mutability and lifecycle policy | Updates what the seed says and differs (never images) |
 | Glue database, table | Creates it (a table as an external table over its `location`) | Updates the description, or the table's location, format, header, columns and partition keys, if they differ (never deletes, never data) |
+| Certificate | Requests it (DNS validation) when no certificate has the domain | Nothing: it exists, `unchanged` |
+| Hosted zone | Creates it (a private one in its VPC) and upserts its records | Upserts the records that differ (never deletes zones or records) |
+| Alarm | Creates it (`PutMetricAlarm`) | Replaces it when any field differs |
 | Delivery stream | Creates it, with the role `awsemu-firehose-role`, and waits for `ACTIVE` | Updates the S3 destination (bucket, prefix, buffering, compression, role) if it differs; **error** if the source changed or the destination isn't S3 |
 | Schedule | Creates it (and its group if missing), with the role `awsemu-scheduler-role` | Updates the expression, time zone, state, description, input or target if they differ |
 | Pipe | Creates it, with the role `awsemu-pipes-role` | Updates the target, role, state, description or filter if they differ; **error** if the source changed |
@@ -308,7 +346,7 @@ parameter  /app/host      updated
 
 If a resource fails, `apply` carries on with the rest, marks it as `failed` with the reason and exits with code 1.
 
-The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, ECR repositories, Glue databases and tables, SES identities, AppConfig, functions, delivery streams, state machines, topics, rules, schedules and pipes, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
+The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, ECR repositories, Glue databases and tables, ACM certificates, Route 53 zones, SES identities, AppConfig, functions, delivery streams, state machines, topics, rules, schedules, pipes and CloudWatch alarms, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
 
 ## Export
 
@@ -357,6 +395,9 @@ awsemu seed apply seed.yaml
 | `kms_keys` | aliases, descriptions, key specs and usages, policies (when not the default) | key material: local keys are new; keys without an alias (noted) |
 | `repositories` | names, scan on push, tag mutability, lifecycle policies (read-only) | images |
 | `glue_databases` | databases and their csv, json and parquet tables (`GetDatabases`, `GetTables`: the catalog, read-only) | the data; tables of another kind (noted); partitions |
+| `certificates` | requested certificates by domain, with their alternative names (`ListCertificates`: read-only) | imported certificates (private keys are never copied; noted) |
+| `hosted_zones` | zones with their records (`ListHostedZones`, `ListResourceRecordSets`: read-only; a private zone with its VPC from the emulator, not from a real account) | apex NS and SOA, alias records (noted); private zones of a real account (noted) |
+| `alarms` | metric alarms, actions as `topic` when the topic was imported too | composite, metric math and percentile alarms (noted); actions to other targets (noted) |
 | `email_identities` | the names (read-only: `ListIdentities`, `GetIdentityVerificationAttributes`) | nothing: locally they verify themselves |
 | `appconfig` | applications, environments and hosted profiles, **with their content** (the latest version; feature flags without timestamps) | profiles whose configuration isn't hosted (S3, SSM, noted); older versions, deployments |
 | `delivery_streams` | S3 destinations (bucket, prefix, buffering, compression, Kinesis source) whose bucket and source were imported too | the others (noted); roles |

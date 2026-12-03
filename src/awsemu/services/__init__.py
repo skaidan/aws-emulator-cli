@@ -105,6 +105,9 @@ ORDER = (
     "athena",
     "rds",
     "elasticache",
+    "acm",
+    "route53",
+    "cloudwatch",
 )
 
 _REGISTRY: dict[str, Service] | None = None
@@ -176,6 +179,12 @@ def pages(c: Any, op: str, key: str, field: str | None = None, cap: int | None =
 def clean(resp: dict[str, Any]) -> dict[str, Any]:
     """A boto3 response without its ``ResponseMetadata``."""
     return {k: v for k, v in resp.items() if k != "ResponseMetadata"}
+
+
+def unique_names(pairs: list[tuple[str, str]]) -> list[str]:
+    """``(name, id)`` pairs as names; the id instead of a name that more than one has."""
+    count = [n for n, _ in pairs]
+    return [n if count.count(n) == 1 else i for n, i in pairs]
 
 
 def names_snapshot(kind: str, lister: Callable[[Any], list[Any]]) -> Callable[[Any], Snapshot]:

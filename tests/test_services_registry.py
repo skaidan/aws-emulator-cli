@@ -77,6 +77,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "athena",
         "rds",
         "elasticache",
+        "acm",
+        "route53",
+        "cloudwatch",
     ]  # also the keys of `overview --json`
     assert list(DETAILS) == [
         *common,
@@ -91,6 +94,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "athena",
         "rds",
         "elasticache",
+        "acm",
+        "route53",
+        "cloudwatch",
     ]
     assert list(COLLECTORS) == [
         "s3",
@@ -116,6 +122,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "athena",
         "rds",
         "elasticache",
+        "acm",
+        "route53",
+        "cloudwatch",
     ]
     assert set(HANDLERS) == {
         *common[:-1],
@@ -131,6 +140,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "athena",
         "rds",
         "elasticache",
+        "acm",
+        "route53",
+        "cloudwatch",
     }
     assert set(_listers()) == {
         "s3path",
@@ -159,6 +171,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "workgroup",
         "db-instance",
         "cache-cluster",
+        "certificate",
+        "hosted-zone",
+        "alarm",
     }
 
 

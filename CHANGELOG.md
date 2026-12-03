@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **ACM, Route 53 and CloudWatch alarms**: seed sections and `overview`, `ui`, `watch`, `describe ARN` (`certificate/ID`, `hostedzone/ID`, `alarm:NAME`) and shell completion, no new commands. `certificates:` (`{domain, alternative_names, validation: DNS}`; requested when no certificate has the domain, otherwise `unchanged`; never deleted, imported certificates and private keys never in a seed, export or import), `hosted_zones:` (`{name, private, vpc, records: [{name, type, ttl, values}]}`; zones matched by name and public or private, created when missing, only the records that differ upserted in one batch, never deleted, apex NS and SOA left alone; export keeps records and notes aliases, import keeps public zones) and `alarms:` (`{name, namespace, metric, dimensions, statistic, period, evaluation_periods, threshold, comparison, actions: [{topic: NAME}|{arn}], description}`; `PutMetricAlarm` when missing or different, `unchanged` otherwise, never deleted; export and import leave out composite, metric math and percentile alarms and, on import, actions to topics that weren't imported). The proxy log names the certificate, zone and alarm of each call, so `iam policy` scopes them. Checked on emulator 1.0.1024: a requested certificate goes from `PENDING_VALIDATION` to `FAILED` in about 3 s and is never issued, an imported one is `ISSUED` at once; Route 53 stores zones and records but answers no DNS queries; CloudWatch returns the metrics put and evaluates alarms (a breach turns an alarm to `ALARM` within seconds), and records executing the SNS action without a confirmed delivery. Details in docs/services.md.
+
+### Fixed
+
+- Real-emulator tests on emulator 1.0.1031: its `AWS::Events::Archive` handler fails (the stack rolls back), and it evaluates CloudWatch alarms more slowly (about 30 s); docs/services.md records both.
+
 ## 0.15.4 — 2026-12-02
 
 ### Added

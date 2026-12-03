@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [ACM](#acm) · [Route 53](#route-53) · [CloudWatch alarms](#cloudwatch-alarms) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -420,6 +420,7 @@ What the emulator does (measured on emulator 1.0.961, about 90 resource types de
 | --- | --- | --- |
 | SQS queue, SNS topic, S3 bucket, DynamoDB table and global table, Lambda function (**inline `ZipFile` code**), IAM role and managed policy, SSM parameter, Secrets Manager secret, Kinesis stream, EventBridge rule and schedule group, Step Functions state machine and activity, log group, KMS key, CloudWatch alarm and dashboard, API Gateway REST and HTTP APIs, Cognito user pool, SES configuration set and email identity, AppConfig application, ECS cluster, ECR repository, Route 53 hosted zone, Glue database, Athena workgroup, EFS file system, ELBv2 target group, X-Ray group and sampling rule, CodePipeline pipeline, MSK configuration, S3 Tables bucket | `CREATE_COMPLETE` | yes |
 | `AWS::SES::Template`, `AWS::CloudTrail::Trail`, `AWS::CloudTrail::EventDataStore`, `AWS::Events::Archive`, `AWS::Kinesis::StreamConsumer`, `AWS::Lambda::Url` | `CREATE_COMPLETE` | **no** (the `KNOWN_MISSING` list in `awsemu/services/cloudformation.py`) |
+| `AWS::Events::Archive` on emulator 1.0.1031 | `CREATE_FAILED` (`'eventSourceArn' … must not be null`, though the template gives `SourceArn`), so the stack rolls back | no |
 | SNS subscription, S3 bucket policy, Lambda permission, event bus, metric filter, SSM document, EC2 VPC, security group and EIP, OpenSearch domain, ElastiCache cluster, WAFv2 web ACL, Batch environment, Backup vault, SAM functions | `CREATE_COMPLETE` | not looked up |
 
 Other behaviour: `CreateChangeSet` with no changes answers `FAILED` with "The submitted information didn't contain changes" (what `deploy` reads as "no changes"); parameters, `Fn::Sub`, `Ref`, `Fn::GetAtt`, conditions, mappings, exports and `Fn::ImportValue` work; the first event of a new stack is `REVIEW_IN_PROGRESS`; `DescribeStacks` by name fails once the stack is deleted. Some types the emulator's issue list says are never provisioned (X-Ray, CodePipeline, MSK configurations, ELBv2 target groups) work on this release, so measure again with yours before trusting the list: `awsemu check` warns about the six types above in your templates.
@@ -507,6 +508,39 @@ awsemu describe arn:aws:elasticache:us-east-1:000000000000:serverlesscache:sessi
 Listing and `describe` only, like RDS, until the emulator's score (85.7%) improves (ROADMAP v0.15).
 
 What the emulator does (checked on emulator 1.0.961): `CreateCacheCluster` (`redis` 7.1.0), `CreateReplicationGroup` and `CreateServerlessCache` are `available` in a few seconds, and **a real Redis listens** on the node's endpoint (`127.0.0.1` and a random port): it answered `PING` with `+PONG`, from inside the container's network; with `--docker` that port is **not published** to your machine. The serverless endpoint speaks TLS. A `memcached` cluster is **only a record**: its node's host name (`NAME-0001.000002.us-east-1.cache.amazonaws.com`) doesn't resolve and nothing listens on port 11211.
+
+## ACM
+
+```bash
+awsemu overview -s acm                                            # the domains (the certificate id when two share one)
+awsemu describe arn:aws:acm:us-east-1:000000000000:certificate/ID
+```
+
+Seeds, `overview`, `describe` (also `awsemu ui` and `watch`) and shell completion; no commands. `certificates:` in a [seed](seeds.md) requests a certificate for each domain that has none (`domain`, `alternative_names`, DNS validation); imported certificates and private keys are never part of a seed.
+
+What the emulator does (checked on emulator 1.0.1024, with boto3 1.44.15): `RequestCertificate` with DNS validation answers an ARN (`arn:aws:acm:us-east-1:000000000000:certificate/UUID`) and the certificate is `PENDING_VALIDATION` with a `ResourceRecord` per name (a `_hash.domain.` CNAME to `...acm-validations.aws.`). **It is never issued**: about 3 s later `DescribeCertificate` said `FAILED` with `FailureReason` `ADDITIONAL_VERIFICATION_REQUIRED` (the first name failed; the alternative name was still pending), so code that waits for `ISSUED` (`certificate_validated` waiter, Terraform's `aws_acm_certificate_validation`) can't finish with a requested certificate. `ImportCertificate` with a self-signed RSA-2048 certificate and key is `ISSUED` at once (`Type` `IMPORTED`, the domain taken from the subject), so use that when a listener or distribution needs an issued certificate. `AddTagsToCertificate`, `ListTagsForCertificate`, `ListCertificates` and `DeleteCertificate` work; two requests for the same domain make two certificates.
+
+## Route 53
+
+```bash
+awsemu overview -s route53                                        # zone names (the zone id when a public and a private zone share one)
+awsemu describe arn:aws:route53:::hostedzone/Z0123456789ABC       # the zone with its record sets
+```
+
+Seeds, `overview`, `describe` (also `awsemu ui` and `watch`) and shell completion; no commands. `hosted_zones:` in a [seed](seeds.md) creates zones (public, or private in a VPC) and upserts their records; it never deletes.
+
+What the emulator does (checked on emulator 1.0.1024): `CreateHostedZone` answers `ZONE-ID`, a delegation set of four name servers, and every zone starts with its apex `NS` and `SOA` records. A private zone without a VPC is refused (`InvalidInput`), with a `VPC` it works (the VPC must be named: `VPCId` and `VPCRegion`). The same `CallerReference` twice is `HostedZoneAlreadyExists`, but two zones may share a name (what you get when the reference differs, so seeds match by name first). `ChangeResourceRecordSets` took `UPSERT` of `A` (several values), `CNAME`, `TXT` and an alias `A` (`AliasTarget`), and `ListResourceRecordSets` returns them with names lower case and with a final dot (`*` as `\052`); the change is `PENDING` and `INSYNC` a few seconds later. **Nothing answers DNS queries**: a query for a record to UDP ports 53, 5353 and the emulator's own port got no answer, so the zones are a record of what you created, for code that reads or writes Route 53 (validation records, service discovery lookups through the API), not a name server for your machine.
+
+## CloudWatch alarms
+
+```bash
+awsemu overview -s cloudwatch                                     # alarm names (metric and composite)
+awsemu describe arn:aws:cloudwatch:us-east-1:000000000000:alarm:slow-checkout
+```
+
+Seeds, `overview`, `describe` (also `awsemu ui` and `watch`) and shell completion; no commands. `alarms:` in a [seed](seeds.md) creates metric alarms (and replaces one when it differs); composite alarms and dashboards aren't in seeds. Metric data is yours to put: `awsemu call cloudwatch PutMetricData ...` or boto3.
+
+What the emulator does (checked on emulator 1.0.1024): `PutMetricData` then `ListMetrics`, `GetMetricStatistics` (`Average`, `Sum`, `Maximum` per period) and `GetMetricData` (values, newest first) give the data back. A new alarm is `INSUFFICIENT_DATA` (`Unchecked: Initial alarm creation`), and **the emulator evaluates alarms** against the data: within seconds (under 8 s on 1.0.1024, about 30 s on 1.0.1031) an alarm whose average was above its threshold went to `ALARM` and one below it to `OK`, each with a `StateReason` that names the datapoints, and `DescribeAlarmHistory` records the change and `Successfully executed action arn:aws:sns:...` for each action. `SetAlarmState` also works and executes the actions. Whether the SNS topic delivers is **not confirmed**: a queue subscribed to it received nothing (not even from a direct `Publish`; the queue had no policy allowing SNS, which the emulator may check), so test the delivery yourself. `PutCompositeAlarm` works (the composite was `ALARM` at once), and `DescribeAlarms` lists composite alarms only when you ask for `AlarmTypes` (awsemu does). `PutDashboard`, `ListDashboards` and `GetDashboard` work (`arn:aws:cloudwatch::000000000000:dashboard/NAME`).
 
 ## Any resource by its ARN
 

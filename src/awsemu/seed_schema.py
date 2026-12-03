@@ -26,10 +26,13 @@ SECTIONS = (
     "kms_keys",
     "repositories",
     "glue_databases",
+    "certificates",
+    "hosted_zones",
     "email_identities",
     "appconfig",
     "schedules",
     "pipes",
+    "alarms",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -56,6 +59,22 @@ FIELDS = {
     "glue_databases": {"name", "description", "tables"},
     "glue_tables": {"name", "location", "format", "header", "columns", "partitions"},
     "repositories": {"name", "scan_on_push", "tag_mutability", "lifecycle_policy"},
+    "certificates": {"domain", "alternative_names", "validation"},
+    "hosted_zones": {"name", "private", "vpc", "records"},
+    "records": {"name", "type", "ttl", "values"},
+    "alarms": {
+        "name",
+        "namespace",
+        "metric",
+        "dimensions",
+        "statistic",
+        "period",
+        "threshold",
+        "comparison",
+        "evaluation_periods",
+        "actions",
+        "description",
+    },
     "appconfig": {"name", "description", "environments", "profiles"},
     "profiles": {"name", "type", "content", "content_type"},
     "kms_keys": {"aliases", "description", "key_spec", "key_usage", "policy"},
@@ -72,6 +91,16 @@ SCHEDULE_TARGETS = ("queue", "function", "topic", "arn")
 PIPE_SOURCES = ("queue", "stream", "table", "arn")
 PIPE_TARGETS = ("queue", "function", "topic", "bus", "arn")
 GLUE_FORMATS = ("csv", "json", "parquet")
+CERTIFICATE_VALIDATIONS = ("DNS",)
+RECORD_TYPES = ("A", "AAAA", "CAA", "CNAME", "MX", "NAPTR", "NS", "PTR", "SPF", "SRV", "TXT")  # not SOA
+ALARM_STATISTICS = ("Average", "Sum", "Minimum", "Maximum", "SampleCount")
+ALARM_COMPARISONS = (
+    "GreaterThanOrEqualToThreshold",
+    "GreaterThanThreshold",
+    "LessThanThreshold",
+    "LessThanOrEqualToThreshold",
+)
+ALARM_ACTIONS = ("topic", "arn")
 TAG_MUTABILITIES = ("MUTABLE", "IMMUTABLE")
 COMPRESSIONS = ("UNCOMPRESSED", "GZIP", "ZIP", "Snappy", "HADOOP_SNAPPY")
 STARTING_POSITIONS = ("TRIM_HORIZON", "LATEST")

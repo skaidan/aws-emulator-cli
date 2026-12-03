@@ -389,6 +389,46 @@ def test_identify_names_the_repository_cluster_database_or_workgroup(service, ta
     assert (found.service, found.resource) == (service, resource)
 
 
+@pytest.mark.parametrize(
+    "service, operation, params, expected",
+    [
+        (
+            "acm",
+            "describe_certificate",
+            {"CertificateArn": "arn:aws:acm:us-east-1:000000000000:certificate/abc-1"},
+            ("acm", "DescribeCertificate", "abc-1", "json"),
+        ),
+        (
+            "acm",
+            "request_certificate",
+            {"DomainName": "a.example.com"},
+            ("acm", "RequestCertificate", "a.example.com", "json"),
+        ),
+        ("route53", "get_hosted_zone", {"Id": "Z123"}, ("route53", "GetHostedZone", "Z123", "rest-xml")),
+        (
+            "route53",
+            "list_resource_record_sets",
+            {"HostedZoneId": "Z123"},
+            ("route53", "ListResourceRecordSets", "Z123", "rest-xml"),
+        ),
+        (
+            "cloudwatch",
+            "put_metric_alarm",
+            {"AlarmName": "hot", "EvaluationPeriods": 1, "ComparisonOperator": "GreaterThanThreshold"},
+            ("cloudwatch", "PutMetricAlarm", "hot", "json"),
+        ),
+        (
+            "cloudwatch",
+            "set_alarm_state",
+            {"AlarmName": "hot", "StateValue": "OK", "StateReason": "x"},
+            ("cloudwatch", "SetAlarmState", "hot", "json"),
+        ),
+    ],
+)
+def test_identify_names_the_certificate_zone_or_alarm(service, operation, params, expected):
+    assert identify(service, operation, **params) == expected
+
+
 def test_identify_cbor_by_path_or_header():
     i = ac.identify("POST", "/service/CloudWatch/operation/ListMetrics", auth("monitoring"), b"")
     assert (i.protocol, i.operation) == ("smithy-rpc-v2-cbor", "ListMetrics")

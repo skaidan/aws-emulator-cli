@@ -28,6 +28,8 @@ APPLY_ORDER = (
     "kms_keys",
     "repositories",
     "glue_databases",
+    "certificates",
+    "hosted_zones",
     "email_identities",
     "appconfig",
     "user_pools",
@@ -39,6 +41,7 @@ APPLY_ORDER = (
     "rules",
     "schedules",
     "pipes",
+    "alarms",
 )
 
 
