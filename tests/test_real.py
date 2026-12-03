@@ -1726,9 +1726,13 @@ def test_stack_deploy_verify_update_outputs_events_and_rm(emu, tmp_path):
         f"      SourceArn: arn:aws:events:us-east-1:{ACCOUNT_ID}:event-bus/default\n"
     )
     result = run(emu, "stack", "deploy", str(gap), "--json", ok=False)
-    states = {r["type"]: r["state"] for r in json.loads(result.output)["resources"]}
-    assert states["AWS::SQS::Queue"] == "exists" and states["AWS::Events::Archive"] in ("missing", "exists")
-    assert result.exit_code == (1 if states["AWS::Events::Archive"] == "missing" else 0)
+    out = json.loads(result.output)
+    if out["status"] == "ROLLBACK_COMPLETE":  # emulator 1.0.1031+: the Archive handler fails ('eventSourceArn' null)
+        assert result.exit_code == 1 and "Arc" in out["reason"]
+    else:
+        states = {r["type"]: r["state"] for r in out["resources"]}
+        assert states["AWS::SQS::Queue"] == "exists" and states["AWS::Events::Archive"] in ("missing", "exists")
+        assert result.exit_code == (1 if states["AWS::Events::Archive"] == "missing" else 0)
 
     run(emu, "stack", "rm", "real-gap", "--yes")
     run(emu, "stack", "rm", "real-stack", "--yes")
@@ -1923,7 +1927,7 @@ def test_acm_route53_and_cloudwatch_alarms_in_a_seed(emu, tmp_path):
         Namespace="Real/Shop", MetricData=[{"MetricName": "Latency", "Dimensions": dims, "Value": 500.0}]
     )
     states = {}
-    for _ in range(60):
+    for _ in range(180):  # under 8 s on emulator 1.0.1024, about 30 s on 1.0.1031
         found = cw.describe_alarms(AlarmNames=["real-hot", "real-cold"])["MetricAlarms"]
         states = {a["AlarmName"]: a["StateValue"] for a in found}
         if states.get("real-hot") == "ALARM":
