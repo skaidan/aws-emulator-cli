@@ -6,6 +6,8 @@ Every service command talks to the emulator on the selected port (`--port`, defa
 
 Most accept `--json` for scripts, and the ones that delete ask for confirmation unless you pass `--yes`.
 
+Each section below says what the emulator does and doesn't support yet, checked on the emulator version it names. For the current numbers, every emulator release publishes the results of the [fidelity tests](https://github.com/aws/aws-emulator-evaluation-suite): `awsemu fidelity SERVICE` shows a service's score and failing tests for your version, and `awsemu check` looks up the operations your own code calls (see [Compatibility](compatibility.md)).
+
 For operations `awsemu` doesn't cover, use [`awsemu call`](#any-operation-awsemu-call) (any operation, through boto3, nothing else to install) or the AWS CLI pointed at the emulator: `awsemu aws <service> <operation> ...`.
 
 ## Overview
@@ -17,7 +19,7 @@ awsemu overview -s s3 -s sqs    # just some
 awsemu overview --json
 ```
 
-It checks S3, SQS, DynamoDB, SNS, Lambda, Secrets Manager, SSM, Kinesis, EventBridge, Step Functions, CloudWatch Logs and IAM. If a service fails, it says so in its row and carries on with the rest.
+It checks every service this guide covers (`awsemu overview --all` lists them; `-s` takes the names shown there). If a service fails, it says so in its row and carries on with the rest.
 
 ## S3
 

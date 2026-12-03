@@ -10,6 +10,10 @@
 
 - The proxy's `throttle` fault answered every rest-json service with `TooManyRequestsException`; it now uses the throttling error the service's botocore model defines (`ThrottlingException` for Bedrock and 161 other services, `TooManyRequestsException` for Lambda, S3 Vectors and the rest), so SDK retry code sees what AWS sends.
 
+### Changed
+
+- docs/services.md links to the fidelity tests and `awsemu fidelity SERVICE` for each service's current score, and no longer lists a fixed set of services under `overview`; v0.15 is complete.
+
 ## 0.15.5 — 2026-12-03
 
 ### Added
