@@ -1,0 +1,40 @@
+name: Daily Changelog Review
+
+on:
+  schedule:
+    # Run every day at 09:00 UTC (you can adjust the time)
+    - cron: '0 9 * * *'
+  
+  # Allow manual trigger from GitHub UI
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  changelog:
+    name: Analyze Daily Changes
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Full history for accurate git log
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      
+      - name: Run changelog analyzer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/daily_changelog.py
+        
+      - name: Report status
+        if: always()
+        run: |
+          echo "✅ Daily changelog review completed"
