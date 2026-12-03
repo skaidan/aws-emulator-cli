@@ -67,10 +67,14 @@ RESOURCE_KEYS = (
     "DBClusterIdentifier",
     "CacheClusterId",
     "ReplicationGroupId",
+    "CertificateArn",
+    "DomainName",
+    "AlarmName",
     "RestApiId",
     "ResourceArn",
     "resourceArn",
     "Arn",
+    "Id",
     "name",
 )
 REST_XML = {"s3", "s3control", "route53", "cloudfront"}

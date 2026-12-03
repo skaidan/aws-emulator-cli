@@ -105,6 +105,12 @@ STAR_ONLY = {
     "kms:ListAliases",
     "ecr:GetAuthorizationToken",
     "ecs:ListClusters",
+    "acm:RequestCertificate",
+    "acm:ImportCertificate",
+    "acm:ListCertificates",
+    "route53:CreateHostedZone",
+    "route53:ListHostedZones",
+    "cloudwatch:DescribeAlarms",
     "cloudwatch:PutMetricData",
     "cloudwatch:GetMetricData",
     "cloudwatch:ListMetrics",
@@ -177,6 +183,9 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
             if "ReplicationGroup" in name
             else f"arn:aws:elasticache:{r}:{a}:cluster:{resource}"
         ),
+        "acm": f"arn:aws:acm:{r}:{a}:certificate/{resource}",
+        "route53": f"arn:aws:route53:::hostedzone/{resource}",
+        "cloudwatch": f"arn:aws:cloudwatch:{r}:{a}:alarm:{resource}",
         "athena": f"arn:aws:athena:{r}:{a}:workgroup/{resource}",
         "kms": f"arn:aws:kms:{r}:{a}:key/{resource}",
         "appconfig": f"arn:aws:appconfig:{r}:{a}:application/{resource}",

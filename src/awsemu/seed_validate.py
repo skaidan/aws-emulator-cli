@@ -9,7 +9,12 @@ from pathlib import Path
 from typing import Any
 
 from .seed_schema import (
+    ALARM_ACTIONS,
+    ALARM_COMPARISONS,
+    ALARM_STATISTICS,
     API_TYPES,
+    CERTIFICATE_VALIDATIONS,
+    RECORD_TYPES,
     COMPRESSIONS,
     APPCONFIG_TYPES,
     FIELDS,
@@ -441,6 +446,102 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         for field in ("description", "key_spec", "key_usage"):
             v.type(kk, field, str, path, "text")
         v.type(kk, "policy", dict, path, "a mapping (the key policy)")
+
+    # acm certificates
+    domains: dict[str, tuple[Any, ...]] = {}
+    for path, cert in items("certificates"):
+        domain = cert.get("domain")
+        if not isinstance(domain, str) or not domain:
+            v.add(path + ("domain",) if "domain" in cert else path, "a non-empty 'domain' is required")
+        elif domain in domains:
+            v.add(path + ("domain",), f"duplicate domain '{domain}' (also at {_fmt_path(domains[domain])})")
+        else:
+            domains[domain] = path
+        if v.type(cert, "alternative_names", list, path, "a list of domain names"):
+            for j, alt in enumerate(cert.get("alternative_names") or []):
+                if not isinstance(alt, str) or not alt:
+                    v.add(path + ("alternative_names", j), "must be a domain name")
+        if "validation" in cert and cert["validation"] not in CERTIFICATE_VALIDATIONS:
+            v.add(path + ("validation",), f"must be {', '.join(CERTIFICATE_VALIDATIONS)}")
+
+    # route 53 hosted zones and their records
+    zone_keys: dict[tuple[str, bool], tuple[Any, ...]] = {}
+    for path, zone in items("hosted_zones"):
+        name = zone.get("name")
+        if not isinstance(name, str) or not name:
+            v.add(path + ("name",) if "name" in zone else path, "a non-empty 'name' is required")
+        else:
+            zone_key = (name.lower().rstrip("."), zone.get("private") is True)
+            if zone_key in zone_keys:
+                v.add(path + ("name",), f"duplicate zone '{name}' (also at {_fmt_path(zone_keys[zone_key])})")
+            zone_keys.setdefault(zone_key, path)
+        v.type(zone, "private", bool, path, "true or false")
+        v.type(zone, "vpc", str, path, "a VPC id")
+        if zone.get("private") is True and not zone.get("vpc"):
+            v.add(path, "a private zone needs 'vpc: VPC_ID' (Route 53 refuses it without a VPC)")
+        if "vpc" in zone and zone.get("private") is not True:
+            v.add(path + ("vpc",), "only a private zone has a VPC ('private: true')")
+        if v.type(zone, "records", list, path, "a list"):
+            for j, rec in enumerate(zone.get("records") or []):
+                rp = path + ("records", j)
+                if not isinstance(rec, dict):
+                    v.add(rp, "each record must be a mapping with 'name', 'type' and 'values'")
+                    continue
+                v.keys(rec, FIELDS["records"], rp)
+                if not isinstance(rec.get("name"), str) or not rec.get("name"):
+                    v.add(rp + ("name",) if "name" in rec else rp, "a non-empty 'name' is required")
+                if rec.get("type") not in RECORD_TYPES:
+                    what = f"must be one of {', '.join(RECORD_TYPES)}"
+                    v.add(
+                        rp + ("type",) if "type" in rec else rp,
+                        what if "type" in rec else f"'type' is required: {what}",
+                    )
+                if v.type(rec, "ttl", int, rp, "a whole number of seconds") and rec.get("ttl", 0) < 0:
+                    v.add(rp + ("ttl",), "must not be negative")
+                values = rec.get("values")
+                if not isinstance(values, list) or not values or not all(isinstance(x, str) and x for x in values):
+                    v.add(rp + ("values",) if "values" in rec else rp, "'values' is required: a list of texts")
+
+    # cloudwatch metric alarms
+    alarm_names: dict[str, tuple[Any, ...]] = {}
+    for path, alarm in items("alarms"):
+        v.name(alarm, path, alarm_names)
+        for key in ("namespace", "metric"):
+            if not isinstance(alarm.get(key), str) or not alarm.get(key):
+                v.add(path + (key,) if key in alarm else path, f"'{key}' is required")
+        v.type(alarm, "description", str, path, "text")
+        if v.type(alarm, "dimensions", dict, path, "a mapping of name: value"):
+            for k, val in (alarm.get("dimensions") or {}).items():
+                if not isinstance(val, str):
+                    v.add(path + ("dimensions", k), "must be text")
+        if "statistic" in alarm and alarm["statistic"] not in ALARM_STATISTICS:
+            v.add(path + ("statistic",), f"must be one of {', '.join(ALARM_STATISTICS)}")
+        if alarm.get("comparison") not in ALARM_COMPARISONS:
+            what = f"must be one of {', '.join(ALARM_COMPARISONS)}"
+            v.add(
+                path + ("comparison",) if "comparison" in alarm else path,
+                what if "comparison" in alarm else f"'comparison' is required: {what}",
+            )
+        if v.type(alarm, "period", int, path, "a whole number of seconds"):
+            period = alarm.get("period", 60)
+            if period < 1 or (period >= 60 and period % 60):
+                v.add(path + ("period",), "must be 1, 5, 10, 20 or 30, or a multiple of 60 (seconds)")
+        if v.type(alarm, "evaluation_periods", int, path, "a whole number") and alarm.get("evaluation_periods", 1) < 1:
+            v.add(path + ("evaluation_periods",), "must be at least 1")
+        if "threshold" not in alarm:
+            v.add(path, "'threshold' is required (a number)")
+        elif isinstance(alarm["threshold"], bool) or not isinstance(alarm["threshold"], (int, float)):
+            v.add(path + ("threshold",), "must be a number")
+        if v.type(alarm, "actions", list, path, "a list of topic or arn"):
+            for j, act in enumerate(alarm.get("actions") or []):
+                ap = path + ("actions", j)
+                action_kinds = [k for k in ALARM_ACTIONS if isinstance(act, dict) and k in act]
+                if not isinstance(act, dict) or len(action_kinds) != 1 or len(act) != 1:
+                    v.add(ap, f"give exactly one of {', '.join(ALARM_ACTIONS)}")
+                elif not isinstance(act[action_kinds[0]], str) or not act[action_kinds[0]]:
+                    v.add(ap + (action_kinds[0],), "must be a name (or an ARN, for 'arn')")
+                elif action_kinds[0] == "topic":
+                    known("sns", act["topic"], ap + ("topic",))
 
     # ecr repositories
     repository_names: dict[str, tuple[Any, ...]] = {}

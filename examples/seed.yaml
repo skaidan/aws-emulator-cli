@@ -91,6 +91,29 @@ glue_databases:
         header: true
         columns: {id: int, customer: string, total: double}
 
+certificates:
+  # Requested with DNS validation; the emulator never validates them (they end FAILED), see docs/services.md#acm
+  - {domain: shop.example.com, alternative_names: [www.shop.example.com]}
+
+hosted_zones:
+  # Records are stored and listed; nothing answers DNS queries.  awsemu describe arn:aws:route53:::hostedzone/ID
+  - name: shop.example.com
+    records:
+      - {name: www.shop.example.com, type: A, ttl: 60, values: [10.0.0.10, 10.0.0.11]}
+      - {name: api.shop.example.com, type: CNAME, values: [www.shop.example.com]}
+
+alarms:
+  # The emulator evaluates them against the metrics you put; the topic gets the history entry, not a message
+  - name: shop-slow-checkout
+    namespace: Shop
+    metric: CheckoutLatency
+    dimensions: {service: api}
+    statistic: Average
+    period: 60
+    threshold: 500
+    comparison: GreaterThanThreshold
+    actions: [{topic: order-events}]
+
 delivery_streams:
   # Firehose writes what you put to the bucket after the buffer time:  awsemu firehose put shop-events '{"page": "/"}'
   # (it also takes  source: {stream: NAME}  to read a Kinesis stream, and  --file FILE  puts a record per line)

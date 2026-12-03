@@ -27,6 +27,12 @@ how you get the same starting data after every start or reset::
       - {aliases: [alias/my-app], description: App data key}   # key_spec, key_usage and policy are optional
     repositories:
       - {name: app/web, scan_on_push: true}   # tag_mutability and lifecycle_policy are optional
+    certificates:
+      - {domain: shop.example.com, alternative_names: [www.shop.example.com]}   # requested, DNS validation
+    hosted_zones:
+      - {name: shop.example.com, records: [{name: www.shop.example.com, type: A, values: [10.0.0.1]}]}
+    alarms:
+      - {name: slow, namespace: Shop, metric: Latency, threshold: 500, comparison: GreaterThanThreshold}
     email_identities:
       - {name: noreply@example.com}   # or a domain: example.com
     appconfig:
