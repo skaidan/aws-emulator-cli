@@ -1,4 +1,4 @@
-name: Daily Changelog Review
+name: Daily Changelog & Agentic Analysis
 
 on:
   schedule:
@@ -7,6 +7,11 @@ on:
   
   # Allow manual trigger from GitHub UI
   workflow_dispatch:
+    inputs:
+      run_analyzer:
+        description: 'Run agentic analyzer'
+        required: false
+        default: 'true'
 
 permissions:
   contents: read
@@ -16,6 +21,9 @@ jobs:
   changelog:
     name: Analyze Daily Changes
     runs-on: ubuntu-latest
+    outputs:
+      issue_created: ${{ steps.changelog.outputs.issue_created }}
+      changelog_summary: ${{ steps.changelog.outputs.summary }}
     
     steps:
       - name: Checkout repository
@@ -29,6 +37,7 @@ jobs:
           python-version: '3.11'
       
       - name: Run changelog analyzer
+        id: changelog
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -38,3 +47,31 @@ jobs:
         if: always()
         run: |
           echo "✅ Daily changelog review completed"
+  
+  agentic-analysis:
+    name: Agentic Roadmap Analysis
+    needs: changelog
+    runs-on: ubuntu-latest
+    if: always() && needs.changelog.outputs.issue_created == 'true'
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+      
+      - name: Run agentic analyzer
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python scripts/agentic_roadmap_analyzer.py
+      
+      - name: Notify analysis complete
+        if: success()
+        run: |
+          echo "✅ Agentic analysis completed"
+          echo "📋 Roadmap updated with new tasks"
+

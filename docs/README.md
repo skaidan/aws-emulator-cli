@@ -15,6 +15,7 @@
 | [IAM](iam.md) | The policy your code's calls need (`awsemu iam policy`), and the permissions your infrastructure is missing (`awsemu check --iam`). |
 | [AI coding agents](agents.md) | The MCP server (`awsemu mcp`), its guard rails, and explaining a failed call. |
 | [Agentic architectures](agentic-architectures.md) | Multi-agent systems, event-driven architectures, and real-world examples. |
+| [Agentic roadmap system](AGENTIC_ROADMAP.md) | Automated daily change detection, intelligent analysis, and automatic roadmap decisions. |
 | [Scripting](scripting.md) | Stable JSON output and exit codes for scripts. |
 | [Troubleshooting](troubleshooting.md) | What each error means and how to fix it. |
 | [Command reference](reference.md) | Every command and option (generated from the code). |

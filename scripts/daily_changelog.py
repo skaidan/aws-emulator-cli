@@ -264,6 +264,9 @@ def main():
     
     if not success:
         print("No changes to report")
+        # Output para agentic analyzer (vacío si no hay cambios)
+        print("::set-output name=issue_created::false")
+        print("::set-output name=summary::{}")
         return 0
     
     print(f"\n✅ Analysis complete")
@@ -272,12 +275,72 @@ def main():
     print(f"   Body length: {len(body)} chars")
     
     # Create the issue
+    issue_created = False
     if create_github_issue(title, body, labels):
         print("\n✅ Changelog issue created successfully!")
-        return 0
+        issue_created = True
     else:
         print("\n⚠️  Could not create issue (but analysis was successful)")
-        return 1
+    
+    # Preparar datos estructurados para agentic analyzer
+    # Extraer cambios del body para procesamiento
+    changelog_data = {
+        "timestamp": datetime.now().isoformat(),
+        "title": title,
+        "labels": labels,
+        "changes": _extract_changes_from_body(body)
+    }
+    
+    # Output para GitHub Actions
+    print(f"::set-output name=issue_created::{str(issue_created).lower()}")
+    print(f"::set-output name=summary::{json.dumps(changelog_data)}")
+    
+    return 0 if issue_created else 1
+
+
+def _extract_changes_from_body(body: str) -> List[Dict]:
+    """
+    Extrae cambios individuales del body para procesamiento agentico.
+    Retorna lista de cambios en formato estructurado.
+    """
+    changes = []
+    
+    # Parsear categorías del body
+    sections = {
+        "features": ("feature", "high"),
+        "bug": ("bug", "medium"),
+        "breaking": ("breaking", "high"),
+        "docs": ("docs", "low"),
+        "dependencies": ("dependency", "medium"),
+    }
+    
+    for section_name, (change_type, impact) in sections.items():
+        # Buscar secciones en el body (ej: "## 🚀 Features")
+        lines = body.split("\n")
+        in_section = False
+        
+        for line in lines:
+            if section_name.lower() in line.lower() or change_type.lower() in line.lower():
+                in_section = True
+                continue
+            
+            if in_section and line.startswith("##"):
+                in_section = False
+                continue
+            
+            if in_section and line.strip().startswith("-"):
+                # Extraer ítem individual
+                item = line.strip().lstrip("- ").strip()
+                if item:
+                    changes.append({
+                        "title": item[:80],  # Limitar longitud
+                        "type": change_type,
+                        "description": item,
+                        "link": "",  # Se podría extraer de commits
+                        "impact": impact,
+                    })
+    
+    return changes
 
 
 if __name__ == "__main__":
