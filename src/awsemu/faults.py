@@ -18,7 +18,8 @@ or ``bucket/key``). EFFECTs:
 
 * ``latency:500ms`` / ``latency:2s`` (or just ``500ms``): wait before forwarding the call;
 * ``throttle``: the throttling error that service's SDKs retry (``ThrottlingException``,
-  ``Throttling`` for query APIs, ``SlowDown`` for S3, ``TooManyRequestsException`` for Lambda);
+  ``Throttling`` for query APIs, ``SlowDown`` for S3; rest-json services get the one their botocore model defines,
+  ``ThrottlingException`` or ``TooManyRequestsException`` (Lambda), with status 429);
 * an error code, optionally with its HTTP status: ``ThrottlingException``, ``InternalFailure:500``;
 * an HTTP status: ``500``, ``503`` (with a matching code);
 * ``reset``: close the connection without answering.
@@ -34,6 +35,7 @@ Smithy RPC v2 CBOR) so the SDK parses them as the real error, retries included.
 from __future__ import annotations
 
 import fnmatch
+import functools
 import json
 import random
 import re
@@ -285,11 +287,24 @@ class FaultSet:
 # --------------------------------------------------------------------------- responses
 
 
+@functools.lru_cache(maxsize=64)
+def _modeled_throttle(service: str) -> str | None:
+    """The throttling error a rest-json service's botocore model defines (they differ: Lambda and S3 Vectors
+    say TooManyRequestsException, Bedrock and most others ThrottlingException), or None if unknown."""
+    try:
+        import botocore.session
+
+        names = botocore.session.get_session().get_service_model(service).shape_names
+    except Exception:  # no botocore, or the signing name isn't a botocore service name
+        return None
+    return next((n for n in ("ThrottlingException", "TooManyRequestsException") if n in names), None)
+
+
 def _throttle(service: str, protocol: str) -> tuple[str, int]:
     if protocol == "rest-xml":
         return "SlowDown", 503
     if service == "lambda" or protocol == "rest-json":
-        return "TooManyRequestsException", 429
+        return _modeled_throttle(service) or "TooManyRequestsException", 429
     if protocol in ("query", "ec2"):
         return ("RequestLimitExceeded", 503) if protocol == "ec2" else ("Throttling", 400)
     return "ThrottlingException", 400

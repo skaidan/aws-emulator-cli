@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Bedrock, documented** (no new commands): docs/services.md says what the emulator (1.0.1031) answers to `bedrock`, `bedrock-runtime`, `bedrock-agent` and `bedrock-agent-runtime`, what you can test with it and what you can't. No model runs, so answers are canned: `Converse`, `ConverseStream`, `InvokeModel` (Claude, Nova, Llama), `InvokeModelWithResponseStream` and `CountTokens` return a fixed text with a real shape and usage; `toolConfig` gets a `toolUse` with placeholder arguments; guardrail word policies are applied; embeddings fail with `ModelErrorException`; `CreateAgent` is `AccessDeniedException`, `Retrieve` finds nothing. Throttling and outages come from the proxy: the page has the `awsemu proxy faults add` commands (use `ThrottlingException:429`, since `throttle` sends `TooManyRequestsException`). New runnable example `examples/bedrock` (Converse with a retry handler, tested with `aws_faults`), and `awsemu check` now has a note for `bedrock-runtime` (`check --json` `note`). botocore 1.44.15 and 1.44.18 use the same protocol (`rest-json`) for the four Bedrock services, which the emulator accepts.
+
+### Fixed
+
+- The proxy's `throttle` fault answered every rest-json service with `TooManyRequestsException`; it now uses the throttling error the service's botocore model defines (`ThrottlingException` for Bedrock and 161 other services, `TooManyRequestsException` for Lambda, S3 Vectors and the rest), so SDK retry code sees what AWS sends.
+
 ## 0.15.5 — 2026-12-03
 
 ### Added

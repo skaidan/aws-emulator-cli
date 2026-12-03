@@ -1260,4 +1260,5 @@ def test_check_says_what_doesnt_work_in_the_services_awsemu_only_lists(runner, c
         "rds": chk.NOTES["rds"],
         "elasticache": chk.NOTES["elasticache"],
     }
-    assert all("1.0.961" in n for n in chk.NOTES.values())
+    assert all("1.0.961" in n for k, n in chk.NOTES.items() if k != "bedrock-runtime")
+    assert "canned responses" in chk.NOTES["bedrock-runtime"] and "1.0.1031" in chk.NOTES["bedrock-runtime"]

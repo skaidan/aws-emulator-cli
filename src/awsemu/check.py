@@ -51,6 +51,8 @@ NOTES = {
     "a secret; the cluster needs EnableHttpEndpoint",
     "elasticache": f"emulator {NOTES_ON}: Redis clusters, replication groups and serverless caches run a real Redis, "
     f"but {_DATABASES}; memcached clusters are records only (nothing listens, the node's host name doesn't resolve)",
+    "bedrock-runtime": "emulator 1.0.1031: canned responses (no model runs): test request shapes and error handling, "
+    "not model output; embeddings are refused (ModelErrorException)",
 }
 
 

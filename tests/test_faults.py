@@ -85,6 +85,9 @@ def test_decide_rates_times_and_first_error_wins():
         ("x=throttle", "dynamodb", "json", "ThrottlingException", 400),
         ("x=throttle", "s3", "rest-xml", "SlowDown", 503),
         ("x=throttle", "lambda", "rest-json", "TooManyRequestsException", 429),
+        ("x=throttle", "bedrock", "rest-json", "ThrottlingException", 429),  # what its model defines
+        ("x=throttle", "s3vectors", "rest-json", "TooManyRequestsException", 429),
+        ("x=throttle", "execute-api", "rest-json", "TooManyRequestsException", 429),  # no such botocore model
         ("x=throttle", "sns", "query", "Throttling", 400),
         ("x=throttle", "ec2", "ec2", "RequestLimitExceeded", 503),
         ("x=500", "s3", "rest-xml", "InternalError", 500),
