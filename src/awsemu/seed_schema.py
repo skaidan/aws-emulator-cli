@@ -33,6 +33,9 @@ SECTIONS = (
     "schedules",
     "pipes",
     "alarms",
+    "sampling_rules",
+    "table_buckets",
+    "vector_buckets",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -75,6 +78,23 @@ FIELDS = {
         "actions",
         "description",
     },
+    "sampling_rules": {
+        "name",
+        "priority",
+        "fixed_rate",
+        "reservoir_size",
+        "service_name",
+        "service_type",
+        "host",
+        "http_method",
+        "url_path",
+        "resource_arn",
+    },
+    "table_buckets": {"name", "namespaces"},
+    "namespaces": {"name", "tables"},
+    "s3_tables": {"name", "format"},
+    "vector_buckets": {"name", "indexes"},
+    "vector_indexes": {"name", "dimension", "distance", "data_type"},
     "appconfig": {"name", "description", "environments", "profiles"},
     "profiles": {"name", "type", "content", "content_type"},
     "kms_keys": {"aliases", "description", "key_spec", "key_usage", "policy"},
@@ -101,6 +121,10 @@ ALARM_COMPARISONS = (
     "LessThanOrEqualToThreshold",
 )
 ALARM_ACTIONS = ("topic", "arn")
+TABLE_FORMATS = ("ICEBERG",)
+VECTOR_DISTANCES = ("cosine", "euclidean")
+VECTOR_DATA_TYPES = ("float32",)
+MAX_VECTOR_DIMENSION = 4096
 TAG_MUTABILITIES = ("MUTABLE", "IMMUTABLE")
 COMPRESSIONS = ("UNCOMPRESSED", "GZIP", "ZIP", "Snappy", "HADOOP_SNAPPY")
 STARTING_POSITIONS = ("TRIM_HORIZON", "LATEST")

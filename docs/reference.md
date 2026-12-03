@@ -1316,7 +1316,7 @@ awsemu overview [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp|cloudformation|ecr|ecs|glue|athena|rds|elasticache|acm|route53|cloudwatch]` | Only these services. Repeatable. |
+| `-s, --service [s3|sqs|dynamodb|sns|lambda|secretsmanager|kms|ses|appconfig|ssm|kinesis|firehose|events|scheduler|pipes|stepfunctions|logs|iam|apigateway|cognito-idp|cloudformation|ecr|ecs|glue|athena|rds|elasticache|acm|route53|cloudwatch|xray|s3tables|s3vectors]` | Only these services. Repeatable. |
 | `--all` | Also list services with nothing in them. |
 | `--json` | Machine-readable JSON output (format: docs/scripting.md). |
 
@@ -1745,7 +1745,7 @@ awsemu seed export [OPTIONS]
 | `-o, --output FILE` | Write to this file (default: stdout). |
 | `--objects-dir DIRECTORY` | Save binary or large S3 objects, and Lambda functions' code, here (referenced from the seed). |
 | `--no-secrets` | Leave out secrets and SecureString parameters. |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|glue_databases|certificates|hosted_zones|email_identities|appconfig|schedules|pipes|alarms]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|glue_databases|certificates|hosted_zones|email_identities|appconfig|schedules|pipes|alarms|sampling_rules|table_buckets|vector_buckets]` | Only these sections. Repeatable. |
 
 ### `awsemu seed import`
 
@@ -1770,7 +1770,7 @@ awsemu seed import [OPTIONS]
 | `--profile NAME` | The AWS profile to read with (required: the default credentials are never used).  [required] |
 | `--region REGION` | Region to read (default: the profile's). |
 | `-o, --output FILE` | Write to this file (default: stdout). |
-| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|glue_databases|certificates|hosted_zones|email_identities|appconfig|schedules|pipes|alarms]` | Only these sections. Repeatable. |
+| `-s, --section [buckets|queues|tables|topics|secrets|parameters|streams|functions|delivery_streams|state_machines|rules|apis|user_pools|kms_keys|repositories|glue_databases|certificates|hosted_zones|email_identities|appconfig|schedules|pipes|alarms|sampling_rules|table_buckets|vector_buckets]` | Only these sections. Repeatable. |
 | `--yes` | Don't ask before reading the account. |
 
 ### `awsemu seed validate`
@@ -2391,7 +2391,7 @@ awsemu watch [OPTIONS]
 
 | Option | Description |
 | --- | --- |
-| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: acm, appconfig, athena, cloudwatch, dynamodb, ecr, ecs, elasticache, events, firehose, glue, kinesis, kms, lambda, pipes, rds, route53, s3, schedules, secrets, ses, sfn, sns, sqs, ssm, stacks). |
+| `-s, --service NAME` | Only these services. Repeatable (default: all; resources: acm, appconfig, athena, cloudwatch, dynamodb, ecr, ecs, elasticache, events, firehose, glue, kinesis, kms, lambda, pipes, rds, route53, s3, s3tables, s3vectors, schedules, secrets, ses, sfn, sns, sqs, ssm, stacks, xray). |
 | `-i, --interval SECONDS` | Time between looks.  [default: 2; 0.5<=x<=3600] |
 | `--once` | Print the current state and exit. |
 | `--calls` | Show every API call instead (service, operation, result, latency), through the proxy. |

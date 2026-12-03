@@ -55,6 +55,9 @@ What each resource shows:
 | ACM | The certificate: status, type, names, validation records |
 | Route 53 | The hosted zone and its record sets |
 | CloudWatch alarms | The alarm (metric or composite): state, threshold, actions |
+| X-Ray | The group (`NAME`) or the sampling rule (`rule:NAME`): filter, priority, rate |
+| S3 Tables | The table bucket with its namespaces and tables |
+| S3 Vectors | The vector bucket with its indexes (dimension, distance metric) |
 | EventBridge | The bus and its rules |
 | EventBridge schedules | The schedule: expression, time zone, target (`GROUP/NAME`) |
 | EventBridge pipes | The pipe: source, target, filter and state |
@@ -80,7 +83,7 @@ Watching dynamodb, sqs every 2s. Ctrl+C to stop.
 ```
 
 - `+` created, `-` deleted, `~` changed. Buckets show their object count (up to 1000), queues their visible messages and tables their items (up to 10,000).
-- It watches S3, SQS, DynamoDB, SNS, Lambda, Secrets Manager, KMS, SES, AppConfig, SSM, Kinesis, Firehose, EventBridge (rules, schedules and pipes), Step Functions, CloudFormation stacks, ECR repositories, ECS clusters, Glue databases, Athena workgroups, ACM certificates, Route 53 zones and CloudWatch alarms. Choose which with `-s`, the interval with `-i` (default 2 s), and just the initial snapshot with `--once`.
+- It watches S3, SQS, DynamoDB, SNS, Lambda, Secrets Manager, KMS, SES, AppConfig, SSM, Kinesis, Firehose, EventBridge (rules, schedules and pipes), Step Functions, CloudFormation stacks, ECR repositories, ECS clusters, Glue databases, Athena workgroups, ACM certificates, Route 53 zones, CloudWatch alarms, X-Ray, S3 table buckets and S3 vector buckets. Choose which with `-s`, the interval with `-i` (default 2 s), and just the initial snapshot with `--once`.
 - If a service fails during one look, its last state is kept: a one-off failure doesn't show up as "everything deleted".
 
 **Why it polls instead of showing the calls:** the emulator doesn't log the requests it receives. We checked in CI: even with `RUST_LOG=debug`, its log only shows startup, shutdown and the TLS handshake. So `watch` compares the state every few seconds: you see the effect of the calls, not the calls.

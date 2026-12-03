@@ -429,6 +429,30 @@ def test_identify_names_the_certificate_zone_or_alarm(service, operation, params
     assert identify(service, operation, **params) == expected
 
 
+@pytest.mark.parametrize(
+    "service, operation, params, expected",
+    [
+        (
+            "s3tables",
+            "create_namespace",
+            {"tableBucketARN": "arn:aws:s3tables:us-east-1:000000000000:bucket/lake", "namespace": ["sales"]},
+            ("s3tables", "CreateNamespace", "lake", "rest-json"),
+        ),
+        # S3 Vectors and a new table bucket's name travel in the body, which rest-json calls don't read
+        ("s3tables", "create_table_bucket", {"name": "lake"}, ("s3tables", "CreateTableBucket", "", "rest-json")),
+        (
+            "s3vectors",
+            "get_index",
+            {"vectorBucketName": "embeddings", "indexName": "docs"},
+            ("s3vectors", "GetIndex", "", "rest-json"),
+        ),
+        ("xray", "get_groups", {}, ("xray", "GetGroups", "", "rest-json")),
+    ],
+)
+def test_identify_names_the_table_bucket_where_the_url_has_it(service, operation, params, expected):
+    assert identify(service, operation, **params) == expected
+
+
 def test_identify_cbor_by_path_or_header():
     i = ac.identify("POST", "/service/CloudWatch/operation/ListMetrics", auth("monitoring"), b"")
     assert (i.protocol, i.operation) == ("smithy-rpc-v2-cbor", "ListMetrics")

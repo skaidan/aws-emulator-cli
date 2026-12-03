@@ -33,6 +33,12 @@ how you get the same starting data after every start or reset::
       - {name: shop.example.com, records: [{name: www.shop.example.com, type: A, values: [10.0.0.1]}]}
     alarms:
       - {name: slow, namespace: Shop, metric: Latency, threshold: 500, comparison: GreaterThanThreshold}
+    sampling_rules:
+      - {name: checkout, priority: 100, fixed_rate: 0.5, reservoir_size: 1}   # matchers default to '*'
+    table_buckets:
+      - {name: lake, namespaces: [{name: sales, tables: [{name: orders}]}]}   # Iceberg tables, never data
+    vector_buckets:
+      - {name: embeddings, indexes: [{name: docs, dimension: 384, distance: cosine}]}   # never vectors
     email_identities:
       - {name: noreply@example.com}   # or a domain: example.com
     appconfig:

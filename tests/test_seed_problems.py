@@ -34,7 +34,7 @@ ERRORS = [
         [
             "seed.yaml:1  version: unsupported version 2 (this awsemu reads version 1)",
             "seed.yaml:2  zzz: unknown field (allowed: alarms, apis, appconfig, buckets, certificates, delivery_streams, email_identities, functions, glue_databases, hosted_zones, kms_keys, parameters, pipes, queues, repositories, rules, "
-            "schedules, secrets, state_machines, streams, tables, topics, user_pools, version)",
+            "sampling_rules, schedules, secrets, state_machines, streams, table_buckets, tables, topics, user_pools, vector_buckets, version)",
         ],
     ),
     (

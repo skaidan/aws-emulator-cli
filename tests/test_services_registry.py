@@ -80,6 +80,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "acm",
         "route53",
         "cloudwatch",
+        "xray",
+        "s3tables",
+        "s3vectors",
     ]  # also the keys of `overview --json`
     assert list(DETAILS) == [
         *common,
@@ -97,6 +100,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "acm",
         "route53",
         "cloudwatch",
+        "xray",
+        "s3tables",
+        "s3vectors",
     ]
     assert list(COLLECTORS) == [
         "s3",
@@ -125,6 +131,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "acm",
         "route53",
         "cloudwatch",
+        "xray",
+        "s3tables",
+        "s3vectors",
     ]
     assert set(HANDLERS) == {
         *common[:-1],
@@ -143,6 +152,9 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "acm",
         "route53",
         "cloudwatch",
+        "xray",
+        "s3tables",
+        "s3vectors",
     }
     assert set(_listers()) == {
         "s3path",
@@ -174,6 +186,10 @@ def test_the_commands_see_what_they_saw_before_the_registry():
         "certificate",
         "hosted-zone",
         "alarm",
+        "xray-group",
+        "sampling-rule",
+        "table-bucket",
+        "vector-bucket",
     }
 
 

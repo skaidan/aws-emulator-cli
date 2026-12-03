@@ -172,6 +172,24 @@ alarms:                           # CloudWatch metric alarms
     actions: [{topic: order-events}]   # optional: SNS topics of this seed, or {arn: ...}
     description: Checkout is slow      # optional
 
+sampling_rules:                   # X-Ray
+  - name: checkout
+    priority: 100                 # 1-9999, one rule per priority
+    fixed_rate: 0.5               # 0-1
+    reservoir_size: 1             # per second, default 0
+    service_name: shop            # also host, http_method, url_path, resource_arn, service_type: all '*' by default
+
+table_buckets:                    # S3 Tables: Iceberg tables, never data
+  - name: shop-lake
+    namespaces:
+      - name: sales
+        tables: [{name: orders}, {name: refunds}]   # format: ICEBERG, the only one
+
+vector_buckets:                   # S3 Vectors: indexes, never vectors
+  - name: shop-embeddings
+    indexes:
+      - {name: docs, dimension: 384, distance: cosine}   # distance: cosine (default) or euclidean; data_type: float32
+
 email_identities:
   - {name: noreply@example.com}   # an email address (has an @) ...
   - {name: example.com}           # ... or a domain (has a dot)
@@ -239,6 +257,12 @@ pipes:
 
 `alarms` match by name and are metric alarms on one metric. A missing alarm is created and reports `created`; an existing one is compared field by field (namespace, metric, dimensions, statistic, period, evaluation periods, threshold, comparison, description and actions) and replaced with `PutMetricAlarm` when anything differs (`updated`), otherwise `unchanged`. `actions` are `{topic: NAME}` (an SNS topic, warned about when it isn't in the file) or `{arn: ...}`, and run when the alarm goes to `ALARM`. Nothing is deleted. Composite alarms, metric math and percentile alarms are not part of a seed: `seed export` and `seed import` leave them out with a note, and `seed import` keeps only actions to topics it imported too. See [CloudWatch alarms](services.md#cloudwatch-alarms).
 
+`sampling_rules` match by name. A missing rule is created (`created`); an existing one is compared on priority, rate, reservoir and the six matchers (`*` when the seed leaves one out) and updated in place when anything differs (`updated`), otherwise `unchanged`. Nothing is deleted, and the `Default` rule is only touched when the seed names it. Groups aren't a seed section: they're listed by `overview` and `describe`. `seed export` and `seed import` write the rules (not `Default`, and not rules with attributes, noted). See [X-Ray](services.md#x-ray).
+
+`table_buckets` match by name, then namespace and table names inside them: what's missing is created (`created`), what exists is `unchanged`, nothing changes or is deleted, and a failed bucket or namespace skips what is inside it. Tables are Iceberg tables without columns or data. `seed export` and `seed import` write the names only. See [S3 Tables](services.md#s3-tables).
+
+`vector_buckets` match by name, then index name. Missing buckets and indexes are created; an existing index with the same `dimension`, `distance` and `data_type` is `unchanged`, and one that differs is `failed` ("an index can't be changed"): the dimension and the metric are fixed when it is made. Nothing is deleted, and vectors are never copied. `seed export` and `seed import` write buckets and index settings. See [S3 Vectors](services.md#s3-vectors).
+
 `email_identities` match by name: a missing one is created (`verify_email_identity` or `verify_domain_identity`, so the SES v2 API sees it too) and reports `created`, an existing one `unchanged`; nothing is deleted. The emulator verifies identities created this way a few seconds later, without an email or DNS, so mail can be sent from them (and to them: the emulator checks recipients too, except `*@simulator.amazonses.com`). `seed export` (and `snapshot save`) and `seed import` write the names; the status isn't part of a seed.
 
 `appconfig` entries match by application name, then environment and profile names; profiles are always hosted. For each profile awsemu creates what's missing, adds a hosted version only when the content or content type differs from the latest one (JSON is compared as data, and the timestamps the service adds to feature flags are ignored), and makes sure every environment listed has that latest version deployed. It reports `created`, `updated` (`version 2, deployed to dev, prod`) or `unchanged` per profile (`APP/PROFILE`), or per application when it has no profiles. The emulator serves a configuration only after a deployment, and the predefined `AppConfig.AllAtOnce` strategy bakes for ten minutes, during which the environment takes no other deployment; so awsemu creates its own strategy, `awsemu-all-at-once` (no duration, no bake time), and waits up to 30 s for each deployment. A profile without `content` keeps its latest version (and deploys it where it isn't). Nothing is deleted, and an environment that's busy with a deployment of yours makes the profile fail. Read the result with `awsemu appconfig get APP ENV PROFILE`.
@@ -275,6 +299,11 @@ Every section is optional. Paths (`from`, `items_from`, `code`, `definition`) ar
 | `hosted_zones` | `name`, `private`, `vpc`, `records` | `name`; `vpc` when `private` |
 | `hosted_zones[].records` | `name`, `type` (`A`, `AAAA`, `CAA`, `CNAME`, `MX`, `NAPTR`, `NS`, `PTR`, `SPF`, `SRV`, `TXT`), `ttl`, `values` | `name`, `type`, `values` |
 | `alarms` | `name`, `namespace`, `metric`, `dimensions`, `statistic`, `period`, `evaluation_periods`, `threshold`, `comparison`, `actions` (`topic` or `arn`), `description` | `name`, `namespace`, `metric`, `threshold`, `comparison` |
+| `sampling_rules` | `name`, `priority` (1-9999), `fixed_rate` (0-1), `reservoir_size`, `service_name`, `service_type`, `host`, `http_method`, `url_path`, `resource_arn` | `name`, `priority`, `fixed_rate` |
+| `table_buckets` | `name` (3-63: lowercase, digits, hyphens), `namespaces` | `name` |
+| `table_buckets[].namespaces` | `name` (lowercase, digits, underscores), `tables` (`name`, `format`: `ICEBERG`) | `name` |
+| `vector_buckets` | `name` (3-63: lowercase, digits, hyphens), `indexes` | `name` |
+| `vector_buckets[].indexes` | `name` (3-63: lowercase, digits, hyphens, dots), `dimension` (1-4096), `distance` (`cosine`, `euclidean`), `data_type` (`float32`) | `name`, `dimension` |
 | `email_identities` | `name` (an email address or a domain) | `name` |
 | `appconfig` | `name`, `description`, `environments`, `profiles` | `name` |
 | `appconfig[].profiles` | `name`, `type` (`AWS.Freeform`, `AWS.AppConfig.FeatureFlags`), `content` (mapping or text), `content_type` | `name` |
@@ -346,7 +375,7 @@ parameter  /app/host      updated
 
 If a resource fails, `apply` carries on with the rest, marks it as `failed` with the reason and exits with code 1.
 
-The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, ECR repositories, Glue databases and tables, ACM certificates, Route 53 zones, SES identities, AppConfig, functions, delivery streams, state machines, topics, rules, schedules, pipes and CloudWatch alarms, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
+The order is: buckets, queues, tables, streams, secrets, parameters, KMS keys, ECR repositories, Glue databases and tables, ACM certificates, Route 53 zones, SES identities, AppConfig, functions, delivery streams, state machines, topics, rules, schedules, pipes, CloudWatch alarms, X-Ray sampling rules, S3 table buckets and S3 vector buckets, so everything a function, a subscription, a rule, a schedule or a pipe points at exists first.
 
 ## Export
 
@@ -398,6 +427,9 @@ awsemu seed apply seed.yaml
 | `certificates` | requested certificates by domain, with their alternative names (`ListCertificates`: read-only) | imported certificates (private keys are never copied; noted) |
 | `hosted_zones` | zones with their records (`ListHostedZones`, `ListResourceRecordSets`: read-only; a private zone with its VPC from the emulator, not from a real account) | apex NS and SOA, alias records (noted); private zones of a real account (noted) |
 | `alarms` | metric alarms, actions as `topic` when the topic was imported too | composite, metric math and percentile alarms (noted); actions to other targets (noted) |
+| `sampling_rules` | the rules (`GetSamplingRules`: read-only) | the `Default` rule; rules with attributes (noted); groups and traces |
+| `table_buckets` | bucket, namespace and table names (`ListTableBuckets`, `ListNamespaces`, `ListTables`: read-only; the customer buckets) | table data and schemas; AWS-managed buckets |
+| `vector_buckets` | bucket names and each index's dimension, distance and data type (`ListVectorBuckets`, `ListIndexes`, `GetIndex`: read-only) | the vectors |
 | `email_identities` | the names (read-only: `ListIdentities`, `GetIdentityVerificationAttributes`) | nothing: locally they verify themselves |
 | `appconfig` | applications, environments and hosted profiles, **with their content** (the latest version; feature flags without timestamps) | profiles whose configuration isn't hosted (S3, SSM, noted); older versions, deployments |
 | `delivery_streams` | S3 destinations (bucket, prefix, buffering, compression, Kinesis source) whose bucket and source were imported too | the others (noted); roles |

@@ -111,6 +111,10 @@ STAR_ONLY = {
     "route53:CreateHostedZone",
     "route53:ListHostedZones",
     "cloudwatch:DescribeAlarms",
+    "s3tables:CreateTableBucket",
+    "s3tables:ListTableBuckets",
+    "s3vectors:CreateVectorBucket",
+    "s3vectors:ListVectorBuckets",
     "cloudwatch:PutMetricData",
     "cloudwatch:GetMetricData",
     "cloudwatch:ListMetrics",
@@ -186,6 +190,13 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "acm": f"arn:aws:acm:{r}:{a}:certificate/{resource}",
         "route53": f"arn:aws:route53:::hostedzone/{resource}",
         "cloudwatch": f"arn:aws:cloudwatch:{r}:{a}:alarm:{resource}",
+        "xray": (
+            f"arn:aws:xray:{r}:{a}:sampling-rule/{resource}"
+            if "SamplingRule" in name
+            else f"arn:aws:xray:{r}:{a}:group/{resource}/*"
+        ),
+        "s3tables": f"arn:aws:s3tables:{r}:{a}:bucket/{resource}",
+        "s3vectors": f"arn:aws:s3vectors:{r}:{a}:bucket/{resource}",
         "athena": f"arn:aws:athena:{r}:{a}:workgroup/{resource}",
         "kms": f"arn:aws:kms:{r}:{a}:key/{resource}",
         "appconfig": f"arn:aws:appconfig:{r}:{a}:application/{resource}",

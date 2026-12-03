@@ -75,6 +75,7 @@ RESOURCE_KEYS = (
     "resourceArn",
     "Arn",
     "Id",
+    "tableBucketARN",
     "name",
 )
 REST_XML = {"s3", "s3control", "route53", "cloudfront"}
