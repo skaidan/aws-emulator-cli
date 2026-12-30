@@ -135,6 +135,12 @@ ORDER = (
     "wafv2",
     "route53resolver",
     "servicediscovery",
+    "codebuild",
+    "codepipeline",
+    "codedeploy",
+    "codecommit",
+    "codeartifact",
+    "codeconnections",
 )
 
 _REGISTRY: dict[str, Service] | None = None
