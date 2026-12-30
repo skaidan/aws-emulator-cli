@@ -1,4 +1,4 @@
-"""Amazon Aurora DSQL (v0.18).
+"""AWS Aurora DSQL (v0.18).
 
 Clusters. Score 78.7%.
 """
@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
@@ -44,6 +45,45 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no Aurora DSQL cluster in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """Aurora DSQL clusters by name: created once, never changed or deleted."""
+    c = clients.client("dsql", port)
+    for entry in seed.section("aurora_dsql_clusters"):
+        name = entry["name"]
+        try:
+            existing = next((cl for cl in _clusters(c) if cl.get("clusterName") == name), None)
+            if existing:
+                report.add("aurora dsql cluster", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"clusterName": name}
+            if entry.get("replica_count") is not None:
+                args["replicaCount"] = entry["replica_count"]
+            c.create_cluster(**args)
+            report.add("aurora dsql cluster", name, "created")
+        except Exception as exc:
+            report.add("aurora dsql cluster", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``aurora_dsql_clusters`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for cl in _clusters(c):
+        entry: dict[str, Any] = {"name": cl.get("clusterName", "")}
+        if cl.get("replicaCount") is not None:
+            entry["replica_count"] = cl["replicaCount"]
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("dsql", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Aurora DSQL clusters are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="dsql",
     alias="aurora-dsql",
@@ -53,11 +93,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("cluster", names),
     completions={"cluster": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="aurora_dsql_clusters",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

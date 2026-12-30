@@ -36,11 +36,6 @@ SECTIONS = (
     "sampling_rules",
     "table_buckets",
     "vector_buckets",
-    "appsync_apis",
-    "opensearch_domains",
-    "msk_clusters",
-    "iot_things",
-    "trails",
     "codecommit_repositories",
     "eks_clusters",
     "redshift_clusters",
@@ -49,6 +44,11 @@ SECTIONS = (
     "keyspaces_keyspaces",
     "neptune_graphs",
     "memorydb_clusters",
+    "amazon_mq_brokers",
+    "aurora_dsql_clusters",
+    "iam_access_analyzers",
+    "ecr_public_repositories",
+    "signer_signing_profiles",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -128,6 +128,11 @@ FIELDS = {
     "keyspaces_keyspaces": {"name"},
     "neptune_graphs": {"name", "instance_type", "replication_factor"},
     "memorydb_clusters": {"name", "node_type", "num_nodes", "acl_name", "subnet_group_name"},
+    "amazon_mq_brokers": {"name", "broker_type", "deployment_mode", "publicly_accessible", "engine_version", "host_instance_type", "users"},
+    "aurora_dsql_clusters": {"name", "replica_count"},
+    "iam_access_analyzers": {"name", "type"},
+    "ecr_public_repositories": {"name", "image_tag_mutability", "image_scanning_configuration"},
+    "signer_signing_profiles": {"name", "platform", "signature_validity_period"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

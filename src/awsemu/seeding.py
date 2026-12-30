@@ -58,6 +58,11 @@ APPLY_ORDER = (
     "keyspaces_keyspaces",
     "neptune_graphs",
     "memorydb_clusters",
+    "amazon_mq_brokers",
+    "aurora_dsql_clusters",
+    "iam_access_analyzers",
+    "ecr_public_repositories",
+    "signer_signing_profiles",
 )
 
 

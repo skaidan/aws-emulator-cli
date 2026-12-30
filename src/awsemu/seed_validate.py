@@ -956,4 +956,37 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         if "num_nodes" in t and not isinstance(t["num_nodes"], int):
             v.add(path + ("num_nodes",), "must be an integer")
 
+    # amazon_mq_brokers
+    for path, t in items("amazon_mq_brokers"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["amazon_mq_brokers"], path)
+        if "engine_version" in t and not isinstance(t["engine_version"], str):
+            v.add(path + ("engine_version",), "must be an engine version string")
+        if "host_instance_type" in t and not isinstance(t["host_instance_type"], str):
+            v.add(path + ("host_instance_type",), "must be a host instance type")
+
+    # aurora_dsql_clusters
+    for path, t in items("aurora_dsql_clusters"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["aurora_dsql_clusters"], path)
+        if "replica_count" in t and not isinstance(t["replica_count"], int):
+            v.add(path + ("replica_count",), "must be an integer")
+
+    # iam_access_analyzers
+    for path, t in items("iam_access_analyzers"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["iam_access_analyzers"], path)
+        if "type" in t and t["type"] not in ("ACCOUNT", "ORGANIZATION"):
+            v.add(path + ("type",), "must be ACCOUNT or ORGANIZATION")
+
+    # ecr_public_repositories
+    for path, t in items("ecr_public_repositories"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["ecr_public_repositories"], path)
+
+    # signer_signing_profiles
+    for path, t in items("signer_signing_profiles"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["signer_signing_profiles"], path)
+
     return v.problems
