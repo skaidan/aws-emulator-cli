@@ -1,4 +1,4 @@
-"""AWS IAM Identity Center / SSO Admin (v0.17).
+"""AWS IAM Identity Center (v0.17).
 
 Permission sets and instances. Score: SSO admin 92.1%, Identity Store 100%.
 """
@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages

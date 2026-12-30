@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
@@ -44,6 +45,49 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no Private CA in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """Private CA certificate authorities by ARN: created once, never changed or deleted."""
+    c = clients.client("acm-pca", port)
+    for entry in seed.section("private_ca_certificate_authorities"):
+        name = entry["name"]
+        try:
+            existing = next((ca for ca in _certificate_authorities(c) if ca.get("Arn") == name), None)
+            if existing:
+                report.add("private ca certificate authority", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"CertificateAuthorityType": entry.get("type", "ROOT")}
+            if entry.get("certificate_authority_configuration"):
+                args["CertificateAuthorityConfiguration"] = entry["certificate_authority_configuration"]
+            if entry.get("tags"):
+                args["Tags"] = entry["tags"]
+            c.create_certificate_authority(**args)
+            report.add("private ca certificate authority", name, "created")
+        except Exception as exc:
+            report.add("private ca certificate authority", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``private_ca_certificate_authorities`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for ca in _certificate_authorities(c):
+        entry: dict[str, Any] = {"name": ca.get("Arn", "")}
+        if ca.get("Type"):
+            entry["type"] = ca["Type"]
+        if ca.get("Status"):
+            entry["status"] = ca["Status"]
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("acm-pca", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Private CA certificate authorities are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="acm-pca",
     alias="private-ca",
@@ -53,11 +97,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("certificate-authority", names),
     completions={"certificate-authority": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="private_ca_certificate_authorities",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

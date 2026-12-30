@@ -106,6 +106,9 @@ APPLY_ORDER = (
     "codeconnections_connections",
     "verifiedpermissions_policy_stores",
     "verifiedpermissions_policies",
+    "acm_pca_certificate_authorities",
+    "sso_admin_instances",
+    "directory_service_directories",
 )
 
 

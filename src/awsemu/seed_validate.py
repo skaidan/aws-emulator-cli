@@ -1222,4 +1222,23 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["verifiedpermissions_policies"], path)
 
+    # acm_pca_certificate_authorities
+    for path, t in items("acm_pca_certificate_authorities"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["acm_pca_certificate_authorities"], path)
+        if "type" in t and t["type"] not in ("ROOT", "SUBORDINATE"):
+            v.add(path + ("type",), "must be ROOT or SUBORDINATE")
+
+    # sso_admin_instances
+    for path, t in items("sso_admin_instances"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["sso_admin_instances"], path)
+
+    # directory_service_directories
+    for path, t in items("directory_service_directories"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["directory_service_directories"], path)
+        if "size" in t and t["size"] not in ("Small", "Large"):
+            v.add(path + ("size",), "must be Small or Large")
+
     return v.problems

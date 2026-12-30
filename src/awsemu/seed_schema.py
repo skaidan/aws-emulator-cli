@@ -92,6 +92,9 @@ SECTIONS = (
     "codeconnections_connections",
     "verifiedpermissions_policy_stores",
     "verifiedpermissions_policies",
+    "acm_pca_certificate_authorities",
+    "sso_admin_instances",
+    "directory_service_directories",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -191,6 +194,10 @@ FIELDS = {
     "codeconnections_connections": {"name", "provider_type", "host_arn", "tags"},
     "verifiedpermissions_policy_stores": {"name", "description"},
     "verifiedpermissions_policies": {"name", "policy_store_id", "definition", "type"},
+    "acm_pca_certificate_authorities": {"name", "type", "certificate_authority_configuration", "tags"},
+    "sso_admin_instances": {"name"},
+    "directory_service_directories": {"name", "short_name", "password", "description", "size", "vpc_settings", "tags"},
+}
     "ec2_vpcs": {"vpc_id", "cidr_block", "instance_tenancy", "enable_dns_support", "enable_dns_hostnames", "tags"},
     "ec2_subnets": {"subnet_id", "vpc_id", "cidr_block", "availability_zone", "availability_zone_id", "map_public_ip_on_launch", "tags"},
     "ec2_security_groups": {"group_id", "description", "vpc_id", "tags"},
