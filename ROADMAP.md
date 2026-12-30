@@ -297,7 +297,7 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 - ✅ **Cloud Control API** (94.1%): `awsemu cloudcontrol ls` — generic resource listing without per-service code.
 - ✅ **Resource Groups Tagging API** (85.2%) / **Resource Groups** (100%): `awsemu tags ls` / `awsemu tags get ARN` — every resource with a tag across services.
 - ✅ **STS** (90.9%): `awsemu sts whoami` / `awsemu sts assume ROLE` — caller identity and role assumption.
-- ✅ **CloudTrail** (95.0%): `awsemu cloudtrail ls` / `awsemu cloudtrail trail NAME` — management events.
+- ✅ **CloudTrail** (95.0%): `awsemu cloudtrail ls` / `cloudtrail trail NAME` — management events. Seed section `trails` (apply/export).
 - ✅ **EC2 networking** (EC2 70.9%): `awsemu ec2 ls` — VPCs, subnets, security groups.
 - ✅ **Elastic Load Balancing v2** (90.7%): `awsemu elbv2 ls` — load balancers and target groups.
 - ✅ **Auto Scaling** (88.3%): `awsemu autoscaling ls` — Auto Scaling groups.
@@ -311,7 +311,7 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 - ✅ **CodeBuild** (95.3%): `awsemu codebuild ls` — projects.
 - ✅ **CodePipeline** (95.1%): `awsemu codepipeline ls` — pipelines.
 - ✅ **CodeDeploy** (96.9%): `awsemu codedeploy ls` — applications.
-- ✅ **CodeCommit** (85.9%): `awsemu codecommit ls` — repositories.
+- ✅ **CodeCommit** (85.9%): `awsemu codecommit ls` — repositories. Seed section `codecommit_repositories` (apply/export).
 - ✅ **CodeArtifact** (86.0%): `awsemu codeartifact ls` — domains.
 - ✅ **CodeConnections** (98.2%): `awsemu code-connections ls` — connections.
 - ✅ **Verified Permissions** (100%): `awsemu avp ls` / `awsemu avp check` — Cedar policy stores.
@@ -344,7 +344,7 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 
 ### In progress / remaining
 
-- ⬜ **Seed sections** for all v0.17 services (apply/export/import not yet implemented)
+- ⬜ **Seed sections** for remaining v0.17 services (apply/export/import not yet implemented): EC2, ELBv2, Auto Scaling, EKS, Batch, Elastic Beanstalk, CloudFront, WAFv2, Route 53 Resolver, Cloud Map, CodeBuild, CodePipeline, CodeDeploy, CodeArtifact, CodeConnections, Verified Permissions, IAM Identity Center, Private CA, Directory Service, Redshift, EMR, Managed Flink, MWAA, Kinesis Video, Keyspaces, DocumentDB Elastic, Neptune Analytics, MemoryDB, Amazon MQ, SageMaker, EFS, EBS, Backup, DLM, Config, GuardDuty, Security Hub, CloudWatch Synthetics, RUM, Budgets, Detective.
 - ⬜ **Real-emulator tests** in CI for each v0.17 service command
 - ⬜ **Docs sections** in docs/services.md per service with scores and limitations
 - ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.17 service
