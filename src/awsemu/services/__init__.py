@@ -97,6 +97,7 @@ ORDER = (
     "logs",
     "iam",
     "apigateway",
+    "appsync",
     "cognito",
     "cloudformation",
     "ecr",
