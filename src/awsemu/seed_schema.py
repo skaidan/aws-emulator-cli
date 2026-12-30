@@ -83,6 +83,10 @@ SECTIONS = (
     "servicediscovery_namespaces",
     "servicediscovery_services",
     "servicediscovery_instances",
+    "codebuild_projects",
+    "codepipeline_pipelines",
+    "codedeploy_applications",
+    "codedeploy_deployment_groups",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -173,6 +177,10 @@ FIELDS = {
     "imagebuilder_pipelines": {"name", "image_recipe_arn", "infrastructure_configuration_arn", "distribution_configuration_arn", "tests", "schedule", "status", "description", "tags"},
     "lightsail_instances": {"name", "blueprint_id", "bundle_id", "availability_zone", "user_data", "key_pair_name", "tags"},
     "amplify_apps": {"name", "repository", "oauth_token", "access_token", "description", "environment_variables", "enable_auto_branch_creation", "build_spec", "tags"},
+    "codebuild_projects": {"name", "source", "artifacts", "cache", "environment", "service_role", "timeout_in_minutes", "queued_timeout_in_minutes", "encryption_key", "tags"},
+    "codepipeline_pipelines": {"name", "role_arn", "artifact_store", "stages", "version"},
+    "codedeploy_applications": {"name"},
+    "codedeploy_deployment_groups": {"application_name", "deployment_group_name", "deployment_config_name", "ec2_tag_filters", "on_premises_instance_tag_filters", "auto_scaling_groups", "service_role_arn"},
     "serverless_application_repository_applications": {"name", "description", "home_page_url", "labels", "readme_body", "readme_url", "semantic_version", "source_code_url", "spdx_license_id", "template_url"},
     "swf_domains": {"name", "workflow_execution_retention_period_in_days", "description", "arn"},
     "location_service_place_indexes": {"name", "data_source", "pricing_plan", "description", "tags", "index_arn"},

@@ -1177,4 +1177,24 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["servicediscovery_instances"], path)
 
+    # codebuild_projects
+    for path, t in items("codebuild_projects"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["codebuild_projects"], path)
+
+    # codepipeline_pipelines
+    for path, t in items("codepipeline_pipelines"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["codepipeline_pipelines"], path)
+
+    # codedeploy_applications
+    for path, t in items("codedeploy_applications"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["codedeploy_applications"], path)
+
+    # codedeploy_deployment_groups
+    for path, t in items("codedeploy_deployment_groups"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["codedeploy_deployment_groups"], path)
+
     return v.problems

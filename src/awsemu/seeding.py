@@ -97,6 +97,10 @@ APPLY_ORDER = (
     "servicediscovery_namespaces",
     "servicediscovery_services",
     "servicediscovery_instances",
+    "codebuild_projects",
+    "codepipeline_pipelines",
+    "codedeploy_applications",
+    "codedeploy_deployment_groups",
 )
 
 

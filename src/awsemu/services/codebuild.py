@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
@@ -41,6 +42,59 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no CodeBuild project in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """CodeBuild projects by name: created once, never changed or deleted."""
+    c = clients.client("codebuild", port)
+    for entry in seed.section("codebuild_projects"):
+        name = entry["name"]
+        try:
+            existing = next((p for p in _projects(c) if p == name), None)
+            if existing:
+                report.add("codebuild project", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"name": name}
+            if entry.get("source"):
+                args["Source"] = entry["source"]
+            if entry.get("artifacts"):
+                args["Artifacts"] = entry["artifacts"]
+            if entry.get("cache"):
+                args["Cache"] = entry["cache"]
+            if entry.get("environment"):
+                args["Environment"] = entry["environment"]
+            if entry.get("service_role"):
+                args["ServiceRole"] = entry["service_role"]
+            if entry.get("timeout_in_minutes") is not None:
+                args["TimeoutInMinutes"] = entry["timeout_in_minutes"]
+            if entry.get("queued_timeout_in_minutes") is not None:
+                args["QueuedTimeoutInMinutes"] = entry["queued_timeout_in_minutes"]
+            if entry.get("encryption_key"):
+                args["EncryptionKey"] = entry["encryption_key"]
+            if entry.get("tags"):
+                args["Tags"] = entry["tags"]
+            c.create_project(**args)
+            report.add("codebuild project", name, "created")
+        except Exception as exc:
+            report.add("codebuild project", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``codebuild_projects`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for p in _projects(c):
+        entry: dict[str, Any] = {"name": p}
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("codebuild", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """CodeBuild projects are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="codebuild",
     label="CodeBuild projects",
@@ -49,11 +103,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("project", names),
     completions={"project": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="codebuild_projects",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )
