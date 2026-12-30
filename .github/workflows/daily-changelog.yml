@@ -1,77 +1,54 @@
-name: Daily Changelog & Agentic Analysis
+name: Daily Changelog
 
 on:
   schedule:
-    # Run every day at 09:00 UTC (you can adjust the time)
-    - cron: '0 9 * * *'
-  
-  # Allow manual trigger from GitHub UI
+    - cron: '0 9 * * *'  # 09:00 UTC daily
   workflow_dispatch:
-    inputs:
-      run_analyzer:
-        description: 'Run agentic analyzer'
-        required: false
-        default: 'true'
 
 permissions:
   contents: read
   issues: write
+  pull-requests: read
 
 jobs:
   changelog:
-    name: Analyze Daily Changes
+    name: Detect daily changes
     runs-on: ubuntu-latest
     outputs:
-      issue_created: ${{ steps.changelog.outputs.issue_created }}
-      changelog_summary: ${{ steps.changelog.outputs.summary }}
-    
+      changelog_data: ${{ steps.analyze.outputs.summary }}
+      issue_created: ${{ steps.analyze.outputs.issue_created }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0  # Full history for accurate git log
-      
+
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      
-      - name: Run changelog analyzer
-        id: changelog
+          python-version: '3.x'
+
+      - name: Run daily changelog analyzer
+        id: analyze
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python scripts/daily_changelog.py
-        
-      - name: Report status
-        if: always()
-        run: |
-          echo "✅ Daily changelog review completed"
-  
+
   agentic-analysis:
-    name: Agentic Roadmap Analysis
+    name: Agentic roadmap analysis
     needs: changelog
     runs-on: ubuntu-latest
-    if: always() && needs.changelog.outputs.issue_created == 'true'
-    
+    if: needs.changelog.outputs.issue_created == 'true'
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      
+
       - name: Set up Python
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
-      
-      - name: Run agentic analyzer
+          python-version: '3.x'
+
+      - name: Run agentic roadmap analyzer
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          python scripts/agentic_roadmap_analyzer.py
-      
-      - name: Notify analysis complete
-        if: success()
-        run: |
-          echo "✅ Agentic analysis completed"
-          echo "📋 Roadmap updated with new tasks"
-
+          echo '${{ needs.changelog.outputs.changelog_data }}' | python scripts/agentic_roadmap_analyzer.py
