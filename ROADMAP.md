@@ -361,38 +361,38 @@ Goal: services that a review of all 438 service models in the emulator (and the 
 
 ### Done (commands, registry, overview/describe, watch, completion)
 
-- ✅ **Application Auto Scaling** (98.6%): `awsemu application-auto-scaling ls` — scalable targets registered in the service registry.
-- ✅ **Transfer Family** (81.4%): `awsemu transfer-family ls` — SFTP servers registered.
-- ✅ **Aurora DSQL** (78.7%) and **DAX** (92.6%): `awsemu aurora-dsql ls` / `awsemu dax ls` — clusters registered.
-- ✅ **IAM Access Analyzer** (85.7%): `awsemu iam-access-analyzer ls` — analyzers registered.
+- ✅ **Application Auto Scaling** (98.6%): `awsemu application-auto-scaling ls` — scalable targets registered in the service registry. Seed section `application_auto_scaling_scalable_targets` (apply/export).
+- ✅ **Transfer Family** (81.4%): `awsemu transfer-family ls` — SFTP servers registered. Seed section `transfer_family_servers` (apply/export).
+- ✅ **Aurora DSQL** (78.7%) and **DAX** (92.6%): `awsemu aurora-dsql ls` / `awsemu dax ls` — clusters registered. Seed sections `aurora_dsql_clusters` (apply/export) and `dax_clusters` (apply/export).
+- ✅ **IAM Access Analyzer** (85.7%): `awsemu iam-access-analyzer ls` — analyzers registered. Seed section `iam_access_analyzers` (apply/export).
 - ✅ **Price List API** (92.7%): `awsemu price-list-api ls` — registered (no listable control-plane resources).
-- ✅ **Resource Explorer** (92.6%): `awsemu resource-explorer ls` — indexes registered.
-- ✅ **Organizations** (SSO OIDC 90.9%): `awsemu organizations ls` — accounts registered.
-- ✅ **ECR Public** (95.1%): `awsemu ecr-public ls` — repositories registered.
-- ✅ **Signer** (91.8%): `awsemu signer ls` — signing profiles registered.
-- ✅ **IAM Roles Anywhere** (97.2%): `awsemu iam-roles-anywhere ls` — trust profiles registered.
+- ✅ **Resource Explorer** (92.6%): `awsemu resource-explorer ls` — indexes registered. Seed section `resource_explorer_indexes` (apply/export).
+- ✅ **Organizations** (SSO OIDC 90.9%): `awsemu organizations ls` — accounts registered. Seed section `organizations_accounts` (apply/export).
+- ✅ **ECR Public** (95.1%): `awsemu ecr-public ls` — repositories registered. Seed section `ecr_public_repositories` (apply/export).
+- ✅ **Signer** (91.8%): `awsemu signer ls` — signing profiles registered. Seed section `signer_signing_profiles` (apply/export).
+- ✅ **IAM Roles Anywhere** (97.2%): `awsemu iam-roles-anywhere ls` — trust profiles registered. Seed section `iam_roles_anywhere_profiles` (apply/export).
 - ✅ **Network Firewall** (88.1%): `awsemu network-firewall ls` — firewalls registered.
-- ✅ **Image Builder** (88.9%): `awsemu image-builder ls` — image pipelines registered.
-- ✅ **Lightsail** (89.2%): `awsemu lightsail ls` — instances registered.
-- ✅ **Amplify** (83.3%): `awsemu amplify ls` — apps registered.
-- ✅ **Serverless Application Repository** (71.4%): `awsemu serverless-application-repository ls` — applications registered.
-- ✅ **SWF** (94.7%): `awsemu swf ls` — domains registered.
-- ✅ **Location Service** (places 96.3%, routes 86.5%, maps 64.3%): `awsemu location-service ls` — place indexes registered.
-- ✅ **Transcribe** (91.2%): `awsemu transcribe ls` — transcription jobs registered.
-- ✅ **SageMaker runtime** (90.4%): `awsemu sagemaker-runtime ls` — endpoints registered.
-- ✅ **Personalize runtime** (100%): `awsemu personalize-runtime ls` — campaigns registered.
-- ✅ **Bedrock Data Automation** (100%): `awsemu bedrock-data-automation ls` — projects registered.
-- ✅ **Bedrock AgentCore** (control 83.6%, runtime 75.0%): `awsemu bedrock-agentcore ls` — agent runtimes registered.
-- ✅ **IoT SiteWise** (99.1%): `awsemu iot-sitewise ls` — assets registered.
-- ✅ **Greengrass v2** (97.5%): `awsemu greengrass-v2 ls` — core devices registered.
-- ✅ **IoT TwinMaker** (100%): `awsemu iot-twinmaker ls` — workspaces registered.
+- ✅ **Image Builder** (88.9%): `awsemu image-builder ls` — image pipelines registered. Seed section `imagebuilder_pipelines` (apply/export).
+- ✅ **Lightsail** (89.2%): `awsemu lightsail ls` — instances registered. Seed section `lightsail_instances` (apply/export).
+- ✅ **Amplify** (83.3%): `awsemu amplify ls` — apps registered. Seed section `amplify_apps` (apply/export).
+- ✅ **Serverless Application Repository** (71.4%): `awsemu serverless-application-repository ls` — applications registered. Seed section `serverless_application_repository_applications` (apply/export).
+- ✅ **SWF** (94.7%): `awsemu swf ls` — domains registered. Seed section `swf_domains` (apply/export).
+- ✅ **Location Service** (places 96.3%, routes 86.5%, maps 64.3%): `awsemu location-service ls` — place indexes registered. Seed section `location_service_place_indexes` (apply/export).
+- ✅ **Transcribe** (91.2%): `awsemu transcribe ls` — transcription jobs registered. Seed section `transcribe_transcription_jobs` (apply/export).
+- ✅ **SageMaker runtime** (90.4%): `awsemu sagemaker-runtime ls` — endpoints registered. Seed section `sagemaker_runtime_endpoints` (apply/export).
+- ✅ **Personalize runtime** (100%): `awsemu personalize-runtime ls` — campaigns registered. Seed section `personalize_runtime_campaigns` (apply/export).
+- ✅ **Bedrock Data Automation** (100%): `awsemu bedrock-data-automation ls` — projects registered. Seed section `bedrock_data_automation_projects` (apply/export).
+- ✅ **Bedrock AgentCore** (control 83.6%, runtime 75.0%): `awsemu bedrock-agentcore ls` — agent runtimes registered. Seed section `bedrock_agentcore_agent_runtimes` (apply/export).
+- ✅ **IoT SiteWise** (99.1%): `awsemu iot-sitewise ls` — assets registered. Seed section `iot_sitewise_assets` (apply/export).
+- ✅ **Greengrass v2** (97.5%): `awsemu greengrass-v2 ls` — core devices registered. Seed section `greengrass_v2_core_devices` (apply/export).
+- ✅ **IoT TwinMaker** (100%): `awsemu iot-twinmaker ls` — workspaces registered. Seed section `iot_twinmaker_workspaces` (apply/export).
 - ✅ **Lambda MicroVMs** (96.2%): `awsemu lambda-microvms ls` — registered (no listable control-plane resources).
-- ✅ **EventBridge V2** (87.5%): `awsemu eventbridge-v2 ls` — event buses registered.
-- ✅ **End User Messaging** (SMS and voice, 85.5%): `awsemu end-user-messaging ls` — origination numbers registered.
+- ✅ **EventBridge V2** (87.5%): `awsemu eventbridge-v2 ls` — event buses registered. Seed section `eventbridge_v2_event_buses` (apply/export).
+- ✅ **End User Messaging** (SMS and voice, 85.5%): `awsemu end-user-messaging ls` — origination numbers registered. Seed section `end_user_messaging_origination_numbers` (apply/export).
 
 ### In progress / remaining
 
-- ⬜ **Seed sections** for all v0.18 services (apply/export/import not yet implemented)
+- ⬜ **Seed sections** for remaining v0.18 services (apply/export/import not yet implemented): Network Firewall.
 - ⬜ **Real-emulator tests** in CI for each v0.18 service command
 - ⬜ **Docs sections** in docs/services.md per service with scores and limitations
 - ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.18 service
