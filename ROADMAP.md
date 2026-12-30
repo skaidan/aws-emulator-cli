@@ -281,10 +281,10 @@ Goal: the next group of services, taken from the "ideas" list, with the same tre
 
 ### In progress / remaining
 
-- ⬜ **Seed sections** for all v0.16 services (apply/export/import not yet implemented)
-- ⬜ **Real-emulator tests** in CI for each v0.16 service command
-- ⬜ **Docs sections** in docs/services.md per service with scores and limitations
-- ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.16 service
+- ⬜ **Seed sections** for the remaining v0.16 services (apply/export/import not yet implemented): Lex v2 bots and the AI services (Polly, Comprehend, Rekognition, Textract, Translate). AppSync, OpenSearch, MSK and IoT Core already have theirs.
+- ✅ **Real-emulator tests** in CI for each v0.16 service command (`test_appsync_seed_ls_and_export`, `test_opensearch_seed_ls_and_export`, `test_msk_seed_ls_and_export`, `test_iot_seed_ls_and_export`, `test_ai_services_ls`, `test_sfn_activity_work`).
+- ✅ **Docs sections** in docs/services.md per service with scores and limitations (AppSync, OpenSearch, MSK, IoT Core, AI services and Step Functions activities are covered).
+- ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.16 service: the generic hooks are covered, but `cost` still says "not yet" for Lex and the AI services and `describe` is missing for the AI services.
 
 ---
 
@@ -344,10 +344,10 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 
 ### In progress / remaining
 
-- ⬜ **Seed sections** for remaining v0.17 services (apply/export/import not yet implemented): EC2, ELBv2, Auto Scaling, EKS, Batch, Elastic Beanstalk, CloudFront, WAFv2, Route 53 Resolver, Cloud Map, CodeBuild, CodePipeline, CodeDeploy, CodeArtifact, CodeConnections, Verified Permissions, IAM Identity Center, Private CA, Directory Service, Redshift, EMR, Managed Flink, MWAA, Kinesis Video, Keyspaces, DocumentDB Elastic, Neptune Analytics, MemoryDB, Amazon MQ, SageMaker, EFS, EBS, Backup, DLM, Config, GuardDuty, Security Hub, CloudWatch Synthetics, RUM, Budgets, Detective.
+- ⬜ **Seed sections** for the remaining v0.17 services (apply/export/import not yet implemented): Batch, CodeArtifact, CodeConnections, Verified Permissions, IAM Identity Center, Private CA, Directory Service, EMR, Managed Flink, DocumentDB Elastic, SageMaker, EFS, EBS, Backup, DLM, Config, GuardDuty, Security Hub, CloudWatch Synthetics, RUM, Budgets, Detective. Done: CloudTrail, EC2, ELBv2, Auto Scaling, EKS, Elastic Beanstalk, CloudFront, WAFv2, Route 53 Resolver, Cloud Map, CodeBuild, CodePipeline, CodeDeploy, CodeCommit, Redshift, MWAA, Kinesis Video, Keyspaces, Neptune Analytics, MemoryDB and Amazon MQ.
 - ⬜ **Real-emulator tests** in CI for each v0.17 service command
 - ⬜ **Docs sections** in docs/services.md per service with scores and limitations
-- ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.17 service
+- ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.17 service (every remaining hook is listed in the registry's `missing` with its reason; many `cost` hooks still say "not yet")
 
 ### Wait until the scores improve
 
@@ -361,9 +361,9 @@ Goal: services that a review of all 438 service models in the emulator (and the 
 
 ### Done (commands, registry, overview/describe, watch, completion)
 
-- ✅ **Application Auto Scaling** (98.6%): `awsemu application-auto-scaling ls` — scalable targets registered in the service registry. Seed section `application_auto_scaling_scalable_targets` (apply/export).
-- ✅ **Transfer Family** (81.4%): `awsemu transfer-family ls` — SFTP servers registered. Seed section `transfer_family_servers` (apply/export).
-- ✅ **Aurora DSQL** (78.7%) and **DAX** (92.6%): `awsemu aurora-dsql ls` / `awsemu dax ls` — clusters registered. Seed sections `aurora_dsql_clusters` (apply/export) and `dax_clusters` (apply/export).
+- ✅ **Application Auto Scaling** (98.6%): `awsemu application-auto-scaling ls` — scalable targets registered in the service registry. Seed section `application_auto_scaling_scalable_targets` still to do.
+- ✅ **Transfer Family** (81.4%): `awsemu transfer-family ls` — SFTP servers registered. Seed section `transfer_family_servers` still to do.
+- ✅ **Aurora DSQL** (78.7%) and **DAX** (92.6%): `awsemu aurora-dsql ls` / `awsemu dax ls` — clusters registered. Seed section `aurora_dsql_clusters` done (apply/export); `dax_clusters` still to do.
 - ✅ **IAM Access Analyzer** (85.7%): `awsemu iam-access-analyzer ls` — analyzers registered. Seed section `iam_access_analyzers` (apply/export).
 - ✅ **Price List API** (92.7%): `awsemu price-list-api ls` — registered (no listable control-plane resources).
 - ✅ **Resource Explorer** (92.6%): `awsemu resource-explorer ls` — indexes registered. Seed section `resource_explorer_indexes` (apply/export).
@@ -392,10 +392,10 @@ Goal: services that a review of all 438 service models in the emulator (and the 
 
 ### In progress / remaining
 
-- ⬜ **Seed sections** for remaining v0.18 services (apply/export/import not yet implemented): Network Firewall.
+- ⬜ **Seed sections** for the remaining v0.18 services (apply/export/import not yet implemented): Network Firewall, Application Auto Scaling, Transfer Family and DAX.
 - ⬜ **Real-emulator tests** in CI for each v0.18 service command
 - ⬜ **Docs sections** in docs/services.md per service with scores and limitations
-- ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.18 service
+- ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.18 service (the registry lists every missing hook with its reason; `cost` is "not yet" for most of them)
 
 - ⬜ **Reviewed and not planned** (niche for local development; `call` and `describe` already reach them): IVS and IVS real-time, MediaPackage v1/v2, HealthLake, Medical Imaging, Outposts, AppStream, B2B Data Interchange, CodeGuru Profiler, Network Monitor, Customer Profiles, Connect Campaigns, Chatbot, Control Catalog, Marketplace (catalog, discovery, metering), Partner Central, Billing (BCM data exports, recommended actions), Backup search, Resilience Hub v2, Chime SDK meetings.
 
@@ -428,7 +428,7 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 ### Done
 
-- ✅ **`awsemu dev start`**: one command that starts the emulator, applies the seed, starts the proxy, and watches for changes. Ctrl+C stops everything. Reads ``awsemu.toml`` for port, seed, proxy settings and faults.
+- 🚧 **`awsemu dev start`** (stub): starts the emulator, applies the seed and starts the proxy from ``awsemu.toml``. File watching is a placeholder (it only prints a message) and Ctrl+C doesn't stop the loop.
 - ✅ **`awsemu event sample <type>`**: prints a realistic event (s3-put, sqs, ddb-stream, api-gw, eventbridge, sns, cognito-trigger) with ``--set key.path=value`` overrides and ``--json`` output.
 - ✅ **Partial reset**: `awsemu reset [SERVICE|RESOURCE]` empties queues, buckets or tables (and optionally reapplies the seed for them) without restarting the emulator.
 - ✅ **Lambda multi-language**: Node.js (package.json + npm), Java (Maven/Gradle), Go (go.mod + go build) packaging in `lambda deploy`, layers (`--layer`), container-image functions (`--package-type Image`), environment from `.env` (`--env-file`), and `lambda deploy --debug` for debugger attachment.
@@ -441,6 +441,7 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 ### Remaining (complex, for v0.19+)
 
+- ⬜ **Finish `awsemu dev start`**: watch Lambda source folders, state machine files, EventBridge rules and OpenAPI specs and redeploy on change; pass faults/proxy settings from `awsemu.toml`; stop all processes cleanly on Ctrl+C (the current placeholder only prints a message, and its custom signal handler doesn't exit the loop).
 - ⬜ **EventBridge rules and API Gateway OpenAPI hot reload** (`sfn deploy --watch` done; rules and OpenAPI watchers pending)
 - ⬜ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline.
 - ⬜ **DynamoDB item editor in the UI**: requires Textual UI changes.
@@ -507,6 +508,51 @@ Goal: install and upgrade anywhere with one command.
 - ⬜ **Hard environments**: install without network from a downloaded bundle (wheels plus the emulator), corporate proxies with their own CA (`HTTPS_PROXY`, `SSL_CERT_FILE`, `--ca-bundle`), Linux ARM and Windows ARM in the CI matrix, and rootless containers (Docker rootless, Podman).
 - ⬜ **Performance budgets in CI**: fail the build when startup, `awsemu --version`, `env` or the proxy's added latency get more than 10% worse than the last release, so what v0.14 gains isn't lost.
 - ⬜ A documentation website (MkDocs) with guides: "integration tests with pytest", "CI with GitHub Actions" and "Node and Java against the emulator".
+
+---
+
+## Gaps found in the roadmap review (2026-12-30) ⬜
+
+Additions from a pass over the code, CI and docs on 2026-12-30. They aren't tied to a version yet; slot them into v0.19–v1.0 as priority decides.
+
+### Compatibility and support
+
+- ⬜ **A botocore protocol matrix in CI**: v0.15.4 showed that a botocore release can change a service's wire protocol (Athena moved to `rest-json` and the emulator only speaks `json`) and break every call from current SDKs. Test the oldest supported botocore (`>=1.34`), the latest release and its pre-releases on every pull request; have `awsemu doctor`/`check` warn when the installed botocore's protocol for a service differs from what the selected emulator version accepts; and list the bundled models (`awsemu/models/`) with the emulator versions that need them and when each can be dropped.
+- ⬜ **A Python and platform support policy**: classifiers and CI cover 3.11–3.13 while 3.14 is out; add 3.14 to the matrix, state the oldest supported Python and when each version is dropped, and cover ARM Linux and Windows in the matrix.
+- ⬜ **Real-emulator tests beyond Ubuntu native**: the `real-emulator` job only runs the Linux `.deb` natively; add Docker-mode real tests on macOS and Windows (how most users there run it) and a scheduled run against the newest emulator release's Docker image.
+- ⬜ **Test against emulator pre-releases**: the watch workflow only notices a release after it ships. Run the compatibility suite against release candidates or a nightly build when one exists, so a breaking change is reported before release rather than on the next commit.
+
+### Seeds, snapshots and data
+
+- ⬜ **`seed apply --dry-run` and `--section`**: applying a seed is the one step with no plan mode (export and import already take `--section`). Print what would be created, updated, left unchanged or fail without touching the emulator, and let a large seed be applied one section at a time.
+- ⬜ **Seed format versioning and migration**: `VERSION = 1` exists but there is no migration path. Define the compatibility promise, add `awsemu seed upgrade` (or an automatic upgrade) for future format changes, and a test that old seeds keep validating.
+- ⬜ **Deterministic fake data**: `seed generate` uses the global `random` and `datetime.now()`, so two runs produce different files and tests can't pin them. Add `--seed N` (and a `--now` anchor), plus foreign-key references (`foreign_key: table.column`) so rows generated across tables join up.
+- ⬜ **Snapshot hygiene**: snapshots pile up in the home folder; `snapshot ls` shows when each was made but not its size, and there is no expiry or pruning; add size metadata, `snapshot prune` and a warning for large object folders.
+
+### Proxy, trust and cost
+
+- ⬜ **A certificate trust helper for non-AWS tools**: `env --sdk` covers node, java, rust and dotnet, but browsers, curl, Python `requests`/certifi, Git and OS certificate stores still need manual steps; add `awsemu proxy trust` (and `untrust`) or per-tool snippets, including containers that talk to the proxy.
+- ⬜ **Price data that stays fresh**: `proxy cost` hardcodes us-east-1 list prices (`PRICES_AS_OF = "2026-11"`); add a scheduled update from the AWS Price List API (which the emulator itself models), warn when the bundled table is stale, and add a `--region` lookup with the existing `--prices` escape hatch.
+- ⬜ **A cleanup and repair path**: crashed runs, old emulator versions, Docker containers and stale files under `~/.aws/emulator*` have no single command to inspect and remove; add `awsemu doctor --fix` / `awsemu clean [--snapshots --images --logs]` with a dry-run, and a redacted diagnostics bundle to attach to bug reports.
+
+### Developer experience
+
+- ⬜ **PowerShell completion**: `env` already emits PowerShell, but `awsemu completion` only supports bash, zsh and fish; add `awsemu completion powershell` with `$PROFILE` installation instructions, and a `completion install` shortcut for every shell.
+- ⬜ **A language-agnostic test runner**: `awsemu test -- npm test` / `-- go test ./...` that starts an ephemeral seeded emulator (or reuses one), starts the proxy, exports the environment, runs any command, then prints failed calls, coverage and a summary and exits with its code. The pytest plugin covers Python; Node, Java and Go users still wire lifecycle themselves.
+- ⬜ **The GitHub Action outside Linux and with the proxy**: the Action requires a Linux runner and bash; support Docker mode on macOS and Windows runners, add `proxy`/`faults` inputs, and expose the proxy port and CA as outputs.
+- ⬜ **A generated error-code reference**: `AWSEMU-E001` codes exist, but there is no single page listing them with causes and fixes; generate `docs/errors.md` from the code, add `awsemu errors`, and pin it in the contract tests.
+- ⬜ **MCP parity with the CLI**: snapshots, coverage, cost, issues, bundle and report have no MCP tool yet; expose them (read-only where possible) with resources and prompts for the most common agent questions, keeping the guard rails tested.
+
+### CLI, registry and test integrity
+
+- ⬜ **Make the lazy command table consistent**: 9 of the 150 entries in `LAZY_COMMANDS` don't resolve to a command under that name. `config` (`config:config`), `codeconnections`, `verifiedpermissions` and `application-auto-scaling` import modules or attributes that don't exist; `ddb-streams` points at the wrong attribute; `servicediscovery`, `sso-admin`, `acm-pca` and `ds` load groups whose Click name differs (`cloud-map`, `identity-center`, `private-ca`, `directory-service`). `awsemu config explain` is still documented in `docs/reference.md` but cannot run. Fix the mappings or register aliases, and keep `tests/test_cli_lazy.py` green in CI.
+- ⬜ **Service registry and seed-schema contracts**: `services/__init__.py` keys services by `Service.name`, so `lambda`/`lambda_microvms`, `events`/`eventbridge_v2` and `sagemaker`/`sagemaker_runtime` collide and the later entry overwrites the core service (`registry()["lambda"]` is Lambda MicroVMs). `services/fake_data.py` isn't a `Service` but sits beside them and breaks `test_every_module_is_registered_once`; `missing` lists `seed_section` although `HOOKS` doesn't; and `seed_schema.SECTIONS` has drifted from service `seed_section`s (five sections are missing from the schema, e.g. `appsync_apis`, `iot_things`, `msk_clusters`, `opensearch_domains`, `trails`; ten schema sections have no service, e.g. `ec2_subnets`, `elbv2_target_groups`, `route53resolver_rules`, `servicediscovery_services`). Decide on unique keys/aliases and schema ownership, then add a contract test that the registry, `SECTIONS` and `APPLY_ORDER` agree.
+- ⬜ **Real-emulator tests for v0.19–v0.21 commands**: `tests/test_real.py` has no real-emulator cases for `dev`, `event sample`, partial `reset`, `s3 sync --watch`, Lambda layers/images/`--env-file`/`--debug`, `sfn deploy --watch`, `ddb import/export/query`, `shims install`, `migrate localstack`, `coverage`, `bundle`, `issue draft`, or `proxy --chaos`/`--latency`. Add them to the `real-emulator` job, including the exit codes of failure paths.
+
+### Automation and documentation checks
+
+- ⬜ **Pin and test the daily automation**: `.github/workflows/daily-changelog.yml` is the only workflow still using movable actions (`actions/checkout@v4`, `actions/setup-python@v5`) and `python-version: '3.x'`; pin both to SHAs and an explicit Python version like `ci.yml`. `scripts/daily_changelog.py` and `scripts/agentic_roadmap_analyzer.py` have no tests, and the changelog payload is interpolated into `echo '...'`, which breaks on quotes or newlines; pass it through a file or environment variable, and test both scripts against fixtures.
+- ⬜ **Validate docs snippets and example seeds in CI**: only `examples/seed.yaml` is loaded by tests; `docs/agentic-architectures.md` still shows the old nested seed format (`s3.buckets`, `sqs.queues`, `dynamodb.tables`, `sns.topics`, `logs.groups`) that `seed validate` rejects, and `docs/README.md` still calls the services guide "The 10 services". Add a docs test that validates every seed snippet and example file with the real schema, checks that every documented command exists, and catches broken links; update the examples with it.
 
 ---
 
