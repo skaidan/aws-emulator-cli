@@ -166,6 +166,7 @@ LAZY_COMMANDS: dict[str, str] = {
     # will it work, and the proxy
     "fidelity": "fidelity:fidelity",
     "check": "check:check",
+    "coverage": "coverage:coverage",
     "issues": "issues:issues",
     "proxy": "proxy:proxy",
     "report": "report:report",
