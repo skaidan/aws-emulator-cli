@@ -6,8 +6,12 @@ from DynamoDB's attribute-value format, so you never write ``{"S": ...}`` by han
 
 from __future__ import annotations
 
+import csv
+import io
 import json
 from decimal import Decimal
+from pathlib import Path
+from typing import Any
 
 import click
 
@@ -209,3 +213,205 @@ def drop(c: Ctx, table: str, yes: bool):
         click.confirm(f"Delete table {table} and all its items?", abort=True)
     client("dynamodb", c.port).delete_table(TableName=table)
     ui.success(f"dropped {table}")
+
+
+@dynamodb.command(name="import")
+@click.argument("table", shell_complete=complete("table"))
+@click.argument("file", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option(
+    "--format",
+    "fmt",
+    type=click.Choice(["csv", "jsonl"]),
+    default="csv",
+    show_default=True,
+    help="Input file format.",
+)
+@pass_ctx
+@handle_errors
+def ddb_import(c: Ctx, table: str, file: Path, fmt: str):
+    """Import items from a CSV or JSON lines file.
+
+    CSV: first row is headers, each following row is one item.
+    JSONL: each line is one JSON object.
+
+    \b
+      awsemu dynamodb import users users.csv
+      awsemu dynamodb import users data.jsonl --format jsonl
+    """
+    d = client("dynamodb", c.port)
+    items: list[dict] = []
+
+    if fmt == "csv":
+        with file.open(encoding="utf-8", newline="") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                item: dict[str, Any] = {}
+                for k, v in row.items():
+                    if v is None or v == "":
+                        continue
+                    # Try to parse as number
+                    try:
+                        item[k] = int(v)
+                    except ValueError:
+                        try:
+                            item[k] = float(v)
+                        except ValueError:
+                            item[k] = v
+                items.append(item)
+    else:  # jsonl
+        with file.open(encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if line:
+                    items.append(json.loads(line))
+
+    if not items:
+        ui.warn("no items to import")
+        return
+
+    for start in range(0, len(items), 25):
+        chunk = items[start : start + 25]
+        if len(chunk) == 1:
+            d.put_item(TableName=table, Item=to_item(chunk[0]))
+        else:
+            requests = [{"PutRequest": {"Item": to_item(i)}} for i in chunk]
+            pending: dict | None = {table: requests}
+            while pending:
+                pending = d.batch_write_item(RequestItems=pending).get("UnprocessedItems") or None
+    ui.success(f"imported {len(items)} item(s) into {table}")
+
+
+@dynamodb.command(name="export")
+@click.argument("table", shell_complete=complete("table"))
+@click.argument("file", type=click.Path(dir_okay=False, path_type=Path), required=False)
+@click.option(
+    "--format",
+    "fmt",
+    type=click.Choice(["csv", "jsonl"]),
+    default="csv",
+    show_default=True,
+    help="Output file format.",
+)
+@pass_ctx
+@handle_errors
+def ddb_export(c: Ctx, table: str, file: Path | None, fmt: str):
+    """Export items to a CSV or JSON lines file.
+
+    \b
+      awsemu dynamodb export users users.csv
+      awsemu dynamodb export users data.jsonl --format jsonl
+    """
+    d = client("dynamodb", c.port)
+    items: list[dict] = []
+    for page in d.get_paginator("scan").paginate(TableName=table):
+        items += [from_item(i) for i in page.get("Items", [])]
+
+    if not items:
+        ui.warn("no items to export")
+        return
+
+    if fmt == "csv":
+        # Collect all unique keys
+        keys: list[str] = []
+        seen: set[str] = set()
+        for item in items:
+            for k in item:
+                if k not in seen:
+                    seen.add(k)
+                    keys.append(k)
+        text = io.StringIO()
+        writer = csv.DictWriter(text, fieldnames=keys)
+        writer.writeheader()
+        for item in items:
+            # Convert all values to strings for CSV
+            row = {k: (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False)) for k, v in item.items()}
+            writer.writerow(row)
+        output = text.getvalue()
+    else:
+        lines = [json.dumps(item, ensure_ascii=False, default=str) for item in items]
+        output = "\n".join(lines) + "\n"
+
+    if file:
+        file.write_text(output, encoding="utf-8")
+        ui.success(f"exported {len(items)} item(s) to {file}")
+    else:
+        click.echo(output, nl=False)
+
+
+@dynamodb.command(name="query")
+@click.argument("table", shell_complete=complete("table"))
+@click.option("--pk", metavar="NAME", required=True, help="Partition key name.")
+@click.option("--pk-value", metavar="VALUE", required=True, help="Partition key value.")
+@click.option("--sk", metavar="NAME", help="Sort key name.")
+@click.option("--sk-begins-with", metavar="PREFIX", help="Filter sort keys that begin with this prefix.")
+@click.option("-n", "--limit", type=int, default=50, show_default=True, help="Max items (0 = all).")
+@json_option
+@pass_ctx
+@handle_errors
+def query(
+    c: Ctx,
+    table: str,
+    pk: str,
+    pk_value: str,
+    sk: str | None,
+    sk_begins_with: str | None,
+    limit: int,
+    as_json: bool,
+):
+    """Query a table by partition key (and optionally sort key).
+
+    \b
+      awsemu dynamodb query users --pk id --pk-value u1
+      awsemu dynamodb query orders --pk pk --sk sk --sk-begins-with 2024 --limit 100
+    """
+    d = client("dynamodb", c.port)
+    key_cond = "#pk = :pk"
+    expr_names = {"#pk": pk}
+    expr_values = {":v": {"S": pk_value}}
+    if sk:
+        key_cond += " AND #sk = :sk"
+        expr_names["#sk"] = sk
+        expr_values[":sk"] = {"S": sk_value if (sk_value := sk_begins_with is None) else sk_begins_with or pk_value}
+        if sk_begins_with:
+            key_cond = key_cond.replace("#sk = :sk", "begins_with(#sk, :skb)")
+            expr_values[":skb"] = {"S": sk_begins_with}
+
+    kwargs: dict[str, Any] = {
+        "TableName": table,
+        "KeyConditionExpression": key_cond,
+        "ExpressionAttributeNames": expr_names,
+        "ExpressionAttributeValues": expr_values,
+    }
+    if limit:
+        kwargs["Limit"] = limit
+
+    items: list[dict] = []
+    for page in d.get_paginator("query").paginate(**kwargs):
+        items += [from_item(i) for i in page.get("Items", [])]
+        if limit and len(items) >= limit:
+            items = items[:limit]
+            break
+
+    if as_json:
+        ui.print_json(items)
+        return
+    key_names = [pk] + ([sk] if sk else [])
+    columns = list(key_names)
+    for item in items:
+        for k in item:
+            if k not in columns:
+                columns.append(k)
+    columns = columns[:8]
+
+    def cell(v):
+        if v is None:
+            return ""
+        text = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False, default=str)
+        return text if len(text) <= 60 else text[:57] + "…"
+
+    ui.table(
+        columns,
+        [[cell(i.get(col)) for col in columns] for i in items],
+        title=f"{table} ({len(items)} item(s))",
+        empty="No items.",
+    )
