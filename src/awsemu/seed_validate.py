@@ -1132,4 +1132,14 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         if "desired_capacity" in t and not isinstance(t["desired_capacity"], int):
             v.add(path + ("desired_capacity",), "must be an integer")
 
+    # elasticbeanstalk_applications
+    for path, t in items("elasticbeanstalk_applications"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["elasticbeanstalk_applications"], path)
+
+    # elasticbeanstalk_environments
+    for path, t in items("elasticbeanstalk_environments"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["elasticbeanstalk_environments"], path)
+
     return v.problems

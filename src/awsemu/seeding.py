@@ -88,6 +88,8 @@ APPLY_ORDER = (
     "elbv2_load_balancers",
     "elbv2_target_groups",
     "autoscaling_groups",
+    "elasticbeanstalk_applications",
+    "elasticbeanstalk_environments",
 )
 
 

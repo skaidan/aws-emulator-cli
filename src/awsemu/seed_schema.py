@@ -74,6 +74,8 @@ SECTIONS = (
     "elbv2_load_balancers",
     "elbv2_target_groups",
     "autoscaling_groups",
+    "elasticbeanstalk_applications",
+    "elasticbeanstalk_environments",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -183,6 +185,8 @@ FIELDS = {
     "elbv2_load_balancers": {"name", "arn", "scheme", "type", "subnets", "security_groups", "ip_address_type"},
     "elbv2_target_groups": {"name", "arn", "protocol", "port", "vpc_id", "health_check_path", "healthy_threshold_count", "unhealthy_threshold_count", "matcher"},
     "autoscaling_groups": {"name", "launch_configuration_name", "launch_template", "mixed_instances_policy", "min_size", "max_size", "desired_capacity", "availability_zones", "vpc_zone_identifier", "health_check_type", "health_check_grace_period", "service_linked_role_arn", "tags"},
+    "elasticbeanstalk_applications": {"name", "description"},
+    "elasticbeanstalk_environments": {"name", "application_name", "solution_stack_name", "version_label", "template_name", "tier", "option_settings", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")
