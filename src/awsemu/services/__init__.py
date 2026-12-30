@@ -128,6 +128,8 @@ ORDER = (
     "ec2",
     "elbv2",
     "autoscaling",
+    "eks",
+    "batch",
 )
 
 _REGISTRY: dict[str, Service] | None = None

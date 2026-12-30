@@ -69,6 +69,8 @@ LAZY_COMMANDS: dict[str, str] = {
     "ec2": "ec2:ec2",
     "elbv2": "elbv2:elbv2",
     "autoscaling": "autoscaling:autoscaling",
+    "eks": "eks:eks",
+    "batch": "batch:batch",
     "firehose": "firehose:firehose",
     "stack": "stack:stack",
     "ecr": "ecr:ecr",
