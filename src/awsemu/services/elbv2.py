@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages, unique_names
@@ -53,6 +54,93 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no ELBv2 resource in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """ELBv2 load balancers and target groups by name/ARN: created once, never changed or deleted."""
+    c = clients.client("elasticloadbalancingv2", port)
+    for entry in seed.section("elbv2_load_balancers"):
+        name = entry["name"]
+        try:
+            existing = next((lb for lb in _load_balancers(c) if lb.get("LoadBalancerName") == name), None)
+            if existing:
+                report.add("elbv2 load balancer", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"Name": name}
+            if entry.get("subnets"):
+                args["Subnets"] = entry["subnets"]
+            if entry.get("security_groups"):
+                args["SecurityGroups"] = entry["security_groups"]
+            if entry.get("scheme"):
+                args["Scheme"] = entry["scheme"]
+            if entry.get("type"):
+                args["Type"] = entry["type"]
+            if entry.get("ip_address_type"):
+                args["IpAddressType"] = entry["ip_address_type"]
+            c.create_load_balancer(**args)
+            report.add("elbv2 load balancer", name, "created")
+        except Exception as exc:
+            report.add("elbv2 load balancer", name, "failed", clients.describe_error(exc))
+
+    for entry in seed.section("elbv2_target_groups"):
+        name = entry["name"]
+        try:
+            existing = next((tg for tg in _target_groups(c) if tg.get("TargetGroupName") == name), None)
+            if existing:
+                report.add("elbv2 target group", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"Name": name}
+            if entry.get("protocol"):
+                args["Protocol"] = entry["protocol"]
+            if entry.get("port"):
+                args["Port"] = entry["port"]
+            if entry.get("vpc_id"):
+                args["VpcId"] = entry["vpc_id"]
+            if entry.get("health_check_path"):
+                args["HealthCheckPath"] = entry["health_check_path"]
+            if entry.get("healthy_threshold_count") is not None:
+                args["HealthyThresholdCount"] = entry["healthy_threshold_count"]
+            if entry.get("unhealthy_threshold_count") is not None:
+                args["UnhealthyThresholdCount"] = entry["unhealthy_threshold_count"]
+            if entry.get("matcher"):
+                args["Matcher"] = entry["matcher"]
+            c.create_target_group(**args)
+            report.add("elbv2 target group", name, "created")
+        except Exception as exc:
+            report.add("elbv2 target group", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``elbv2_load_balancers`` and ``elbv2_target_groups`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for lb in _load_balancers(c):
+        entry: dict[str, Any] = {"name": lb.get("LoadBalancerName", "")}
+        if lb.get("LoadBalancerArn"):
+            entry["arn"] = lb["LoadBalancerArn"]
+        if lb.get("Scheme"):
+            entry["scheme"] = lb["Scheme"]
+        if lb.get("Type"):
+            entry["type"] = lb["Type"]
+        out.append(entry)
+    for tg in _target_groups(c):
+        entry: dict[str, Any] = {"name": tg.get("TargetGroupName", "")}
+        if tg.get("TargetGroupArn"):
+            entry["arn"] = tg["TargetGroupArn"]
+        if tg.get("Protocol"):
+            entry["protocol"] = tg["Protocol"]
+        if tg.get("Port"):
+            entry["port"] = tg["Port"]
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("elasticloadbalancingv2", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """ELBv2 load balancers and target groups are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="elasticloadbalancingv2",
     alias="elbv2",
@@ -62,11 +150,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("loadbalancer", names),
     completions={"loadbalancer": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="elbv2_load_balancers",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

@@ -71,6 +71,8 @@ SECTIONS = (
     "ec2_vpcs",
     "ec2_subnets",
     "ec2_security_groups",
+    "elbv2_load_balancers",
+    "elbv2_target_groups",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -177,6 +179,8 @@ FIELDS = {
     "ec2_vpcs": {"vpc_id", "cidr_block", "instance_tenancy", "enable_dns_support", "enable_dns_hostnames", "tags"},
     "ec2_subnets": {"subnet_id", "vpc_id", "cidr_block", "availability_zone", "availability_zone_id", "map_public_ip_on_launch", "tags"},
     "ec2_security_groups": {"group_id", "description", "vpc_id", "tags"},
+    "elbv2_load_balancers": {"name", "arn", "scheme", "type", "subnets", "security_groups", "ip_address_type"},
+    "elbv2_target_groups": {"name", "arn", "protocol", "port", "vpc_id", "health_check_path", "healthy_threshold_count", "unhealthy_threshold_count", "matcher"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

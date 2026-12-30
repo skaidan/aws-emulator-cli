@@ -85,6 +85,8 @@ APPLY_ORDER = (
     "ec2_vpcs",
     "ec2_subnets",
     "ec2_security_groups",
+    "elbv2_load_balancers",
+    "elbv2_target_groups",
 )
 
 

@@ -1111,4 +1111,14 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["ec2_security_groups"], path)
 
+    # elbv2_load_balancers
+    for path, t in items("elbv2_load_balancers"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["elbv2_load_balancers"], path)
+
+    # elbv2_target_groups
+    for path, t in items("elbv2_target_groups"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["elbv2_target_groups"], path)
+
     return v.problems
