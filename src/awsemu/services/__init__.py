@@ -145,6 +145,18 @@ ORDER = (
     "sso_admin",
     "acm_pca",
     "ds",
+    "dynamodbstreams",
+    "redshift",
+    "emr",
+    "managed_flink",
+    "mwaa",
+    "kinesisvideo",
+    "keyspaces",
+    "documentdb_elastic",
+    "neptune_graph",
+    "memorydb",
+    "mq",
+    "sagemaker",
 )
 
 _REGISTRY: dict[str, Service] | None = None
