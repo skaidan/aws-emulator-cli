@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
@@ -24,7 +25,7 @@ def _keyspaces(c: Any) -> list[dict[str, Any]]:
 
 
 def names(c: Any) -> list[str]:
-    """Keyspaces by name."""
+    """Keyspaces keyspaces by name."""
     return sorted(k.get("keyspaceName", "") for k in _keyspaces(c))
 
 
@@ -44,6 +45,40 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no Keyspaces keyspace in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """Keyspaces keyspaces by name: created once, never changed or deleted."""
+    c = clients.client("keyspaces", port)
+    for entry in seed.section("keyspaces_keyspaces"):
+        name = entry["name"]
+        try:
+            existing = next((k for k in _keyspaces(c) if k.get("keyspaceName") == name), None)
+            if existing:
+                report.add("keyspaces keyspace", name, "unchanged")
+                continue
+            c.create_keyspace(keyspaceName=name)
+            report.add("keyspaces keyspace", name, "created")
+        except Exception as exc:
+            report.add("keyspaces keyspace", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``keyspaces_keyspaces`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for k in _keyspaces(c):
+        entry: dict[str, Any] = {"name": k.get("keyspaceName", "")}
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("keyspaces", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Keyspaces keyspaces are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="keyspaces",
     label="Keyspaces keyspaces",
@@ -52,11 +87,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("keyspace", names),
     completions={"keyspace": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="keyspaces_keyspaces",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

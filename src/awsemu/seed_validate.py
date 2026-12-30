@@ -909,4 +909,51 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["codecommit_repositories"], path)
 
+    # eks_clusters
+    for path, t in items("eks_clusters"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["eks_clusters"], path)
+        if "role_arn" in t and not isinstance(t["role_arn"], str):
+            v.add(path + ("role_arn",), "must be a role ARN")
+
+    # redshift_clusters
+    for path, t in items("redshift_clusters"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["redshift_clusters"], path)
+        if "node_type" in t and not isinstance(t["node_type"], str):
+            v.add(path + ("node_type",), "must be a node type")
+        if "number_of_nodes" in t and not isinstance(t["number_of_nodes"], int):
+            v.add(path + ("number_of_nodes",), "must be an integer")
+
+    # mwaa_environments
+    for path, t in items("mwaa_environments"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["mwaa_environments"], path)
+
+    # kinesis_video_streams
+    for path, t in items("kinesis_video_streams"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["kinesis_video_streams"], path)
+        if "data_retention_in_hours" in t and not isinstance(t["data_retention_in_hours"], int):
+            v.add(path + ("data_retention_in_hours",), "must be an integer")
+
+    # keyspaces_keyspaces
+    for path, t in items("keyspaces_keyspaces"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["keyspaces_keyspaces"], path)
+
+    # neptune_graphs
+    for path, t in items("neptune_graphs"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["neptune_graphs"], path)
+        if "replication_factor" in t and not isinstance(t["replication_factor"], int):
+            v.add(path + ("replication_factor",), "must be an integer")
+
+    # memorydb_clusters
+    for path, t in items("memorydb_clusters"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["memorydb_clusters"], path)
+        if "num_nodes" in t and not isinstance(t["num_nodes"], int):
+            v.add(path + ("num_nodes",), "must be an integer")
+
     return v.problems

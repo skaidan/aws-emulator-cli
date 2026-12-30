@@ -42,6 +42,13 @@ SECTIONS = (
     "iot_things",
     "trails",
     "codecommit_repositories",
+    "eks_clusters",
+    "redshift_clusters",
+    "mwaa_environments",
+    "kinesis_video_streams",
+    "keyspaces_keyspaces",
+    "neptune_graphs",
+    "memorydb_clusters",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -114,6 +121,13 @@ FIELDS = {
     "iot_things": {"name", "thing_type", "attributes"},
     "trails": {"name", "s3_bucket", "s3_prefix", "sns_topic", "include_global_service_events", "is_multi_region_trail"},
     "codecommit_repositories": {"name"},
+    "eks_clusters": {"name", "role_arn", "version"},
+    "redshift_clusters": {"name", "node_type", "number_of_nodes", "master_username", "master_user_password"},
+    "mwaa_environments": {"name", "environment_class", "execution_role_arn", "airflow_version", "dag_s3_path"},
+    "kinesis_video_streams": {"name", "stream_type", "data_retention_in_hours", "kms_key_id", "device_name"},
+    "keyspaces_keyspaces": {"name"},
+    "neptune_graphs": {"name", "instance_type", "replication_factor"},
+    "memorydb_clusters": {"name", "node_type", "num_nodes", "acl_name", "subnet_group_name"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

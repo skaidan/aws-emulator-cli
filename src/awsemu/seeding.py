@@ -51,6 +51,13 @@ APPLY_ORDER = (
     "iot_things",
     "trails",
     "codecommit_repositories",
+    "eks_clusters",
+    "redshift_clusters",
+    "mwaa_environments",
+    "kinesis_video_streams",
+    "keyspaces_keyspaces",
+    "neptune_graphs",
+    "memorydb_clusters",
 )
 
 
