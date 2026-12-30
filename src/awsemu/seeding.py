@@ -82,6 +82,9 @@ APPLY_ORDER = (
     "iot_twinmaker_workspaces",
     "eventbridge_v2_event_buses",
     "end_user_messaging_origination_numbers",
+    "ec2_vpcs",
+    "ec2_subnets",
+    "ec2_security_groups",
 )
 
 

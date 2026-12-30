@@ -68,6 +68,9 @@ SECTIONS = (
     "iot_twinmaker_workspaces",
     "eventbridge_v2_event_buses",
     "end_user_messaging_origination_numbers",
+    "ec2_vpcs",
+    "ec2_subnets",
+    "ec2_security_groups",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -171,6 +174,9 @@ FIELDS = {
     "iot_twinmaker_workspaces": {"name", "role", "description", "group_policy", "tags"},
     "eventbridge_v2_event_buses": {"name", "event_source_name", "policy", "tags"},
     "end_user_messaging_origination_numbers": {"name", "iso_country_code", "message_type", "two_channel_arn", "tags"},
+    "ec2_vpcs": {"vpc_id", "cidr_block", "instance_tenancy", "enable_dns_support", "enable_dns_hostnames", "tags"},
+    "ec2_subnets": {"subnet_id", "vpc_id", "cidr_block", "availability_zone", "availability_zone_id", "map_public_ip_on_launch", "tags"},
+    "ec2_security_groups": {"group_id", "description", "vpc_id", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

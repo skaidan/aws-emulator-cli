@@ -1088,4 +1088,27 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["end_user_messaging_origination_numbers"], path)
 
+    # ec2_vpcs
+    for path, t in items("ec2_vpcs"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["ec2_vpcs"], path)
+        if "cidr_block" in t and not isinstance(t["cidr_block"], str):
+            v.add(path + ("cidr_block",), "must be a CIDR block")
+        if "instance_tenancy" in t and t["instance_tenancy"] not in ("default", "dedicated"):
+            v.add(path + ("instance_tenancy",), "must be 'default' or 'dedicated'")
+
+    # ec2_subnets
+    for path, t in items("ec2_subnets"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["ec2_subnets"], path)
+        if "cidr_block" in t and not isinstance(t["cidr_block"], str):
+            v.add(path + ("cidr_block",), "must be a CIDR block")
+        if "vpc_id" in t and not isinstance(t["vpc_id"], str):
+            v.add(path + ("vpc_id",), "must be a VPC ID")
+
+    # ec2_security_groups
+    for path, t in items("ec2_security_groups"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["ec2_security_groups"], path)
+
     return v.problems
