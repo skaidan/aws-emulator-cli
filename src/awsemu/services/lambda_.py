@@ -39,6 +39,13 @@ SKIP_SUFFIXES = (".pyc", ".pyo")
 # Guess the runtime from the handler file when --runtime isn't given.
 RUNTIME_BY_SUFFIX = {".py": "python3.12", ".js": "nodejs20.x", ".mjs": "nodejs20.x"}
 
+# Runtimes that need a build step before packaging.
+BUILD_RUNTIMES = ("nodejs20.x", "nodejs18.x", "java17", "java21", "go1.x")
+
+
+def _skip(rel: Path) -> bool:
+    return any(part in SKIP_DIRS for part in rel.parts) or rel.suffix in SKIP_SUFFIXES
+
 
 # --------------------------------------------------------------------------- packaging
 
@@ -149,9 +156,218 @@ def python_dependencies(source: Path, runtime: str | None, say: Callable[[str], 
 
 def package(source: Path, runtime: str | None, deps: bool = True, say: Callable[[str], None] | None = None) -> bytes:
     """The function's zip: the code plus, for Python, what requirements.txt asks for."""
+    return package_for_runtime(source, runtime, deps, say)
+
+
+# --------------------------------------------------------------------------- Node.js packaging
+
+
+def _node_runtime(source: Path) -> str | None:
+    """Guess the Node runtime from package.json engines or default to nodejs20.x."""
+    pkg = source / "package.json"
+    if pkg.is_file():
+        try:
+            data = json.loads(pkg.read_text())
+            engines = data.get("engines", {})
+            node_version = engines.get("node", "")
+            if node_version:
+                major = "".join(ch for ch in node_version.split(".")[0] if ch.isdigit()) or "20"
+                return f"nodejs{major}.x"
+        except (json.JSONDecodeError, OSError):
+            pass
+    return "nodejs20.x"
+
+
+def _node_entry_point(source: Path) -> str | None:
+    """Read the entry point from package.json 'main' field."""
+    pkg = source / "package.json"
+    if pkg.is_file():
+        try:
+            data = json.loads(pkg.read_text())
+            return data.get("main", "index.js")
+        except (json.JSONDecodeError, OSError):
+            pass
+    return "index.js"
+
+
+def node_dependencies(source: Path, runtime: str | None, say: Callable[[str], None] | None = None) -> Path | None:
+    """Install package.json dependencies once into a cache folder and return it."""
+    pkg = source / "package.json"
+    if not pkg.is_file():
+        return None
+    if runtime and not runtime.startswith("nodejs"):
+        return None
+    digest = hashlib.sha256(pkg.read_bytes()).hexdigest()[:16]
+    target = cli_root() / "lambda-deps" / f"node-{digest}"
+    if (target / ".awsemu-complete").exists():
+        return target
+    partial = target.with_name(digest + ".partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    partial.mkdir(parents=True)
+    if say:
+        say("installing npm dependencies for the function…")
+    npm = shutil.which("npm")
+    if not npm:
+        shutil.rmtree(partial, ignore_errors=True)
+        raise errors.RuntimeErrorWithHint(
+            "package.json needs npm, and there's none (install Node, or pass --no-deps)"
+        )
+    done = subprocess.run(
+        [npm, "install", "--omit=dev", "--no-audit", "--no-fund", "--prefix", str(partial)],
+        capture_output=True,
+        text=True,
+        cwd=str(source),
+    )
+    if done.returncode != 0:
+        shutil.rmtree(partial, ignore_errors=True)
+        tail = "\n".join((done.stderr or done.stdout).strip().splitlines()[-5:])
+        raise errors.RuntimeErrorWithHint(f"npm couldn't install dependencies:\n{tail}")
+    # npm installs into partial/node_modules; move up one level
+    node_modules = partial / "node_modules"
+    if node_modules.is_dir():
+        for item in partial.iterdir():
+            if item != node_modules:
+                item.rename(target / item.name)
+        node_modules.rename(target / "node_modules")
+    else:
+        # npm may install directly in partial when there's no package-lock
+        for item in partial.iterdir():
+            item.rename(target / item.name)
+    shutil.rmtree(partial, ignore_errors=True)
+    (target / ".awsemu-complete").touch()
+    return target
+
+
+# --------------------------------------------------------------------------- Java packaging
+
+
+def _java_runtime(source: Path) -> str | None:
+    """Guess the Java runtime from pom.xml or default to java17."""
+    if (source / "pom.xml").is_file() or (source / "build.gradle").is_file():
+        return "java17"
+    return None
+
+
+def _java_jar(source: Path) -> Path | None:
+    """Find a built JAR in target/ or build/libs/."""
+    for pattern in ("target/*.jar", "build/libs/*.jar"):
+        matches = sorted(source.glob(pattern))
+        for m in matches:
+            if "original" not in m.name and "sources" not in m.name and "javadoc" not in m.name:
+                return m
+    return None
+
+
+def java_package(source: Path, say: Callable[[str], None] | None = None) -> bytes:
+    """Build a Java function JAR and return it as a zip with the JAR at the root."""
+    mvn = shutil.which("mvn")
+    gradle = shutil.which("gradle") or shutil.which("gradle.bat")
+
+    if mvn and (source / "pom.xml").is_file():
+        if say:
+            say("building Java function with Maven…")
+        done = subprocess.run(
+            ["mvn", "package", "-DskipTests", "-q"],
+            capture_output=True,
+            text=True,
+            cwd=str(source),
+        )
+        if done.returncode != 0:
+            tail = "\n".join((done.stderr or done.stdout).strip().splitlines()[-5:])
+            raise errors.RuntimeErrorWithHint(f"mvn couldn't build the function:\n{tail}")
+    elif gradle and (source / "build.gradle").is_file():
+        if say:
+            say("building Java function with Gradle…")
+        done = subprocess.run(
+            [gradle, "build", "-x", "test", "-q"],
+            capture_output=True,
+            text=True,
+            cwd=str(source),
+        )
+        if done.returncode != 0:
+            tail = "\n".join((done.stderr or done.stdout).strip().splitlines()[-5:])
+            raise errors.RuntimeErrorWithHint(f"gradle couldn't build the function:\n{tail}")
+    else:
+        raise errors.RuntimeErrorWithHint(
+            "no pom.xml or build.gradle found, and neither mvn nor gradle is available"
+        )
+
+    jar = _java_jar(source)
+    if not jar:
+        raise errors.RuntimeErrorWithHint("no JAR produced by the build; check your build configuration")
+
+    # Package the JAR at the zip root as function.jar
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        info = zipfile.ZipInfo("function.jar", date_time=(1980, 1, 1, 0, 0, 0))
+        info.external_attr = (jar.stat().st_mode & 0o777 | 0o100000) << 16
+        info.compress_type = zipfile.ZIP_DEFLATED
+        zf.writestr(info, jar.read_bytes())
+    return buf.getvalue()
+
+
+# --------------------------------------------------------------------------- Go packaging
+
+
+def _go_runtime(source: Path) -> str | None:
+    """Guess the Go runtime from go.mod."""
+    return "go1.x" if (source / "go.mod").is_file() else None
+
+
+def go_package(source: Path, say: Callable[[str], None] | None = None) -> bytes:
+    """Build a Go function binary and return it as a zip with the binary at the root."""
+    go = shutil.which("go")
+    if not go:
+        raise errors.RuntimeErrorWithHint("go.mod found but the 'go' tool isn't available")
+    if say:
+        say("building Go function…")
+    # Build for Linux (Lambda runs on Linux) regardless of host OS
+    env = dict(os.environ)
+    env["GOOS"] = "linux"
+    env["GOARCH"] = "amd64"
+    done = subprocess.run(
+        [go, "build", "-o", "function", "."],
+        capture_output=True,
+        text=True,
+        cwd=str(source),
+        env=env,
+    )
+    if done.returncode != 0:
+        tail = "\n".join((done.stderr or done.stdout).strip().splitlines()[-5:])
+        raise errors.RuntimeErrorWithHint(f"go build couldn't build the function:\n{tail}")
+    binary = source / "function"
+    if not binary.is_file():
+        raise errors.RuntimeErrorWithHint("go build didn't produce a 'function' binary")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        info = zipfile.ZipInfo("function", date_time=(1980, 1, 1, 0, 0, 0))
+        info.external_attr = (binary.stat().st_mode & 0o777 | 0o100000) << 16
+        info.compress_type = zipfile.ZIP_DEFLATED
+        zf.writestr(info, binary.read_bytes())
+    binary.unlink()
+    return buf.getvalue()
+
+
+# --------------------------------------------------------------------------- unified packaging
+
+
+def package_for_runtime(
+    source: Path, runtime: str | None, deps: bool = True, say: Callable[[str], None] | None = None
+) -> bytes:
+    """Package a function for any supported runtime.
+
+    Python: code + requirements.txt (pip).
+    Node.js: code + package.json dependencies (npm).
+    Java: build with Maven or Gradle, package the JAR.
+    Go: build with `go build`, package the binary.
+    """
+    if runtime and runtime.startswith("nodejs"):
+        return build_zip(source, node_dependencies(source, runtime, say) if deps else None)
+    if runtime and runtime.startswith("java"):
+        return java_package(source, say)
+    if runtime and runtime.startswith("go"):
+        return go_package(source, say)
     return build_zip(source, python_dependencies(source, runtime, say) if deps else None)
-
-
 def fingerprint(source: Path) -> tuple[Any, ...]:
     """What changes when a packaged file is saved, added or removed (cheap to poll)."""
     files = [(source, source.name)] if source.is_file() else _files(source)
@@ -172,7 +388,17 @@ def guess_handler_and_runtime(source: Path) -> tuple[str | None, str | None]:
     elif source.is_dir():
         preferred = [
             source / n
-            for n in ("lambda_function.py", "app.py", "handler.py", "main.py", "index.mjs", "index.js", "app.js")
+            for n in (
+                "lambda_function.py",
+                "app.py",
+                "handler.py",
+                "main.py",
+                "index.mjs",
+                "index.js",
+                "app.js",
+                "Handler.java",
+                "main.go",
+            )
         ]
         others = sorted(
             p for p in source.iterdir() if p.is_file() and p.suffix in RUNTIME_BY_SUFFIX and p not in preferred
@@ -185,16 +411,20 @@ def guess_handler_and_runtime(source: Path) -> tuple[str | None, str | None]:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")
         for fn in ("lambda_handler", "handler", "main"):
-            if (path.suffix == ".py" and f"def {fn}(" in text) or (
-                path.suffix in (".js", ".mjs")
-                and (
-                    f"exports.{fn}" in text
-                    or f"export const {fn}" in text
-                    or f"export async function {fn}" in text
-                    or f"export function {fn}" in text
-                )
+            if path.suffix == ".py" and f"def {fn}(" in text:
+                return f"{path.stem}.{fn}", RUNTIME_BY_SUFFIX.get(path.suffix)
+            if path.suffix in (".js", ".mjs") and (
+                f"exports.{fn}" in text
+                or f"export const {fn}" in text
+                or f"export async function {fn}" in text
+                or f"export function {fn}" in text
             ):
                 return f"{path.stem}.{fn}", RUNTIME_BY_SUFFIX.get(path.suffix)
+            if path.suffix == ".java" and f"public class {fn}" in text:
+                class_name = path.stem
+                return f"{class_name}::{fn}", "java17"
+            if path.suffix == ".go" and f"func {fn}(" in text:
+                return f"{path.stem}", "go1.x"
     return None, None
 
 

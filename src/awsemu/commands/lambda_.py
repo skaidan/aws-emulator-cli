@@ -76,24 +76,58 @@ def ls(c: Ctx, as_json: bool):
 @click.argument("name", required=False, shell_complete=complete("function"))
 @click.argument("source", type=click.Path(exists=True, path_type=Path), required=False)
 @click.option("--handler", help="e.g. app.handler (guessed from the code if omitted).")
-@click.option("--runtime", help="e.g. python3.12, nodejs20.x (guessed if omitted).")
+@click.option("--runtime", help="e.g. python3.12, nodejs20.x, java17, go1.x (guessed if omitted).")
 @click.option("--role", metavar="ARN", help=f"Execution role (default: creates '{DEFAULT_ROLE_NAME}').")
 @click.option("-e", "--env", "env_pairs", multiple=True, metavar="KEY=VALUE", help="Environment variable. Repeatable.")
+@click.option("--env-file", type=click.Path(exists=True, dir_okay=False), metavar="FILE", help="Read environment from a .env file (defaults to .env in the source folder).")
 @click.option("--timeout", type=click.IntRange(1, 900), help="Seconds.")
 @click.option("--memory", type=click.IntRange(128, 10240), help="MB.")
 @click.option(
     "--deps/--no-deps",
     default=True,
     show_default=True,
-    help="Install a folder's requirements.txt into the package (Python).",
+    help="Install dependencies (requirements.txt, package.json, pom.xml, build.gradle, go.mod).",
 )
+@click.option(
+    "--layer",
+    "layers",
+    multiple=True,
+    metavar="DIR",
+    help="Lambda layer folder to include (its contents are extracted at the zip root). Repeatable.",
+)
+@click.option(
+    "--package-type",
+    "package_type",
+    type=click.Choice(["Zip", "Image"]),
+    default="Zip",
+    show_default=True,
+    help="Zip (code + dependencies) or Image (container image from a Dockerfile).",
+)
+@click.option("--debug", is_flag=True, help="Configure the function for debugging (debugpy for Python, Node inspector for Node.js).")
 @click.option("-w", "--watch", is_flag=True, help="Keep running and redeploy when a file changes.")
 @click.option(
     "--invoke", "invoke_payload", metavar="JSON", help="Invoke the function with this payload after each deploy."
 )
 @pass_ctx
 @handle_errors
-def deploy(c: Ctx, name, source, handler, runtime, role, env_pairs, timeout, memory, deps, watch, invoke_payload):
+def deploy(
+    c: Ctx,
+    name,
+    source,
+    handler,
+    runtime,
+    role,
+    env_pairs,
+    env_file,
+    timeout,
+    memory,
+    deps,
+    layers,
+    package_type,
+    debug,
+    watch,
+    invoke_payload,
+):
     """Create or update a function from a folder, a single file or a .zip.
 
     With only a path, the function is named after it (./orders -> orders).
@@ -104,6 +138,10 @@ def deploy(c: Ctx, name, source, handler, runtime, role, env_pairs, timeout, mem
       awsemu lambda deploy hello ./hello.py
       awsemu lambda deploy api ./src --handler app.handler -e STAGE=local
       awsemu lambda deploy ./orders --watch --invoke '{"id": 1}'
+      awsemu lambda deploy node-fn ./src --runtime nodejs20.x --handler index.handler
+      awsemu lambda deploy java-fn ./src --runtime java17 --handler com.example.Handler::handleRequest
+      awsemu lambda deploy go-fn ./src --runtime go1.x
+      awsemu lambda deploy my-fn ./src --layer ./layers/powertools --debug
     """
     if source is None:
         if name is None or not Path(name).exists():
@@ -118,11 +156,26 @@ def deploy(c: Ctx, name, source, handler, runtime, role, env_pairs, timeout, mem
     if watch and source.is_file() and source.suffix == ".zip":
         raise click.UsageError("--watch needs a folder or a source file, not a .zip")
 
+    # Environment from .env file
+    env = parse_env(env_pairs)
+    if env_file is None:
+        default_env = source / ".env" if source.is_dir() else source.parent / ".env"
+        if default_env.is_file():
+            env_file = str(default_env)
+    if env_file:
+        env_path = Path(env_file)
+        for line in env_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if "=" in line:
+                k, _, v = line.partition("=")
+                env[k.strip()] = v.strip()
+
     guessed_handler, guessed_runtime = guess_handler_and_runtime(source)
     handler = handler or guessed_handler
     runtime = runtime or guessed_runtime
     lam = client("lambda", c.port)
-    env = parse_env(env_pairs)
 
     config: dict = {}
     if handler:
@@ -135,24 +188,50 @@ def deploy(c: Ctx, name, source, handler, runtime, role, env_pairs, timeout, mem
         config["MemorySize"] = memory
     if env:
         config["Environment"] = {"Variables": env}
+    if layers:
+        config["Layers"] = list(layers)
+    if debug:
+        if runtime and runtime.startswith("python"):
+            config["Environment"] = config.get("Environment", {"Variables": {}})
+            config["Environment"]["Variables"]["AWS_LAMBDA_EXEC_WRAPPER"] = "/opt/debugpy"
+        elif runtime and runtime.startswith("nodejs"):
+            config["Environment"] = config.get("Environment", {"Variables": {}})
+            config["Environment"]["Variables"]["NODE_OPTIONS"] = "--inspect"
 
-    code = package(source, runtime, deps, ui.info)
+    if package_type == "Image":
+        dockerfile = source / "Dockerfile" if source.is_dir() else None
+        if not dockerfile or not dockerfile.is_file():
+            raise click.UsageError("--package-type Image needs a Dockerfile in the source folder")
+        # Container image functions don't use a zip; the emulator handles the image
+        code = None
+    else:
+        code = package(source, runtime, deps, ui.info)
+
     if function_exists(lam, name):
-        lam.update_function_code(FunctionName=name, ZipFile=code)
-        wait_function(lam, "function_updated_v2", name)
+        if code is not None:
+            lam.update_function_code(FunctionName=name, ZipFile=code)
+            wait_function(lam, "function_updated_v2", name)
         if role:
             config["Role"] = role
         if config:
             lam.update_function_configuration(FunctionName=name, **config)
             wait_function(lam, "function_updated_v2", name)
-        ui.success(f"updated {name} ({ui.human_size(len(code))})")
+        ui.success(f"updated {name} ({ui.human_size(len(code)) if code else 'image'})")
     else:
         if not handler or not runtime:
             raise click.UsageError("couldn't guess the handler/runtime; pass --handler and --runtime")
         config["Role"] = role or ensure_role(client("iam", c.port))
-        lam.create_function(FunctionName=name, Code={"ZipFile": code}, **config)
+        config["PackageType"] = package_type
+        if code is not None:
+            lam.create_function(FunctionName=name, Code={"ZipFile": code}, **config)
+        else:
+            lam.create_function(
+                FunctionName=name,
+                Code={"ImageUri": f"{name}-image:latest"},
+                **config,
+            )
         wait_function(lam, "function_active_v2", name)
-        ui.success(f"created {name}: {runtime}, handler {handler} ({ui.human_size(len(code))})")
+        ui.success(f"created {name}: {runtime}, handler {handler} ({package_type})")
         if not watch and invoke_payload is None:
             ui.echo(f"Try: awsemu lambda invoke {name} '{{}}'", "muted")
 
@@ -163,7 +242,7 @@ def deploy(c: Ctx, name, source, handler, runtime, role, env_pairs, timeout, mem
         if not ok:
             raise SystemExit(exitcodes.FAILED)
         return
-    _watch(lam, name, source, runtime, deps, invoke_payload, code)
+    _watch(lam, name, source, runtime, deps, invoke_payload, code, package_type=package_type)
 
 
 POLL_SECONDS = 0.5
@@ -191,13 +270,13 @@ def _invoke_and_show(lam, name: str, payload: str) -> bool:
     return True
 
 
-def _watch(lam, name, source, runtime, deps, invoke_payload, code, *, max_rounds=None) -> None:
+def _watch(lam, name, source, runtime, deps, invoke_payload, code, *, max_rounds=None, package_type: str = "Zip") -> None:
     """Poll the files and redeploy the code when it changes, until Ctrl+C.
 
     A failed deploy (a syntax error the emulator rejects, pip failing) is shown and
     the watch goes on: the next save tries again. ``max_rounds`` is for tests."""
     last_print = fingerprint(source)
-    last_sha = hashlib.sha256(code).digest()
+    last_sha = hashlib.sha256(code).digest() if code else b""
     ui.echo(f"watching {source} — save a file to redeploy {name}, Ctrl+C to stop", "muted")
     rounds = 0
     try:
