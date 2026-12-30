@@ -1,6 +1,6 @@
 """AWS CodeCommit (v0.17).
 
-Repositories. Overview/describe and seeds.
+Repositories. Overview/describe, seeds, snapshot and watch support.
 """
 
 from __future__ import annotations
@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
@@ -41,6 +42,40 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no CodeCommit repository in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """CodeCommit repositories by name: created once, never changed or deleted."""
+    c = clients.client("codecommit", port)
+    for entry in seed.section("codecommit_repositories"):
+        name = entry["name"]
+        try:
+            existing = next((r for r in _repositories(c) if r.get("repositoryName") == name), None)
+            if existing:
+                report.add("codecommit repository", name, "unchanged")
+                continue
+            c.create_repository(repositoryName=name)
+            report.add("codecommit repository", name, "created")
+        except Exception as exc:
+            report.add("codecommit repository", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``codecommit_repositories`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for r in _repositories(c):
+        entry: dict[str, Any] = {"name": r.get("repositoryName", "")}
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("codecommit", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """CodeCommit repositories are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="codecommit",
     label="CodeCommit repositories",
@@ -49,11 +84,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("repository", names),
     completions={"repository": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="codecommit_repositories",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

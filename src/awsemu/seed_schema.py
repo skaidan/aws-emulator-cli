@@ -40,6 +40,8 @@ SECTIONS = (
     "opensearch_domains",
     "msk_clusters",
     "iot_things",
+    "trails",
+    "codecommit_repositories",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -110,6 +112,8 @@ FIELDS = {
     "opensearch_domains": {"name", "engine_version", "cluster_config", "ebs_options"},
     "msk_clusters": {"name", "kafka_version", "number_of_broker_nodes", "broker_node_group_info"},
     "iot_things": {"name", "thing_type", "attributes"},
+    "trails": {"name", "s3_bucket", "s3_prefix", "sns_topic", "include_global_service_events", "is_multi_region_trail"},
+    "codecommit_repositories": {"name"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

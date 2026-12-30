@@ -1,6 +1,7 @@
 """AWS CloudTrail (v0.17).
 
 Show the management events the emulator records, next to the proxy's calls.
+Trails can be seeded, exported and imported.
 """
 
 from __future__ import annotations
@@ -8,6 +9,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
@@ -47,6 +49,61 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no CloudTrail trail in {full}", "Use arn:aws:cloudtrail:REGION:ACCOUNT:trail/NAME.")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """CloudTrail trails by name: created once, never changed or deleted."""
+    c = clients.client("cloudtrail", port)
+    for entry in seed.section("trails"):
+        name = entry["name"]
+        try:
+            existing = next((t for t in _trails(c) if t.get("Name") == name), None)
+            if existing:
+                report.add("trail", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"Name": name}
+            if entry.get("s3_bucket"):
+                args["S3BucketName"] = entry["s3_bucket"]
+            if entry.get("s3_prefix"):
+                args["S3KeyPrefix"] = entry["s3_prefix"]
+            if entry.get("sns_topic"):
+                args["SnsTopicName"] = entry["sns_topic"]
+            if entry.get("include_global_service_events") is not None:
+                args["IncludeGlobalServiceEvents"] = entry["include_global_service_events"]
+            if entry.get("is_multi_region_trail") is not None:
+                args["IsMultiRegionTrail"] = entry["is_multi_region_trail"]
+            c.create_trail(**args)
+            report.add("trail", name, "created")
+        except Exception as exc:
+            report.add("trail", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``trails`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for t in _trails(c):
+        entry: dict[str, Any] = {"name": t.get("Name", "")}
+        if t.get("S3BucketName"):
+            entry["s3_bucket"] = t["S3BucketName"]
+        if t.get("S3KeyPrefix"):
+            entry["s3_prefix"] = t["S3KeyPrefix"]
+        if t.get("SnsTopicName"):
+            entry["sns_topic"] = t["SnsTopicName"]
+        if t.get("IncludeGlobalServiceEvents") is not None:
+            entry["include_global_service_events"] = t["IncludeGlobalServiceEvents"]
+        if t.get("IsMultiRegionTrail") is not None:
+            entry["is_multi_region_trail"] = t["IsMultiRegionTrail"]
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("cloudtrail", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """CloudTrail trails are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="cloudtrail",
     label="CloudTrail trails",
@@ -55,11 +112,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("trail", names),
     completions={"trail": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="trails",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

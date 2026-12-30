@@ -895,4 +895,18 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         if "attributes" in t and not isinstance(t["attributes"], dict):
             v.add(path + ("attributes",), "must be a mapping")
 
+    # trails
+    for path, t in items("trails"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["trails"], path)
+        if "s3_bucket" in t and not isinstance(t["s3_bucket"], str):
+            v.add(path + ("s3_bucket",), "must be a bucket name")
+        if "sns_topic" in t and not isinstance(t["sns_topic"], str):
+            v.add(path + ("sns_topic",), "must be an SNS topic name")
+
+    # codecommit_repositories
+    for path, t in items("codecommit_repositories"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["codecommit_repositories"], path)
+
     return v.problems

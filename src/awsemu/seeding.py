@@ -49,6 +49,8 @@ APPLY_ORDER = (
     "opensearch_domains",
     "msk_clusters",
     "iot_things",
+    "trails",
+    "codecommit_repositories",
 )
 
 
