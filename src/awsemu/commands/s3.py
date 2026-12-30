@@ -210,3 +210,103 @@ def presign(c: Ctx, target: str, expires: int, for_put: bool):
     op = "put_object" if for_put else "get_object"
     url = client("s3", c.port).generate_presigned_url(op, Params={"Bucket": bucket, "Key": key}, ExpiresIn=expires)
     click.echo(url)
+
+
+@s3.command(name="sync")
+@click.argument("source", type=click.Path(exists=True, dir_okay=True, path_type=Path))
+@click.argument("target", shell_complete=complete("s3path"))
+@click.option("--watch", is_flag=True, help="Watch the directory for changes and resync automatically.")
+@click.option("--delete", is_flag=True, help="Delete objects in the bucket that no longer exist locally.")
+@pass_ctx
+@handle_errors
+def sync(c: Ctx, source: Path, target: str, watch: bool, delete: bool):
+    """Sync a local directory to s3://BUCKET[/PREFIX].
+
+    Uploads every file under SOURCE to the bucket, preserving the directory
+    structure. With --watch, resyncs whenever a file changes.
+
+    \b
+      awsemu s3 sync ./site s3://my-bucket
+      awsemu s3 sync ./site s3://my-bucket --watch
+      awsemu s3 sync ./site s3://my-bucket/static --delete
+    """
+    import time
+    import os
+
+    bucket, prefix = split_uri(target)
+    s3c = client("s3", c.port)
+    base = prefix if (not prefix or prefix.endswith("/")) else prefix + "/"
+
+    def _sync_once() -> int:
+        files = [p for p in sorted(source.rglob("*")) if p.is_file()]
+        uploaded = 0
+        for f in files:
+            dest = base + f.relative_to(source).as_posix()
+            s3c.upload_file(str(f), bucket, dest)
+            uploaded += 1
+        if delete:
+            # Delete objects in the bucket that no longer exist locally
+            local_keys = {base + f.relative_to(source).as_posix() for f in files}
+            paginator = s3c.get_paginator("list_objects_v2")
+            for page in paginator.paginate(Bucket=bucket, Prefix=prefix or ""):
+                for o in page.get("Contents", []):
+                    key = o["Key"]
+                    if key not in local_keys and key.startswith(prefix or ""):
+                        s3c.delete_object(Bucket=bucket, Key=key)
+        return uploaded
+
+    if not watch:
+        n = _sync_once()
+        ui.success(f"synced {n} file(s) to s3://{bucket}/{prefix}")
+        return
+
+    # Watch mode: poll for changes
+    last_mtimes: dict[str, float] = {}
+
+    def _file_states() -> dict[str, float]:
+        states: dict[str, float] = {}
+        for f in source.rglob("*"):
+            if f.is_file():
+                try:
+                    states[str(f)] = os.path.getmtime(f)
+                except OSError:
+                    pass
+        return states
+
+    last_mtimes = _file_states()
+    ui.success(f"synced {_sync_once()} file(s) to s3://{bucket}/{prefix} (watching for changes...)", style="info")
+    ui.echo("Press Ctrl+C to stop watching.", style="muted")
+
+    import signal
+
+    stopping = False
+
+    def cleanup(signum=None, frame=None):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, cleanup)
+    signal.signal(signal.SIGTERM, cleanup)
+
+    while not stopping:
+        time.sleep(1)
+        states = _file_states()
+        changed = False
+        for path, mtime in states.items():
+            if path not in last_mtimes or last_mtimes[path] != mtime:
+                changed = True
+                break
+        for path in last_mtimes:
+            if path not in states:
+                changed = True
+                break
+        if changed:
+            last_mtimes = states
+            ui.echo("\nchanges detected, resyncing...", style="info")
+            try:
+                n = _sync_once()
+                ui.success(f"synced {n} file(s)")
+            except Exception as exc:
+                ui.error(f"sync failed: {exc}", "Fix the files and save again.")
+    ui.success("stopped watching.")
+
