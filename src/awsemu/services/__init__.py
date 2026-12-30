@@ -191,6 +191,12 @@ ORDER = (
     "personalize",
     "bedrock_data_automation",
     "bedrock_agentcore",
+    "iot_sitewise",
+    "greengrass_v2",
+    "iot_twinmaker",
+    "lambda_microvms",
+    "eventbridge_v2",
+    "end_user_messaging",
 )
 
 _REGISTRY: dict[str, Service] | None = None
