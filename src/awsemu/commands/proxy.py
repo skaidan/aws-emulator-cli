@@ -109,6 +109,12 @@ def proxy():
     help="Send at most N calls to AWS.",
 )
 @click.option("--yes", is_flag=True, help="Don't ask before using a real account for shadow mode.")
+@click.option(
+    "--chaos",
+    type=click.Choice(["light", "heavy"]),
+    help="Chaos profile: light (5% throttling, 100ms latency on some services) or heavy "
+    "(20% throttling, 10% 5xx errors, 500ms latency on some services).",
+)
 @click.option("--foreground", is_flag=True, hidden=True)
 @pass_ctx
 @handle_errors
@@ -125,6 +131,7 @@ def start(
     shadow_region,
     shadow_max,
     yes,
+    chaos,
     foreground,
 ):
     """Start the proxy in front of the emulator on --port.
@@ -136,6 +143,30 @@ def start(
     specs = list(specs) or (proj.faults if proj else [])
     bodies = bodies or bool(proj and proj.proxy_bodies)
     rules = _parse_rules(specs)
+
+    # Chaos profiles: pre-made sets of fault rules.
+    if chaos == "light":
+        rules.extend(
+            _parse_rules(
+                [
+                    "dynamodb=throttle@5%",
+                    "s3=latency:100ms@10%",
+                    "sqs=throttle@5%",
+                ]
+            )
+        )
+    elif chaos == "heavy":
+        rules.extend(
+            _parse_rules(
+                [
+                    "dynamodb=throttle@20%",
+                    "s3=latency:500ms@10%",
+                    "sqs=throttle@20%",
+                    "lambda=503@10%",
+                    "ec2=throttle@10%",
+                ]
+            )
+        )
     listen = default_listen(c.port) if listen is None else listen
     if px.running(c.port):
         state = px.read_state(c.port) or {}
