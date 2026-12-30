@@ -1147,4 +1147,9 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["cloudfront_distributions"], path)
 
+    # wafv2_web_acls
+    for path, t in items("wafv2_web_acls"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["wafv2_web_acls"], path)
+
     return v.problems

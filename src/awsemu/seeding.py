@@ -91,6 +91,7 @@ APPLY_ORDER = (
     "elasticbeanstalk_applications",
     "elasticbeanstalk_environments",
     "cloudfront_distributions",
+    "wafv2_web_acls",
 )
 
 
