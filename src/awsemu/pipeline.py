@@ -69,6 +69,12 @@ def identify(server: ProxyServer, ex: Exchange) -> None:
         ex.ident = awscalls.Identified()
 
 
+def add_latency(server: ProxyServer, ex: Exchange) -> None:
+    """Add latency to every call if the proxy was started with --latency."""
+    if server.latency_ms:
+        time.sleep(server.latency_ms / 1000)
+
+
 def inject_faults(server: ProxyServer, ex: Exchange) -> None:
     ex.decision = decision = server.faults.decide(ex.ident.service, ex.ident.operation, ex.ident.resource)
     if decision.latency_ms:

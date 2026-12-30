@@ -115,6 +115,14 @@ def proxy():
     help="Chaos profile: light (5% throttling, 100ms latency on some services) or heavy "
     "(20% throttling, 10% 5xx errors, 500ms latency on some services).",
 )
+@click.option(
+    "--latency",
+    "latency_ms",
+    type=click.IntRange(0, 60000),
+    metavar="MS|REGION",
+    help="Add latency to every call: a number of ms (e.g. 500ms) or an AWS region name "
+    "(us-east-1, eu-west-1, ap-northeast-1, ...) to mimic that region's round-trip.",
+)
 @click.option("--foreground", is_flag=True, hidden=True)
 @pass_ctx
 @handle_errors
@@ -132,6 +140,7 @@ def start(
     shadow_max,
     yes,
     chaos,
+    latency_ms,
     foreground,
 ):
     """Start the proxy in front of the emulator on --port.
@@ -167,6 +176,27 @@ def start(
                 ]
             )
         )
+
+    # Latency profile: a region name or a number of ms.
+    LATENCY_MS = {
+        "us-east-1": 0,
+        "us-west-1": 60,
+        "us-west-2": 60,
+        "eu-west-1": 80,
+        "eu-central-1": 100,
+        "eu-west-2": 90,
+        "ap-northeast-1": 150,
+        "ap-northeast-2": 150,
+        "ap-southeast-1": 200,
+        "ap-southeast-2": 200,
+        "ap-south-1": 220,
+        "sa-east-1": 250,
+        "ca-central-1": 40,
+        "af-south-1": 200,
+        "me-south-1": 150,
+    }
+    if latency_ms is not None:
+        latency_ms = LATENCY_MS.get(latency_ms.lower(), int(latency_ms))
     listen = default_listen(c.port) if listen is None else listen
     if px.running(c.port):
         state = px.read_state(c.port) or {}
@@ -182,7 +212,7 @@ def start(
         if not foreground:
             _confirm_shadow(shadow, yes)
     if detach:
-        state = px.start_detached(c.port, listen, specs, tls=not no_tls, bodies=bodies, host=host, shadow=shadow)
+        state = px.start_detached(c.port, listen, specs, tls=not no_tls, bodies=bodies, host=host, shadow=shadow, latency_ms=latency_ms)
         _started(state, rules)
         return
 
@@ -203,6 +233,7 @@ def start(
             bodies=bodies,
             host=host,
             shadow=shadow,
+            latency_ms=latency_ms,
         )
     except OSError as exc:
         raise RuntimeErrorWithHint(
