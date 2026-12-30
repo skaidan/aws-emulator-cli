@@ -45,6 +45,10 @@ APPLY_ORDER = (
     "sampling_rules",
     "table_buckets",
     "vector_buckets",
+    "appsync_apis",
+    "opensearch_domains",
+    "msk_clusters",
+    "iot_things",
 )
 
 

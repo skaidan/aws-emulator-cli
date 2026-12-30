@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages, unique_names
@@ -65,6 +66,45 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no OpenSearch domain in {full}", "Use arn:aws:es:REGION:ACCOUNT:domain/NAME.")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """OpenSearch domains by name: created once, never changed or deleted."""
+    c = clients.client("opensearch", port)
+    for entry in seed.section("opensearch_domains"):
+        name = entry["name"]
+        try:
+            existing = next((d for d in _domains(c) if d.get("DomainName") == name), None)
+            if existing:
+                report.add("opensearch domain", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"DomainName": name}
+            if entry.get("engine_version"):
+                args["EngineVersion"] = entry["engine_version"]
+            c.create_domain(**args)
+            report.add("opensearch domain", name, "created")
+        except Exception as exc:
+            report.add("opensearch domain", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``opensearch_domains`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for d in _domains(c):
+        entry: dict[str, Any] = {"name": d.get("DomainName", "")}
+        if d.get("EngineVersion"):
+            entry["engine_version"] = d["EngineVersion"]
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("opensearch", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Not yet: OpenSearch domains are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="opensearch",
     label="OpenSearch domains and collections",
@@ -73,11 +113,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("domain", names),
     completions={"domain": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet: domains and collections planned for v0.16 seeds",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="opensearch_domains",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

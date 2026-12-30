@@ -1,14 +1,11 @@
-"""AWS AppSync: GraphQL APIs, schemas and resolvers (v0.16, first service).
-
-Only the registry hooks exist here; the ``awsemu appsync`` commands
-(``ls``, ``query``) and seed support are added on top of this registration.
-"""
+"""AWS AppSync: GraphQL APIs, schemas and resolvers (v0.16)."""
 
 from __future__ import annotations
 
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages, unique_names
@@ -46,6 +43,45 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no AppSync API in {full}", "Use arn:aws:appsync:REGION:ACCOUNT:apis/ID.")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """GraphQL APIs by name: created once, never changed or deleted."""
+    c = clients.client("appsync", port)
+    for entry in seed.section("appsync_apis"):
+        name = entry["name"]
+        try:
+            existing = next((a for a in _summaries(c) if a["name"] == name), None)
+            if existing:
+                report.add("appsync api", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"name": name}
+            if entry.get("authentication_type"):
+                args["authenticationType"] = entry["authentication_type"]
+            c.create_graphql_api(**args)
+            report.add("appsync api", name, "created")
+        except Exception as exc:
+            report.add("appsync api", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``appsync_apis`` from the emulator: APIs only (schemas/resolvers left out for now)."""
+    out: list[dict[str, Any]] = []
+    for a in _summaries(c):
+        entry: dict[str, Any] = {"name": a["name"]}
+        if a.get("authenticationType"):
+            entry["authentication_type"] = a["authenticationType"]
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("appsync", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Not yet: AppSync APIs are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="appsync",
     label="AppSync GraphQL APIs",
@@ -54,11 +90,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("api", names),
     completions={"api": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet: AppSync APIs, schemas and resolvers are planned for v0.16 seeds",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="appsync_apis",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

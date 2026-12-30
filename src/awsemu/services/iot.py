@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages, unique_names
@@ -61,6 +62,47 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no IoT thing in {full}", "Use arn:aws:iot:REGION:ACCOUNT:thing/NAME.")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """IoT things by name: created once, never changed or deleted."""
+    c = clients.client("iot", port)
+    for entry in seed.section("iot_things"):
+        name = entry["name"]
+        try:
+            existing = next((t for t in _things(c) if t["thingName"] == name), None)
+            if existing:
+                report.add("iot thing", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"thingName": name}
+            if entry.get("thing_type"):
+                args["thingTypeName"] = entry["thing_type"]
+            c.create_thing(**args)
+            report.add("iot thing", name, "created")
+        except Exception as exc:
+            report.add("iot thing", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``iot_things`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for t in _things(c):
+        entry: dict[str, Any] = {"name": t.get("thingName", "")}
+        if t.get("thingTypeName"):
+            entry["thing_type"] = t["thingTypeName"]
+        if t.get("attributes"):
+            entry["attributes"] = t["attributes"]
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("iot", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Not yet: IoT things are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="iot",
     label="IoT things, policies and certificates",
@@ -69,11 +111,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("thing", names),
     completions={"thing": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet: things, policies and certificates planned for v0.16 seeds",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="iot_things",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

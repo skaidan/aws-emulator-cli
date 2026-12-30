@@ -861,4 +861,38 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         if "compression" in s3 and s3["compression"] not in COMPRESSIONS:
             v.add(where + ("compression",), f"must be one of {', '.join(COMPRESSIONS)}")
 
+    # appsync_apis
+    for path, api in items("appsync_apis"):
+        v.name(api, path, seen)
+        v.keys(api, FIELDS["appsync_apis"], path)
+        if "schemas" in api and not isinstance(api["schemas"], list):
+            v.add(path + ("schemas",), "must be a list")
+        if "resolvers" in api and not isinstance(api["resolvers"], list):
+            v.add(path + ("resolvers",), "must be a list")
+        if "datasources" in api and not isinstance(api["datasources"], list):
+            v.add(path + ("datasources",), "must be a list")
+
+    # opensearch_domains
+    for path, d in items("opensearch_domains"):
+        v.name(d, path, seen)
+        v.keys(d, FIELDS["opensearch_domains"], path)
+        if "cluster_config" in d and not isinstance(d["cluster_config"], dict):
+            v.add(path + ("cluster_config",), "must be a mapping")
+        if "ebs_options" in d and not isinstance(d["ebs_options"], dict):
+            v.add(path + ("ebs_options",), "must be a mapping")
+
+    # msk_clusters
+    for path, cl in items("msk_clusters"):
+        v.name(cl, path, seen)
+        v.keys(cl, FIELDS["msk_clusters"], path)
+        if "broker_node_group_info" in cl and not isinstance(cl["broker_node_group_info"], dict):
+            v.add(path + ("broker_node_group_info",), "must be a mapping")
+
+    # iot_things
+    for path, t in items("iot_things"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["iot_things"], path)
+        if "attributes" in t and not isinstance(t["attributes"], dict):
+            v.add(path + ("attributes",), "must be a mapping")
+
     return v.problems

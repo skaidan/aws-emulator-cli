@@ -36,6 +36,10 @@ SECTIONS = (
     "sampling_rules",
     "table_buckets",
     "vector_buckets",
+    "appsync_apis",
+    "opensearch_domains",
+    "msk_clusters",
+    "iot_things",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -102,6 +106,10 @@ FIELDS = {
     "pipes": {"name", "source", "target", "filter", "enabled", "description", "role"},
     "users": {"email", "password", "password_env", "attributes"},
     "targets": {"sqs", "lambda", "sns", "stepfunctions", "kinesis", "input"},
+    "appsync_apis": {"name", "authentication_type", "schemas", "resolvers", "datasources"},
+    "opensearch_domains": {"name", "engine_version", "cluster_config", "ebs_options"},
+    "msk_clusters": {"name", "kafka_version", "number_of_broker_nodes", "broker_node_group_info"},
+    "iot_things": {"name", "thing_type", "attributes"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

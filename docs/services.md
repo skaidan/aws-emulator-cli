@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [ACM](#acm) · [Route 53](#route-53) · [CloudWatch alarms](#cloudwatch-alarms) · [X-Ray](#x-ray) · [S3 Tables](#s3-tables) · [S3 Vectors](#s3-vectors) · [Bedrock](#bedrock) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [ACM](#acm) · [Route 53](#route-53) · [CloudWatch alarms](#cloudwatch-alarms) · [X-Ray](#x-ray) · [S3 Tables](#s3-tables) · [S3 Vectors](#s3-vectors) · [AppSync](#appsync) · [OpenSearch](#opensearch) · [MSK](#msk--kafka--msk-connect) · [IoT Core](#iot-core) · [AI services](#ai-services-polly-comprehend-rekognition-textract-translate) · [Bedrock](#bedrock) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -653,6 +653,110 @@ Errors worth testing, which the emulator answers like Bedrock:
 - **Quotas and cost**: no tokens-per-minute quotas, no cross-region profile routing, no provisioned throughput, no billing (`awsemu proxy cost` doesn't price Bedrock). Only what you inject throttles.
 - **Token counts** are a word count, not a tokenizer: don't size prompts against a real context window with them.
 - `[resource]` fault rules (`bedrock-runtime[MODEL]`) don't match: the proxy's call log has no resource for Bedrock calls, because the model id travels in the URL path. Target the operation instead.
+
+## AppSync
+
+Score 88.4% (emulator v1.0.1024). Only the control plane is there: list GraphQL APIs and run a shaped GraphQL query against one. No real resolver or data plane runs locally.
+
+```bash
+awsemu appsync ls                              # GraphQL APIs and their ids
+awsemu appsync ls --json
+awsemu appsync query orders-api 'query { hello }'   # shaped answer, no real data
+awsemu appsync query orders-api 'query { hello }' --vars '{"name": "Ana"}'
+```
+
+Seeds: `appsync_apis` creates APIs by name, never changes or deletes them:
+
+```yaml
+version: 1
+appsync_apis:
+  - name: orders-api
+    authentication_type: API_KEY   # or AWS_IAM, OPENID_CONNECT
+```
+
+Schemas, resolvers and data sources are not in seeds yet; use `awsemu call appsync ...` for them.
+
+**Not yet**: `awsemu appsync query` works (the emulator answers with a shaped response), but there's no real GraphQL engine. `api ws send` (WebSocket) isn't served yet.
+
+## OpenSearch
+
+Score: OpenSearch 83.8%, OpenSearch Serverless 97.6% (emulator v1.0.1024). Only the control plane: list domains and collections. The emulator may not serve the search data plane (index, search) — `awsemu search query` is not added until we know it does.
+
+```bash
+awsemu opensearch ls                       # domains and collections
+awsemu opensearch ls --json
+awsemu opensearch describe arn:aws:es:us-east-1:000000000000:domain/logs-domain
+```
+
+Seeds: `opensearch_domains` creates domains by name:
+
+```yaml
+version: 1
+opensearch_domains:
+  - name: logs-domain
+    engine_version: '2.11'
+```
+
+**Not yet**: `awsemu search query` (waiting on the emulator's data plane).
+
+## MSK (Kafka) and MSK Connect
+
+Score: MSK 80.3%, MSK Connect 100% (emulator v1.0.1024). List clusters and connectors. The emulator may not run real brokers — `awsemu kafka produce/consume` is not added until we know bootstrap brokers are reachable.
+
+```bash
+awsemu msk ls                              # clusters and connectors
+awsemu msk ls --json
+awsemu msk describe arn:aws:kafka:us-east-1:000000000000:cluster/orders-cluster/abc123
+```
+
+Seeds: `msk_clusters` creates clusters by name:
+
+```yaml
+version: 1
+msk_clusters:
+  - name: orders-cluster
+    kafka_version: '3.8'
+    number_of_broker_nodes: 3
+```
+
+## IoT Core
+
+Score: control plane 69.2%, data plane 96.2%, jobs 94.4% (emulator v1.0.1024). List things, policies and certificates, and publish to a topic on the data plane.
+
+```bash
+awsemu iot ls                              # things, policies and certificates
+awsemu iot ls --json
+awsemu iot publish sensor/temp '{"value": 23.5}' --qos 0
+awsemu iot subscribe sensor/temp --follow   # not yet: needs a persistent MQTT session
+```
+
+Seeds: `iot_things` creates things by name:
+
+```yaml
+version: 1
+iot_things:
+  - name: sensor-1
+    thing_type: temperature
+    attributes: {location: warehouse, unit: celsius}
+```
+
+**Not yet**: `awsemu iot subscribe` (no persistent MQTT/WebSocket session in the emulator's current data plane).
+
+## AI services: Polly, Comprehend, Rekognition, Textract, Translate
+
+No real models run locally; the emulator answers with shaped responses. Use these to test request shapes, error handling and retries (with proxy faults), not real AI.
+
+```bash
+awsemu polly ls                            # voices
+awsemu comprehend ls                       # entity recognizers
+awsemu rekognition ls                      # collections
+awsemu textract ls                         # no listable control-plane resources
+awsemu translate ls                        # custom terminologies
+```
+
+Scores (emulator v1.0.1024): Polly 96.9%, Comprehend 81.0%, Rekognition 77.4%, Textract 66.7%, Translate 60.0%.
+
+**Not yet**: seeds, commands beyond `ls` (only if there's demand), and no real model output. Document what each answers before adding commands.
 
 ## Any resource by its ARN
 
