@@ -197,7 +197,6 @@ FIELDS = {
     "acm_pca_certificate_authorities": {"name", "type", "certificate_authority_configuration", "tags"},
     "sso_admin_instances": {"name"},
     "directory_service_directories": {"name", "short_name", "password", "description", "size", "vpc_settings", "tags"},
-}
     "ec2_vpcs": {"vpc_id", "cidr_block", "instance_tenancy", "enable_dns_support", "enable_dns_hostnames", "tags"},
     "ec2_subnets": {"subnet_id", "vpc_id", "cidr_block", "availability_zone", "availability_zone_id", "map_public_ip_on_launch", "tags"},
     "ec2_security_groups": {"group_id", "description", "vpc_id", "tags"},
