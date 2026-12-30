@@ -141,6 +141,10 @@ ORDER = (
     "codecommit",
     "codeartifact",
     "codeconnections",
+    "verifiedpermissions",
+    "sso_admin",
+    "acm_pca",
+    "ds",
 )
 
 _REGISTRY: dict[str, Service] | None = None
