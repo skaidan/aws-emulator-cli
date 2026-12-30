@@ -173,6 +173,13 @@ ORDER = (
     "aurora_dsql",
     "dax",
     "accessanalyzer",
+    "pricing",
+    "resource_explorer",
+    "organizations",
+    "ecr_public",
+    "signer",
+    "roles_anywhere",
+    "network_firewall",
 )
 
 _REGISTRY: dict[str, Service] | None = None
