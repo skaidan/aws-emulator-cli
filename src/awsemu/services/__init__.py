@@ -122,6 +122,7 @@ ORDER = (
     "s3tables",
     "s3vectors",
     "sts",
+    "cloudtrail",
 )
 
 _REGISTRY: dict[str, Service] | None = None

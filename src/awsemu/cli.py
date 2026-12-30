@@ -63,6 +63,7 @@ LAZY_COMMANDS: dict[str, str] = {
     "textract": "textract:textract",
     "translate": "translate:translate",
     "sts": "sts:sts",
+    "cloudtrail": "cloudtrail:cloudtrail",
     "firehose": "firehose:firehose",
     "stack": "stack:stack",
     "ecr": "ecr:ecr",
