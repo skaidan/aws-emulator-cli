@@ -1,49 +1,49 @@
 # GitHub Projects Setup Guide for Roadmap Tracking
 
-Este documento explica cómo configurar un GitHub Projects board para visualizar el roadmap y trabajar con los cambios detectados por el daily changelog.
+This document explains how to set up a GitHub Projects board to visualize the roadmap and work with the changes detected by the daily changelog.
 
-## 🎯 Configuración Rápida
+## 🎯 Quick Setup
 
-### 1. Crear el GitHub Projects Board
+### 1. Create the GitHub Projects Board
 
-1. Ve a: **Repository → Projects** (o https://github.com/skaidan/aws-emulator-cli/projects)
-2. Haz clic en **New project**
-3. Nombre: `Development Roadmap`
-4. Template: **Table** (es más flexible que Kanban)
-5. Click en **Create**
+1. Go to: **Repository → Projects** (or https://github.com/skaidan/aws-emulator-cli/projects)
+2. Click **New project**
+3. Name: `Development Roadmap`
+4. Template: **Table** (more flexible than Kanban)
+5. Click **Create**
 
-### 2. Configurar las Columnas
+### 2. Configure the Columns
 
-Crea estas columnas:
+Create these columns:
 
-| Columna | Descripción |
-|---------|-------------|
-| **Backlog** | Ideas y cambios futuros |
-| **To Review** | Cambios detectados (auto-added) |
-| **Planned** | Cambios confirmados para roadmap |
-| **In Progress** | Trabajo actualmente en marcha |
-| **Done** | Completado |
+| Column | Description |
+|--------|-------------|
+| **Backlog** | Ideas and future changes |
+| **To Review** | Detected changes (auto-added) |
+| **Planned** | Changes confirmed for the roadmap |
+| **In Progress** | Work currently in progress |
+| **Done** | Completed |
 
-O alternativamente (más simple):
+Or alternatively (simpler):
 
 ```
 Backlog → To Review → In Progress → Done
 ```
 
-### 3. Automatización Básica (GitHub Projects Auto-add)
+### 3. Basic Automation (GitHub Projects Auto-add)
 
-**Configurar auto-add de issues:**
+**Configure auto-add of issues:**
 
-1. En el Projects board
-2. Settings (engranaje arriba a la derecha)
-3. **Automation** → "Auto-add to project" → Selecciona "To Review"
+1. In the Projects board
+2. Settings (gear icon top right)
+3. **Automation** → "Auto-add to project" → Select "To Review"
 4. Apply
 
-**Resultado:** Todas las issues creadas aparecen automáticamente en "To Review"
+**Result:** All created issues appear automatically in "To Review"
 
-### 4. Configurar Campos Personalizados (Tabla)
+### 4. Configure Custom Fields (Table View)
 
-Si usas Table view, añade estos campos:
+If you use Table view, add these fields:
 
 ```
 Field Name          | Type      | Values
@@ -53,32 +53,32 @@ Type                | Select    | Feature, Docs, Bug, Example
 Area                | Select    | Core, Docs, Examples, Tests
 Effort              | Select    | S, M, L, XL
 Status              | Select    | Backlog, Planned, In Progress, Done
-Roadmap Version     | Text      | (ej: v0.16, v0.17)
-Review Date         | Date      | (auto-set a hoy)
+Roadmap Version     | Text      | (e.g. v0.16, v0.17)
+Review Date         | Date      | (auto-set to today)
 ```
 
-## 📋 Workflow de Cambios Detectados
+## 📋 Detected Changes Workflow
 
-### Diariamente (Automático):
+### Daily (Automatic):
 
-1. **09:00 UTC** → Workflow `daily-changelog.yml` se ejecuta
-2. Analiza cambios en las últimas 24h
-3. Crea issue con resumen categorizado
-4. Issue se etiqueta con `changelog`, `feature`, `docs`, etc.
-5. Issue aparece automáticamente en Projects → "To Review" column
+1. **09:00 UTC** → Workflow `daily-changelog.yml` runs
+2. Analyzes changes in the last 24 hours
+3. Creates an issue with a categorized summary
+4. Issue is labeled with `changelog`, `feature`, `docs`, etc.
+5. Issue appears automatically in Projects → "To Review" column
 
-### Manualmente (Revisión):
+### Manual (Review):
 
-1. Abre el Projects board
-2. Mira columna "To Review"
-3. Para cada issue:
-   - Lee el resumen de cambios
-   - Decide: ¿Afecta al roadmap?
-   - Si sí: Mueve a "Planned" y asigna a versión
-   - Si no: Mueve a "Done" o cierra
-4. Asigna Priority, Type, Effort
+1. Open the Projects board
+2. Look at the "To Review" column
+3. For each issue:
+   - Read the changes summary
+   - Decide: Does it affect the roadmap?
+   - If yes: Move to "Planned" and assign a version
+   - If no: Move to "Done" or close
+4. Assign Priority, Type, Effort
 
-## 📊 Ejemplo de Tablero
+## 📊 Example Board
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -113,14 +113,14 @@ Review Date         | Date      | (auto-set a hoy)
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-## 🔄 Automatización Adicional (GitHub Actions)
+## 🔄 Additional Automation (GitHub Actions)
 
-Puedes agregar más automatización si lo deseas. Opciones:
+You can add more automation if you wish. Options:
 
-### Opción A: Auto-label y auto-assign
+### Option A: Auto-label and auto-assign
 
 ```yaml
-# En un workflow adicional
+# In an additional workflow
 - name: Auto-label changelog issues
   if: github.event.issue.title contains 'Daily Changelog'
   run: |
@@ -129,28 +129,28 @@ Puedes agregar más automatización si lo deseas. Opciones:
       --add-assignee @bot-reviewer
 ```
 
-### Opción B: Weekly Summary Issue
+### Option B: Weekly Summary Issue
 
 ```yaml
-# Crear issue semanal combinada
+# Create a combined weekly issue
 - name: Weekly roadmap sync
   if: github.event.schedule == '0 9 * * 1'  # Monday
   run: |
     # Create issue with summary of the week
 ```
 
-### Opción C: Auto-move based on labels
+### Option C: Auto-move based on labels
 
 ```yaml
 - name: Auto-organize projects
   if: github.event.issue.labeled
   run: |
-    # Si label es "in-progress" → mueve a "In Progress"
+    # If label is "in-progress" → move to "In Progress"
 ```
 
-## 📝 Configuración en `github/workflows/auto-projects.yml`
+## 📝 Configuration in `github/workflows/auto-projects.yml`
 
-Aquí hay un workflow opcional para automatizar aún más:
+Here is an optional workflow to automate further:
 
 ```yaml
 name: Auto-organize Projects
@@ -176,74 +176,77 @@ jobs:
 
 ## 💡 Tips & Tricks
 
-### Crear vista filtrada
-Puedes crear múltiples vistas del mismo board:
+### Create filtered views
 
-- **View: "High Priority"** → Filter por Priority = High
-- **View: "v0.16 Roadmap"** → Filter por Roadmap Version = v0.16
-- **View: "To Review"** → Filter por Status = To Review
+You can create multiple views of the same board:
 
-### Exportar roadmap
+- **View: "High Priority"** → Filter by Priority = High
+- **View: "v0.16 Roadmap"** → Filter by Roadmap Version = v0.16
+- **View: "To Review"** → Filter by Status = To Review
+
+### Export roadmap
+
 ```bash
-# Usar GitHub CLI para exportar
+# Use GitHub CLI to export
 gh project list --owner skaidan --repo aws-emulator-cli --format json
 
-# O acceder directamente:
+# Or access directly:
 # https://github.com/users/skaidan/projects/X/views/X
 ```
 
-### Integración con README
-En tu README.md, puedes añadir un link:
+### Integration with README
+
+In your README.md, you can add a link:
 
 ```markdown
 ## 📋 Roadmap
 
-Ver el [Development Roadmap](https://github.com/skaidan/aws-emulator-cli/projects/X) 
-para seguir el progreso.
+See the [Development Roadmap](https://github.com/skaidan/aws-emulator-cli/projects/X) 
+to follow progress.
 
-Cambios detectados diariamente: [`#daily-changelog` label](https://github.com/skaidan/aws-emulator-cli/issues?q=label:changelog)
+Daily detected changes: [`#daily-changelog` label](https://github.com/skaidan/aws-emulator-cli/issues?q=label:changelog)
 ```
 
-## 🎯 Workflow Completo
+## 🎯 Complete Workflow
 
 ```
-Día 1: Cambios → Git → Workflow (09:00 UTC)
+Day 1: Changes → Git → Workflow (09:00 UTC)
    ↓
-Día 1: Script detecta cambios → Crea issue → Automatiza Projects
+Day 1: Script detects changes → Creates issue → Automates Projects
    ↓
-Día 1-2: Equipo revisa en Projects board
+Day 1-2: Team reviews on Projects board
    ↓
-Día 2-N: Equipo mueve issues entre columnas
+Day 2-N: Team moves issues between columns
    ↓
-Semana: Preparar release basado en columna "Done"
+Week: Prepare release based on "Done" column
 ```
 
-## ⚙️ Personalización
+## ⚙️ Customization
 
-### Cambiar horario de ejecución
+### Change execution schedule
 
-En `.github/workflows/daily-changelog.yml`:
+In `.github/workflows/daily-changelog.yml`:
 
 ```yaml
 schedule:
   - cron: '30 8 * * *'  # 08:30 UTC
-  - cron: '0 17 * * *'  # 17:00 UTC (ejecutar 2 veces)
+  - cron: '0 17 * * *'  # 17:00 UTC (run twice)
 ```
 
-### Cambiar frecuencia
+### Change frequency
 
 ```yaml
 schedule:
-  - cron: '0 9 * * 1'   # Lunes a las 09:00 (semanal)
-  - cron: '0 9 * * *'   # Diario a las 09:00
+  - cron: '0 9 * * 1'   # Mondays at 09:00 (weekly)
+  - cron: '0 9 * * *'   # Daily at 09:00
 ```
 
-### Filtrar cambios a revisar
+### Filter changes to review
 
-Edita `scripts/daily_changelog.py`:
+Edit `scripts/daily_changelog.py`:
 
 ```python
-# Ignorar cambios en archivos específicos
+# Ignore changes in specific files
 ignore_patterns = [
     "*.pyc",
     ".github/workflows/",
@@ -251,23 +254,23 @@ ignore_patterns = [
 ]
 ```
 
-## 🔗 Recursos Útiles
+## 🔗 Useful Resources
 
 - [GitHub Projects Documentation](https://docs.github.com/en/issues/planning-and-tracking-with-projects)
 - [GitHub Actions Scheduling](https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#schedule)
 - [GitHub CLI Issue Commands](https://cli.github.com/manual/gh_issue_create)
 
-## ✅ Checklist de Setup
+## ✅ Setup Checklist
 
-- [ ] Crear Projects board "Development Roadmap"
-- [ ] Configurar columnas (Backlog, To Review, Planned, In Progress, Done)
-- [ ] Habilitar auto-add de issues
-- [ ] Crear campos personalizados (Priority, Type, Effort, etc.)
-- [ ] Verificar que workflow `daily-changelog.yml` está en `.github/workflows/`
-- [ ] Verificar que script `scripts/daily_changelog.py` está disponible
-- [ ] Hacer un test manual: `gh workflow run daily-changelog.yml`
-- [ ] Verificar que issue se crea automáticamente
-- [ ] Verificar que issue aparece en Projects board
-- [ ] Configurar notificaciones para nuevas issues
+- [ ] Create Projects board "Development Roadmap"
+- [ ] Configure columns (Backlog, To Review, Planned, In Progress, Done)
+- [ ] Enable auto-add of issues
+- [ ] Create custom fields (Priority, Type, Effort, etc.)
+- [ ] Verify workflow `daily-changelog.yml` is in `.github/workflows/`
+- [ ] Verify script `scripts/daily_changelog.py` is available
+- [ ] Run a manual test: `gh workflow run daily-changelog.yml`
+- [ ] Verify issue is created automatically
+- [ ] Verify issue appears on Projects board
+- [ ] Configure notifications for new issues
 
-¡Listo! Tu roadmap está automatizado. 🚀
+Done! Your roadmap is automated. 🚀

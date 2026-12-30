@@ -1,165 +1,170 @@
 # 🤖 Agentic Roadmap System
 
-Automatización inteligente que analiza cambios detectados diariamente y toma decisiones automáticas sobre el roadmap.
+Intelligent automation that analyzes daily detected changes and makes automatic decisions about the roadmap.
 
-## 🎯 Objetivo
+## 🎯 Objective
 
-Conectar el sistema de **Daily Changelog** con un **agente inteligente** que:
+Connect the **Daily Changelog** system with an **intelligent agent** that:
 
-1. **Detecta** cambios en repositorio upstream (aws-cdk)
-2. **Analiza** su relevancia e impacto
-3. **Verifica** si ya están en el roadmap
-4. **Decide** automáticamente si adoptarlos
-5. **Desglosaa** tareas necesarias
-6. **Crea issues** automáticas con subtareas
+1. **Detects** changes in the upstream repository (aws-cdk)
+2. **Analyzes** their relevance and impact
+3. **Verifies** if they are already in the roadmap
+4. **Decides** automatically whether to adopt them
+5. **Breaks down** the necessary tasks
+6. **Creates issues** automatically with subtasks
 
-## 🏗️ Arquitectura del Sistema
+## 🏗️ System Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
 │                   DAILY CHANGELOG                           │
-│         (detecta cambios cada 24 horas)                     │
+│         (detects changes every 24 hours)                    │
 └──────────────────────┬──────────────────────────────────────┘
                        │
                        ↓
-        ┌──────────────────────────────┐
-        │  Workflow Job 1: Changelog   │
-        │  - Ejecuta daily_changelog.py│
-        │  - Crea GitHub Issue         │
-        │  - Output: changelog_data    │
-        └──────────────────────────────┘
+         ┌──────────────────────────────┐
+         │  Workflow Job 1: Changelog   │
+         │  - Runs daily_changelog.py   │
+         │  - Creates GitHub Issue      │
+         │  - Output: changelog_data    │
+         └──────────────────────────────┘
                        │
                        ↓
-        ┌──────────────────────────────┐
-        │  Workflow Job 2: Analysis    │ ← 🤖 AGENTE
-        │  - Lee changelog_data        │
-        │  - Consulta Projects         │
-        │  - Analiza impacto           │
-        │  - Toma decisión             │
-        └──────────────────────────────┘
+         ┌──────────────────────────────┐
+         │  Workflow Job 2: Analysis    │ ← 🤖 AGENT
+         │  - Reads changelog_data      │
+         │  - Consults Projects         │
+         │  - Analyzes impact           │
+         │  - Makes decision            │
+         └──────────────────────────────┘
                        │
-                ┌──────┴──────┐
-                │             │
-                ↓             ↓
-     ┌─────────────────┐  ┌──────────────┐
-     │  Crear Issue    │  │  Crear Tasks │
-     │  en Projects    │  │  (subtareas) │
-     └─────────────────┘  └──────────────┘
+                 ┌─────┴─────┐
+                 │           │
+                 ↓           ↓
+      ┌─────────────────┐ ┌──────────────┐
+      │  Create Issue   │ │  Create Tasks│
+      │  in Projects    │ │  (subtasks)  │
+      └─────────────────┘ └──────────────┘
 ```
 
-## 📊 Componentes
+## 📊 Components
 
 ### 1. **Daily Changelog** (`scripts/daily_changelog.py`)
 
-**Responsabilidad:** Detectar cambios upstream y crearlos
+**Responsibility:** Detect upstream changes and create them
 
-```python
-Entrada: Repositorio upstream (aws-cdk)
+```
+Input: Upstream repository (aws-cdk)
   ↓
-Acción: Analizar commits/PRs/releases últimas 24h
+Action: Analyze commits/PRs/releases from the last 24 hours
   ↓
-Salida: GitHub Issue categorizada
+Output: Categorized GitHub Issue
 ```
 
-**Categorías:**
-- ✨ Features (nuevas funcionalidades)
-- 🐛 Bug Fixes (correcciones)
-- 📚 Documentation (mejoras de docs)
-- ⚠️ Breaking Changes (cambios incompatibles)
-- 🔧 Dependencies (actualizaciones)
+**Categories:**
+- ✨ Features (new functionality)
+- 🐛 Bug Fixes (corrections)
+- 📚 Documentation (doc improvements)
+- ⚠️ Breaking Changes (incompatible changes)
+- 🔧 Dependencies (updates)
 
 ### 2. **Agentic Analyzer** (`scripts/agentic_roadmap_analyzer.py`) 🤖
 
-**Responsabilidad:** Análisis inteligente y decisión automática
+**Responsibility:** Intelligent analysis and automatic decision
 
-```python
-Entrada: GitHub Issue del Changelog
+```
+Input: GitHub Issue from the Changelog
   ↓
-Acción 1: Leer cambio detectado
-Acción 2: Consultar roadmap actual (GitHub Projects)
-Acción 3: Evaluar si ya está
-  ├─ ✅ Si está → Skip (no duplicar)
-  └─ ❌ Si no está → Continuar
-Acción 4: Análisis de impacto
-  ├─ Tipo de cambio
-  ├─ Prioridad
-  ├─ Áreas afectadas
-  └─ Effort estimado
-Acción 5: Decisión de adopción
-  ├─ Bugs de seguridad → Siempre adoptar
-  ├─ Breaking changes → Revisar manualmente
-  ├─ Features → Evaluar alineación
-  ├─ Docs → Generalmente adoptar
-  └─ Dependencies → Verificar compatibilidad
-Acción 6: Generar tareas
+Action 1: Read the detected change
+Action 2: Consult current roadmap (GitHub Projects)
+Action 3: Evaluate if it's already there
+  ├─ ✅ If yes → Skip (no duplication)
+  └─ ❌ If no → Continue
+Action 4: Impact analysis
+  ├─ Type of change
+  ├─ Priority
+  ├─ Affected areas
+  └─ Estimated effort
+Action 5: Adoption decision
+  ├─ Security bugs → Always adopt
+  ├─ Breaking changes → Manual review
+  ├─ Features → Evaluate alignment
+  ├─ Docs → Generally adopt
+  └─ Dependencies → Verify compatibility
+Action 6: Generate tasks
   ├─ Review & Assessment
   ├─ Implementation
   ├─ Testing
   ├─ Documentation
   └─ Integration
-Acción 7: Crear issue con subtareas
+Action 7: Create issue with subtasks
   ↓
-Salida: Issue en GitHub Projects + lista de tareas
+Output: Issue in GitHub Projects + task list
 ```
 
 ### 3. **GitHub Actions Workflow** (`.github/workflows/daily-changelog.yml`)
 
-**Responsabilidad:** Orquestar ambos jobs
+**Responsibility:** Orchestrate both jobs
 
 ```yaml
 Job 1: changelog
-  └─ Ejecuta daily_changelog.py
-  └─ Crea issue
+  └─ Runs daily_changelog.py
+  └─ Creates issue
   └─ Output: changelog_data
 
 Job 2: agentic-analysis (depends: changelog)
-  └─ Lee changelog_data
-  └─ Ejecuta agentic_roadmap_analyzer.py
-  └─ Crea/actualiza issues
+  └─ Reads changelog_data
+  └─ Runs agentic_roadmap_analyzer.py
+  └─ Creates/updates issues
 ```
 
-## 🤖 Lógica del Agente
+## 🤖 Agent Logic
 
-### Criterios de Decisión
+### Decision Criteria
 
-#### Para Bug Fixes
-```
-Si: "security" en descripción
-  → Adoptar inmediatamente (HIGH priority)
-Si: Otros bugs
-  → Adoptar (MEDIUM priority) para próxima release
-```
+#### For Bug Fixes
 
-#### Para Features
 ```
-Si: Se alinea con roadmap actual
-  → Adoptar (prioridad según impacto)
-Si: No alineado
-  → Revisar manualmente
+If: "security" in description
+  → Adopt immediately (HIGH priority)
+If: Other bugs
+  → Adopt (MEDIUM priority) for next release
 ```
 
-#### Para Breaking Changes
+#### For Features
+
 ```
-→ Siempre revisar manualmente
-→ Requerir decisión estratégica
+If: Aligns with current roadmap
+  → Adopt (priority according to impact)
+If: Not aligned
+  → Manual review
 ```
 
-#### Para Documentation
+#### For Breaking Changes
+
 ```
-→ Generalmente adoptar (LOW effort)
+→ Always manual review
+→ Require strategic decision
 ```
 
-#### Para Dependencies
+#### For Documentation
+
 ```
-Si: Major update
-  → Revisar compatibilidad primero
-Si: Minor/Patch
-  → Generalmente adoptar
+→ Generally adopt (LOW effort)
 ```
 
-### Áreas Afectadas
+#### For Dependencies
 
-El agente identifica automáticamente qué áreas del proyecto se ven afectadas:
+```
+If: Major update
+  → Verify compatibility first
+If: Minor/Patch
+  → Generally adopt
+```
+
+### Affected Areas
+
+The agent automatically identifies which project areas are affected:
 
 ```python
 areas = {
@@ -173,219 +178,223 @@ areas = {
 }
 ```
 
-### Estimación de Effort
+### Effort Estimation
 
 ```
 Docs              → S (Small)
-Bug (no security) → S o M según complejidad
-Feature           → M o L según tareas
-Breaking change   → XL (requiere planning)
-Dependency        → S o M según update type
+Bug (no security) → S or M depending on complexity
+Feature           → M or L depending on tasks
+Breaking change   → XL (requires planning)
+Dependency        → S or M depending on update type
 ```
 
-## 📋 Desglose de Tareas
+## 📋 Task Breakdown
 
-Cada tipo de cambio genera tareas específicas:
+Each change type generates specific tasks:
 
-### Para Features
-```
-1. 🔍 Review cambios de feature: [título]
-2. 📋 Evaluar impacto en áreas: [áreas]
-3. 🔧 Implementar integración de nueva feature
-4. 🧪 Escribir tests para cobertura
-5. 📚 Actualizar documentación
-6. ✅ Validar con awsemu
-```
-
-### Para Bug Fixes
-```
-1. 🔍 Review cambios de bug: [título]
-2. 📋 Evaluar impacto en áreas: [áreas]
-3. 🐛 Replicar bug en entorno local
-4. 🔧 Implementar fix
-5. 🧪 Crear test de regresión
-6. ✅ Validar que no rompe nada
-```
-
-### Para Dependencies
-```
-1. 🔍 Review cambios de dependency: [título]
-2. 📋 Evaluar impacto en áreas: [áreas]
-3. 📦 Actualizar dependencia
-4. 🧪 Verificar compatibilidad
-5. ✅ Correr suite de tests
-6. 🔍 Revisar changelog de dependencia
-```
-
-### Para Breaking Changes
-```
-1. 🔍 Review cambios de breaking: [título]
-2. ⚠️  Evaluar estrategia de migración
-3. 📚 Escribir migration guide
-4. 🧪 Crear tests de compatibilidad
-5. 🎯 Planear release strategy
-```
-
-## 🔄 Flujo Completo
-
-### Día 1 - 09:00 UTC
+### For Features
 
 ```
-Workflow dispara
+1. 🔍 Review feature changes: [title]
+2. 📋 Evaluate impact on areas: [areas]
+3. 🔧 Implement new feature integration
+4. 🧪 Write tests for coverage
+5. 📚 Update documentation
+6. ✅ Validate with awsemu
+```
+
+### For Bug Fixes
+
+```
+1. 🔍 Review bug changes: [title]
+2. 📋 Evaluate impact on areas: [areas]
+3. 🐛 Replicate bug locally
+4. 🔧 Implement fix
+5. 🧪 Create regression test
+6. ✅ Validate nothing breaks
+```
+
+### For Dependencies
+
+```
+1. 🔍 Review dependency changes: [title]
+2. 📋 Evaluate impact on areas: [areas]
+3. 📦 Update dependency
+4. 🧪 Verify compatibility
+5. ✅ Run test suite
+6. 🔍 Review dependency changelog
+```
+
+### For Breaking Changes
+
+```
+1. 🔍 Review breaking changes: [title]
+2. ⚠️  Evaluate migration strategy
+3. 📚 Write migration guide
+4. 🧪 Create compatibility tests
+5. 🎯 Plan release strategy
+```
+
+## 🔄 Complete Flow
+
+### Day 1 - 09:00 UTC
+
+```
+Workflow triggers
   ↓
 Job 1: Daily Changelog
-  ├─ Detecta 5 cambios en aws-cdk
-  ├─ Categoriza: 2 features, 2 bugs, 1 doc
-  ├─ Crea issue: "Daily Changelog - 2024-12-04"
+  ├─ Detects 5 changes in aws-cdk
+  ├─ Categorizes: 2 features, 2 bugs, 1 doc
+  ├─ Creates issue: "Daily Changelog - 2024-12-04"
   └─ Output: changelog_data (JSON)
   ↓
 Job 2: Agentic Analysis
-  ├─ Lee los 5 cambios
-  ├─ Verifica roadmap actual
-  ├─ Análisis de cada uno:
-  │  ├─ Feature A: ✅ Adoptar (alineado, HIGH)
-  │  ├─ Feature B: ⏸️ Revisar (no alineado)
-  │  ├─ Bug A: ✅ Adoptar (security, HIGH)
-  │  ├─ Bug B: ✅ Adoptar (normal, MEDIUM)
-  │  └─ Doc: ✅ Adoptar (LOW)
-  ├─ Crear 4 issues nuevas:
+  ├─ Reads the 5 changes
+  ├─ Verifies current roadmap
+  ├─ Analysis of each:
+  │  ├─ Feature A: ✅ Adopt (aligned, HIGH)
+  │  ├─ Feature B: ⏸️ Review (not aligned)
+  │  ├─ Bug A: ✅ Adopt (security, HIGH)
+  │  ├─ Bug B: ✅ Adopt (normal, MEDIUM)
+  │  └─ Doc: ✅ Adopt (LOW)
+  ├─ Creates 4 new issues:
   │  ├─ Issue #101: Feature A (HIGH, effort M)
   │  ├─ Issue #102: Bug A (HIGH, effort S)
   │  ├─ Issue #103: Bug B (MEDIUM, effort S)
   │  └─ Issue #104: Doc (LOW, effort S)
-  ├─ Cada issue con:
-  │  └─ Checklist de tareas específicas
-  └─ Todas en Projects "Development Roadmap"
+  ├─ Each issue with:
+  │  └─ Specific task checklist
+  └─ All in Projects "Development Roadmap"
   ↓
-Equipo revisa (1-5 min)
-  ├─ 4 issues nuevas creadas automáticamente
-  ├─ Algunas ya en "To Review" (auto-add)
-  ├─ 1 issue requiere decisión manual
-  └─ Roadmap actualizado
+Team reviews (1-5 min)
+  ├─ 4 new issues created automatically
+  ├─ Some already in "To Review" (auto-add)
+  ├─ 1 issue requires manual decision
+  └─ Roadmap updated
 ```
 
-### Semana - Decisiones
+### Week - Decisions
 
 ```
-Lunes-Viernes
-  ├─ Daily: Nuevos cambios detectados
-  ├─ Daily: Issues creadas automáticamente
-  ├─ Manual: Equipo revisa y organiza
-  │  ├─ Mueve HIGH → "In Progress"
-  │  ├─ Mueve decididas → "Planned"
-  │  └─ Mueve irrelevantes → "Done"
-  └─ Manual: Equipo trabaja en tareas
+Monday-Friday
+  ├─ Daily: New changes detected
+  ├─ Daily: Issues created automatically
+  ├─ Manual: Team reviews and organizes
+  │  ├─ Move HIGH → "In Progress"
+  │  ├─ Move decided → "Planned"
+  │  └─ Move irrelevant → "Done"
+  └─ Manual: Team works on tasks
   
-Fin de semana
-  └─ Preparar release basada en "Done"
+Weekend
+  └─ Prepare release based on "Done"
 ```
 
-## 🧪 Verificación
+## 🧪 Verification
 
-### Test Manual
+### Manual Test
 
 ```bash
-# 1. Ejecutar workflow manualmente
+# 1. Run the workflow manually
 gh workflow run daily-changelog.yml
 
-# 2. Ver ejecución
+# 2. View execution
 gh workflow view daily-changelog.yml --watch
 
-# 3. Ver issues creadas
+# 3. View created issues
 gh issue list --label changelog
 
-# 4. Ver projects actualizado
+# 4. View updated projects
 gh project item-list "Development Roadmap" --format json
 ```
 
-### Verificar Lógica
+### Verify Logic
 
 ```bash
-# Ver qué cambios se detectarían
+# See what changes would be detected
 git log --since="24 hours ago" --oneline
 
-# Probar script localmente
+# Test scripts locally
 python scripts/daily_changelog.py
 python scripts/agentic_roadmap_analyzer.py
 ```
 
-## ⚙️ Personalización
+## ⚙️ Customization
 
-### Cambiar Criterios de Decisión
+### Change Decision Criteria
 
-Editar `agentic_roadmap_analyzer.py`:
+Edit `agentic_roadmap_analyzer.py`:
 
 ```python
 def _should_adopt_heuristic(self, change: ChangeItem, roadmap_context: str) -> bool:
-    # Cambiar lógica aquí
+    # Change logic here
     if change.type == "feature":
-        # Tu lógica personalizada
+        # Your custom logic
         pass
 ```
 
-### Cambiar Tareas Generadas
+### Change Generated Tasks
 
-Editar método `_generate_tasks()`:
+Edit the `_generate_tasks()` method:
 
 ```python
 def _generate_tasks(self, change: ChangeItem, affected_areas: list[str]) -> list[str]:
     tasks = [...]
     if change.type == "feature":
         tasks.extend([
-            # Tus tareas personalizadas
+            # Your custom tasks
         ])
     return tasks
 ```
 
-### Cambiar Horario
+### Change Schedule
 
-Editar `.github/workflows/daily-changelog.yml`:
+Edit `.github/workflows/daily-changelog.yml`:
 
 ```yaml
 schedule:
-  - cron: '0 9 * * *'   # Cambiar aquí
+  - cron: '0 9 * * *'   # Change here
 ```
 
-## 🔗 Integración con Proceso
+## 🔗 Integration with Process
 
 ```
 Release Planning
       ↑
       │
-  GitHub Projects "Development Roadmap"
+GitHub Projects "Development Roadmap"
       ↑
       │
-  Agentic Roadmap Analyzer 🤖
+Agentic Roadmap Analyzer 🤖
       ↑
       │
-  Daily Changelog Detector
+Daily Changelog Detector
       ↑
       │
-  Upstream Changes (aws-cdk)
+Upstream Changes (aws-cdk)
 ```
 
-## 📊 Beneficios
+## 📊 Benefits
 
-| Aspecto | Beneficio |
-|---------|-----------|
-| **Automatización** | 0 intervención manual para decisiones simples |
-| **Consistencia** | Criterios uniformes aplicados siempre |
-| **Velocidad** | Decisiones en segundos, no horas |
-| **Auditabilidad** | Razonamiento explicado en cada issue |
-| **Escalabilidad** | Funciona con 1 o 100 cambios/día |
-| **Inteligencia** | Aprende contexto del proyecto |
+| Aspect | Benefit |
+|--------|---------|
+| **Automation** | 0 manual intervention for simple decisions |
+| **Consistency** | Uniform criteria applied always |
+| **Speed** | Decisions in seconds, not hours |
+| **Auditability** | Reasoning explained in each issue |
+| **Scalability** | Works with 1 or 100 changes/day |
+| **Intelligence** | Learns project context |
 
-## 🎯 Próximas Mejoras
+## 🎯 Next Improvements
 
-- [ ] Usar Claude API directamente para análisis más sofisticado
-- [ ] Machine learning para clasificación de cambios
-- [ ] Histórico de decisiones para feedback loop
-- [ ] Notificaciones Slack/email de decisiones importantes
-- [ ] Dashboard de tendencias de cambios
-- [ ] Auto-assignment a team members
-- [ ] Integración con CI/CD pipeline
+- [ ] Use Claude API directly for more sophisticated analysis
+- [ ] Machine learning for change classification
+- [ ] Decision history for feedback loop
+- [ ] Slack/email notifications for important decisions
+- [ ] Change trend dashboard
+- [ ] Auto-assignment to team members
+- [ ] Integration with CI/CD pipeline
 
-## 📚 Referencia
+## 📚 Reference
 
 - **Daily Changelog**: `scripts/daily_changelog.py`
 - **Agentic Analyzer**: `scripts/agentic_roadmap_analyzer.py`
@@ -394,5 +403,5 @@ Release Planning
 
 ---
 
-**Estado:** ✅ Implementado y listo para usar  
-**Última actualización:** 2024-12-03
+**Status:** ✅ Implemented and ready to use  
+**Last updated:** 2024-12-03

@@ -31,6 +31,8 @@ Goal: trust that everything works against the actual emulator, on every OS.
 - ✅ **Better errors**: specific hints for `AccessDenied`, `SignatureDoesNotMatch`, unsigned requests, `UnknownService`, clock skew, unemulated operations and TLS.
 - ✅ `AWSEMU_BINARY` to use a binary that isn't on the `PATH`.
 
+---
+
 ## v0.3 — More services ✅
 
 Goal: cover the services most used in application tests. All tested against the real emulator in CI.
@@ -41,9 +43,11 @@ Goal: cover the services most used in application tests. All tested against the 
 - ✅ **EventBridge**: `rule` with its target and permissions in one step (`--to-sqs`, `--to-lambda`, `--to-sns`), `put`, `rules`, `buses`, `rm`.
 - ✅ **Kinesis**: `create`, `put`, `read` (all shards, `--follow`), `ls`, `rm`.
 - ✅ **Step Functions**: `deploy`, `start` (waits and shows the output or the failure's cause), `executions`, `rm`.
-- ✅ **`awsemu describe <ARN>`** for 12 services.
+- ✅ `awsemu describe <ARN>` for 12 services.
 
 Learned in CI: the emulator doesn't send Lambda output to CloudWatch Logs; `lambda invoke` shows the log of each invocation.
+
+---
 
 ## v0.4 — Reproducible state (seeds) ✅
 
@@ -57,6 +61,8 @@ Goal: always start with the same data. The emulator keeps everything in memory a
 
 Not in this version: Lambda functions, EventBridge rules, Kinesis streams and Step Functions state machines in seeds.
 
+---
+
 ## v0.5 — Projects and CI integration ✅
 
 Goal: a project declares its emulator and anyone brings it up with `awsemu up`.
@@ -69,6 +75,8 @@ Goal: a project declares its emulator and anyone brings it up with `awsemu up`.
 
 Learned in CI: Docker mode worked first time; the plugin had an ordering bug with `HOME` that only showed up with the real emulator (fixed and covered by a test).
 
+---
+
 ## v0.6 — Interactive experience ✅
 
 Goal: explore the emulator without remembering commands.
@@ -80,6 +88,8 @@ Goal: explore the emulator without remembering commands.
 
 Learned in CI: the emulator doesn't log API calls (not even with `RUST_LOG=debug`), so `watch` shows the effect on resources rather than the calls. The scores are in a `scores.json.gz` attached to each release, with each test's result and the services it calls.
 
+---
+
 ## v0.7 — Getting ready to publish ✅
 
 Goal: settle what's hard to change once others install and use `awsemu`.
@@ -89,6 +99,8 @@ Goal: settle what's hard to change once others install and use `awsemu`.
 - ✅ **Stable output**: exit codes 0–3 in one module; one JSON encoder (ISO dates); `snake_case` for awsemu's own summaries and AWS's names for AWS resources; `--json` on every listing (and `doctor`); every format documented in `docs/scripting.md` and pinned by contract tests. Stability promise: changes only as **Breaking** in the CHANGELOG.
 - ✅ **Help review**: every command and option has help text (enforced by a test); consistent summaries for service groups.
 
+---
+
 ## v0.8 — Will my project work with the emulator? ✅
 
 Goal: answer before you start, and upgrade the emulator without surprises.
@@ -96,6 +108,8 @@ Goal: answer before you start, and upgrade the emulator without surprises.
 - ✅ **`awsemu check`**: finds the AWS operations your code and infrastructure use (boto3, JavaScript v2/v3, Java and Go SDKs, Terraform, CloudFormation/SAM, CDK) and cross-references them with the fidelity tests, using the release's scores file and the `manifest.jsonl` of the tests version the release was scored with. Lists a failing test when it fails at an operation you call or calls only operations you call; counts the rest. Services defined as infrastructure get their score and, with CloudFormation/SAM/CDK, the score of the tests that deploy them through CloudFormation. `--strict` for CI, `--json`, and a runnable example in `examples/check-demo`.
 - ✅ **`awsemu fidelity --compare VERSION`**: tests fixed, regressed, added and removed between two releases, per service; `--mine` for the services your project uses.
 - ✅ **`awsemu install [VERSION]`**: the Linux package of any published version (GPG signature and key fingerprint checked, downgrades allowed), or a Docker image `aws-emulator:<version>`; `--list`, `--dry-run`, `--pin`. `emulator_version` in `awsemu.toml`: `start`, `up` and `doctor` warn on a different installed version, Docker mode uses the matching image, `check`/`fidelity` use its data, and the GitHub Action installs it (or its new `emulator-version` input).
+
+---
 
 ## v0.9 — Proxy: see the calls and inject faults ✅
 
@@ -105,6 +119,8 @@ Goal: what the emulator doesn't provide. It doesn't log API calls (checked in CI
 - ✅ **`awsemu watch --calls`** and a calls view in `awsemu ui` (key `c`), fed by the proxy.
 - ✅ **Fault injection**: rules like `dynamodb=throttle@10%`, `s3=latency:500ms`, `sqs:SendMessage=503@5%x3`, `reset`; per command (`--fault`, `awsemu proxy faults add/set/clear` while it runs) and in `awsemu.toml` (`faults`). Errors are written in each API's protocol, so SDKs raise the real exception and retry as they would against AWS (checked against botocore's parsers and retry rules).
 - ✅ pytest plugin integration: `aws_faults` (faults for one test, removed after it), `aws_calls` (assert on the calls your code made), `aws_proxy`, and `--awsemu-proxy` for a whole session.
+
+---
 
 ## v0.10 — Completing what exists ✅ (released in 0.11.0)
 
@@ -132,6 +148,8 @@ Goal: close the known gaps in what's already done.
   - ✅ a token for the admin API (before it, any local process could change the faults), and a Java truststore for the proxy's certificate;
   - ✅ `awsemu report CALL_ID`: a draft GitHub issue for the emulator with what AWS asks for (the request, the emulator's response and what AWS answers), built from the proxy's log, with credentials removed. What AWS answers is left for whoever files it, with a link to the operation's reference: awsemu doesn't call AWS.
 
+---
+
 ## v0.11 — AI agents ✅ (0.11.0)
 
 Goal: a coding agent tests its code against the emulator without touching AWS.
@@ -140,6 +158,8 @@ Goal: a coding agent tests its code against the emulator without touching AWS.
 - ✅ A guide to use it with agents, alongside the `aws-emulator` *skill* mentioned in AWS's documentation.
 - ✅ **Guard rails for agents**: the MCP tools never use real credentials or a real AWS endpoint, refuse anything that isn't `127.0.0.1`, and say so in their answers, so an agent can't test against a production account by mistake.
 - ✅ **Explain a failure**: given a failing call (from the proxy's log), say whether it matches a known emulator difference (`awsemu check` data) or is probably a bug in the code under test.
+
+---
 
 ## v0.12 — From local to AWS ✅ (released in 0.13.0)
 
@@ -151,6 +171,8 @@ Goal: what works locally should work on AWS too. The emulator can't promise that
 - ✅ **What it would cost on AWS**: `awsemu proxy cost` estimates, from the calls log and AWS's public prices, what a test run or a workload would cost against a real account (requests, not storage over time). It's an order of magnitude, clearly labelled as an estimate.
 - ✅ **Shadow mode** in the proxy: send read-only calls to both the emulator and a real AWS account you name explicitly, and report where the answers differ. That's your own fidelity test, built from your traffic. Opt-in and read-only, with great care for credentials and costs.
 - ✅ **A seed from a real account**: `awsemu seed import --profile NAME` reads the configuration of an account (tables, queues, topics, buckets without their objects, parameters without SecureString values), read-only and only with a profile you name, and writes a seed, to start locally from something close to your environment.
+
+---
 
 ## v0.13 — Hardening before 1.0 ✅ (0.13.0)
 
@@ -165,13 +187,15 @@ Goal: what a project people depend on needs, beyond features.
 - ✅ **A deprecation policy**: how long a flag, setting or JSON field keeps working after it's replaced, and warnings when it's used, written down before 1.0 promises stability.
 - ✅ **Lighter installs**: check whether `boto3` and `cryptography` can become extras (for example, `awsemu start`/`env` without them) without making the common case worse. Checked: they stay dependencies (pip has no default extras, so making them optional would make the usual install worse); a minimal install without them is documented and tested, and commands that need them say what to install. Revisit if default extras (PEP 771) land.
 
+---
+
 ## v0.14 — Deep refactor: architecture and performance ✅ (released in 0.14.0 to 0.15.0)
 
 Goal: before adding dozens of services (v0.15 to v0.18), make adding one cheap and safe, and make the code faster and easier to change. **No change in behaviour**: every `--json` output is already checked against its JSON Schema, the reference is generated from the code and the real-emulator tests run in CI, so they are the safety net. Small pull requests, each one green; a benchmark before and after for the performance items.
 
 Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,167 lines and imports all 26 command modules (and with them the proxy, `check`, `http.client`, `urllib.request` and `yaml`) even for `awsemu --version`, so importing the CLI takes about 90–150 ms before any command runs; what awsemu knows about one service is spread over many files (Secrets Manager appears in 14 modules: `overview`, `describe`, `watch`, seeds, snapshots, completion, `check`, cost, IAM, the MCP server, `seed import`, the UI…); boto3 clients are created in 5 different places; there are 57 `except Exception` and 44 direct `subprocess` calls.
 
-**Architecture**
+### Architecture
 
 - ✅ **A service registry**: one module per service under `awsemu/services/` that declares, in one place, how to list its resources, describe one, seed and snapshot it, watch it, complete its names, estimate its cost, which IAM actions it needs, what `seed import` reads and which MCP tools it exposes. ✅ Done for `overview`, `describe`, `watch`, the UI, completion, seeds and snapshots (each section's `apply` and `export`), `seed import`, the proxy's cost estimate and the MCP server's service list, with a test that every registered service implements every hook (or says why not). The MCP tools are generic (they run awsemu commands), so there's no per-service MCP hook. IAM actions stay in `iampolicy.py` on purpose: they're a copy of AWS's Service Authorization Reference, easier to review in one file, and they also cover services without a registry module (KMS, CloudWatch…); a test checks every registered service has its ARN template there.
 - ✅ **Layers**: a core with no Click and no Rich (pure logic that returns dataclasses), adapters for the outside world (boto3, processes, Docker, files, the network) and a presentation layer (Click commands, Rich tables, JSON). The same core result feeds the table, `--json`, the MCP server and the pytest plugin, so they can't drift apart. ✅ The core no longer imports Click, Rich or the commands (`lint-imports` has no exception for it). ✅ Commands share logic through the core, not through each other: 4 command-to-command imports are left, all presentation (printing a seed report, following the calls log, `snapshot restore` running `restart`). Those 4 stay as documented exceptions: moving shared printing into `_common` would make it a catch-all. Core results as dataclasses: ✅ `doctor` (`diagnosis.Diagnosis`), `status` (`runtime.Instance`), `overview` (`services.Listing`) and `snapshot ls` (`seeding.SavedSnapshot`). `install --list` (`install.Versions`). `fidelity` already prints core objects (`fidelity.summarize`, `compare`, `fidelityrun` results) and `proxy calls` the calls log's records (`awscalls.Call.as_dict()`). ✅ Done; the adapters for the outside world are the **One runtime interface** item below.
@@ -185,15 +209,15 @@ Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,16
 - ✅ **The proxy as a pipeline**: done as `awsemu.pipeline`: steps (identify → faults → forward) that can answer, then observers (record → shadow) before the answer goes out; cost isn't a step, it reads the calls log afterwards. New steps (IAM enforcement, tracing in v0.20) plug in without touching the others.
 - ✅ **Public Python surface**: `awsemu.api`, the pytest plugin and `awsemu.containers.AwsEmulatorContainer`, now written in scripting.md and deprecations.md and pinned by `tests/test_public_api.py`; the other modules are internal (their moved names are still re-exported, but that isn't promised).
 
-**Performance**
+### Performance
 
 - ✅ **Lazy commands**: a command's module loads only when it runs (`LAZY_COMMANDS` in `cli.py`), and the root group imports Rich, the runtime and the project file only when a command runs: `awsemu --version` went from about 170 ms to 40 ms. ✅ `awsemu env` went from about 215 ms to 120 ms (median of 10 runs, on a noisy machine): no Rich, TLS/HTTP or proxy modules unless the command needs them (`ui` imports Rich on first print, `health` and `runtime` load inside `exec`, `shell` and `aws`, `envvars.sdk_env` loads the proxy only when one is asked for); boto3, cryptography and YAML were already out. Completing command names went from about 230 ms to about 120 ms with no command imported at all (bash only).
 - ✅ **Proxy throughput**: ✅ measured with `scripts/bench_proxy.py` (an `awsemu bench` command wasn't needed): it found a ~40 ms Nagle stall on every proxied call, now fixed (added p50 latency 42 ms → 0.4 ms with one client; 8 threads 184 → 1400 calls/s). The upstream connection is already reused per thread. Profiling large bodies: the "100 MB" of an 8 MB request was the benchmark process itself (going direct costs the same); the proxy holds the request and the response once each (no extra copies besides http.client's read buffer). Streaming them would mean observers (record, shadow) no longer see the whole answer before it goes out, so it's left out; query calls over 1 MB (e.g. SES `SendRawEmail`) are now identified. The log writes weren't batched: appending one line costs about 24 µs (about 3% of a call at 1,400 calls/s), and batching would delay `calls --follow` and lose the last calls if the proxy dies.
 - ✅ **One wait helper**: the 18 `time.sleep` loops (health checks, waiting for resources, `--follow`) become one helper with a deadline, backoff and a clear timeout message.
 - ✅ **Caching**: the service models behind IAM actions and issue reports are loaded once per service per process (200 `iampolicy.action` calls went from 4.1 s to 0.17 s, 50 `reference_url` calls from 0.8 s to 0.02 s). The proxy's operation tables (`awscalls.tables`, `_rest_ops`) and `call` were already cached. The fidelity scores are already parsed once per release per run (`check` only loads a second, different release to compare with latest) and no long-lived process reads them; `scan` doesn't read the fidelity index, so there is nothing for `check` and `scan` to share.
-- ✅ Profile `seed apply`, `snapshot save/restore`, `overview` and `check` on a large project (thousands of objects and items) and fix what shows up. Done so far: `check` on huge files (14.8 s to 0.09 s for 2 MB), seed/snapshot loading (34 s to 1.8 s for 20,000 items) and paginated `list_queues`/`list_buckets`; `overview` was fine (its listers run in parallel and paginate). S3 objects measured against the emulator (2,000 x 1 KB objects: `seed apply` about 6 s, `snapshot save` about 8.5 s; 2,000 `put_object` calls 3.3-4.0 s one at a time vs 2.2-2.9 s with 8 threads, about 1.5x) and stay sequential: the emulator doesn't go 2x faster with concurrent puts.
+- ✅ Profile `seed apply`, `snapshot save/restore`, `overview` and `check` on a large project (thousands of objects and items) and fix what shows up. Done so far: `check` on huge files (14.8 s to 0.09 s for 2 MB), seed/snapshot loading (34 s to 1.8 s for 20,000 items) and paginated `list_queues`/`list_buckets`; `overview` was fine (its listers run in parallel and paginate). S3 objects measured against the emulator (2,000 x 1 KB objects: `seed apply` about 6 s, `snapshot save` about 8.5 s; 2,000 `put_object` calls 3.3–4.0 s one at a time vs 2.2–2.9 s with 8 threads, about 1.5x) and stay sequential: the emulator doesn't go 2x faster with concurrent puts.
 
-**Quality**
+### Quality
 
 - ✅ mypy `strict` on the core and the adapters (`strict = true` in pyproject; the presentation layer — Click commands, Rich UI — keeps the old level through an override, since Click's decorators are untyped)
 - ✅ **Coverage from 65% to 80%**: 84% combined (branches included). Coverage counts subprocesses (`patch = ["subprocess"]`: unit tests 70% → 74%, ≥72% required locally), and CI's `coverage` job combines the unit run with the real-emulator run and requires 80%: the service adapters went from 30–40% to 55–84%.
@@ -202,19 +226,21 @@ Where we are (measured on 0.13.0): 18,400 lines in 73 modules; `cli.py` has 1,16
 - ✅ An architecture test (import-linter, `lint-imports` in CI) that stops the core importing Click or Rich, and commands importing each other. The command-to-command exceptions left are listed in `pyproject.toml`, to remove with **Layers**.
 - ✅ Update `docs/architecture.md` with the new layers and the service registry, and a "how to add a service" guide in CONTRIBUTING.md. Done: layers, registry, pipeline and the module list are current, and the guide is a checked numbered list.
 
+---
+
 ## v0.15 — More services ✅ (released in 0.15.1 to 0.15.6)
 
 Goal: the services people use next to the ten awsemu already covers get the same treatment (their own commands, seed sections, `overview`, `describe`, `watch`, the UI, completion and `check`). Today they only work through `awsemu call` and `describe`.
 
 Evidence: the emulator has 438 service models, and the public fidelity suite has behavioural tests for 351. The scores below are single-service tests passed for emulator v1.0.629 (the "open" count is the emulator repository's own `issues/things-that-do-not-work` for that service, as of 2026-11-26). Order is by how often the service sits next to the ones we cover, and by how much awsemu can add over `call`. Re-checked against v1.0.987 (2026-12-02): the suite grew, so many percentages fell while more tests pass (Cognito 808/856 → 979/1,278, CloudWatch Logs 634/667 → 762/1,037, Lambda 617/810 → 824/1,142); take each item's figure from `awsemu fidelity show` when it's picked up.
 
-**First: the web and auth layer of a serverless app**
+### First: the web and auth layer of a serverless app
 
 - ✅ **API Gateway** (REST 97.0%, HTTP APIs 75.6%; WebSocket data plane not served yet): `awsemu api ls` (APIs, stages, routes and their integrations), `awsemu api invoke API [STAGE] METHOD PATH` (call a deployed stage locally without working out the invoke host by hand; the emulator routes `{api}.execute-api.{region}.amazonaws.com`, so awsemu sets that host), the invoke URL in `env`/`overview`, and APIs in seeds. Pairs with `lambda deploy --watch` for a local edit-and-call loop. For WebSocket APIs, `api ws send CONNECTION 'msg'` through the **API Gateway Management API** (97.0%), to test code that pushes to connected clients. Done: `api ls`, `api routes`, `api invoke` (Host routing), APIs in seeds (`function:` quick create or `openapi:`). Not done: `api ws send` waits for the emulator's WebSocket data plane; the invoke URL is in `api ls`, not in `env` (one URL per API and stage).
 - ✅ **Cognito user pools** (94.4%, 53 open; Lambda triggers are among the known gaps): `awsemu cognito pool create`, `user add EMAIL --password` (confirmed, no email step), `token USER` (InitiateAuth, printing ID/access tokens, or `--export` as variables for curl and tests), and pools, clients and users in seeds. A pytest fixture that returns a signed-in user. Say clearly which triggers the emulator does not invoke yet. **Identity pools** (Cognito Identity, 94.1%) too: `cognito credentials USER` exchanges the user's token for temporary AWS credentials, the way web and mobile apps get them. Done: `cognito pool create`, `ls`, `user add`, `users` and `token` (with `--export` and `--json`), pools in `overview`, `ui`, `describe` and completion; `user_pools:` in seeds (users with `password` or `password_env`, an optional identity pool with an authenticated role; export of pools and clients, not users); `cognito credentials` (identity pool credentials, `--export`, `--json`); the `aws_cognito_user` fixture; the triggers table in docs/services.md (PreSignUp, PostConfirmation, PreAuthentication, PreTokenGeneration, UserMigration and CustomMessage on sign-up are invoked; PostAuthentication and custom auth challenges aren't). Not done: `seed import` of pools (users are personal data), triggers in seeds, an unauthenticated role for identity pools, PreTokenGeneration V2 and CustomEmailSender (not checked).
 - ✅ **CloudWatch Logs** (95.1%, 190 open): `awsemu cwlogs ls` and `awsemu cwlogs tail GROUP [--follow] [--filter PATTERN]`, under `cwlogs` because `awsemu logs` is the emulator's own log. `lambda logs` already existed and now shares the tail code. Log groups were already in `overview` and the UI tree; there's no separate UI logs pane (the emulator writes little to CloudWatch Logs, and Lambda output isn't sent there).
 
-**Next: services that are configuration people seed**
+### Next: services that are configuration people seed
 
 - ✅ **KMS** (95.8%) keys and aliases in seeds (so `alias/my-app` exists before the app starts), and `awsemu kms ls`. `seed import --profile` reads aliases and key policies (never key material). Done: `kms_keys:` in seeds (`aliases` with the first one naming the key, `description`, `key_spec`, `key_usage`, `policy`; idempotent, never deletes, a changed spec or usage fails the entry), `awsemu kms ls [--json]` (customer-managed keys only), keys in `overview`, `ui`, `watch`, `describe` (key and alias ARNs) and completion, `seed export`, snapshots and `seed import --profile` of aliases, descriptions and non-default policies (never key material; keys without an alias are skipped with a note). Checked on emulator 1.0.961: `CreateKey`, `CreateAlias`, `ListAliases`, `GetKeyPolicy`, `PutKeyPolicy` and `UpdateKeyDescription` work.
 - ✅ **EventBridge Scheduler** (94.6%) and **Pipes** (93.9%) under `awsemu events`: `schedules`, `pipes`, and both in seeds, `describe` and `check`. Done: `awsemu events schedules [--group G] [--json]` and `awsemu events pipes [--json]` (named `schedules`/`pipes`, not `… ls`, like `events rules`), `schedules:` and `pipes:` in seeds (idempotent, never deletes, roles created or given with `role:`), both in `overview`, `ui`, `watch`, `describe` and completion, `seed export`, snapshots and `seed import --profile` (only targets and sources imported too). `check` needed nothing: it already maps Terraform `aws_scheduler_*`/`aws_pipes_*` and CloudFormation `AWS::Scheduler::*`/`AWS::Pipes::*` to the services by name, as it does for rules. Checked on emulator 1.0.961: `CreateSchedule` (needs a role trusting `scheduler.amazonaws.com`), `GetSchedule`, `ListSchedules`, `UpdateSchedule`, `CreateScheduleGroup`, `ListScheduleGroups`, `CreatePipe`, `DescribePipe`, `ListPipes` and `UpdatePipe` (conflicts while the pipe is still `CREATING`) work, and an SQS-to-SQS pipe moved a message; a `rate(1 minute)` and an `at()` schedule had not delivered after two minutes. A REST API stage named `v1` makes the emulator reject Pipes calls as ambiguous with API Gateway.
@@ -222,7 +248,7 @@ Evidence: the emulator has 438 service models, and the public fidelity suite has
 - ✅ **AppConfig** (98.1%, data plane 100%): applications, profiles and hosted versions in seeds, and `awsemu appconfig get APP ENV PROFILE` to read what the app would see. Done as: `appconfig:` in seeds (applications with `environments` and hosted `profiles` with `type`, `content` and `content_type`; idempotent, never deletes; it deploys the latest version to each listed environment), `awsemu appconfig ls [--json]` and `get APP ENV PROFILE [--json]`, applications in `overview`, `ui`, `watch`, `describe` and completion, `seed export`, snapshots and `seed import --profile` (hosted profiles with their content, with a note about secrets), and `proxy cost` for data-plane requests. Checked on emulator 1.0.961: the data plane serves nothing (`ResourceNotFoundException: Deployment not found`) until a deployment exists, so a seed must deploy; the predefined `AppConfig.AllAtOnce` strategy exists but bakes 10 minutes (state `BAKING`, the environment refuses another deployment, though the data plane already serves the content), so seeds use their own zero-duration, zero-bake strategy, which completes at once; feature-flag content is validated (`Invalid 'Content' data`) and stored with `_createdAt`/`_updatedAt` stamps that the data plane strips; identical content creates no new version; names work as data-plane identifiers.
 - ✅ **Firehose** (95.3%): delivery streams in seeds and `overview`, and `awsemu firehose put` with `--file`, like `kinesis put`. Done as: `delivery_streams:` in seeds (S3 destination with prefix, buffering and compression, an optional Kinesis stream as source, an optional role; idempotent, updated through `UpdateDestination`, never deleted, a changed source fails the entry), `awsemu firehose ls [--json]` and `awsemu firehose put STREAM [DATA] [--file FILE] [--json]` (`--file` sends a record per line with `PutRecordBatch`, 500 at a time, and exits 1 on failed records; unlike `kinesis put`, whose `--file` is one record), and delivery streams in `overview`, `ui`, `watch`, `describe`, completion, `iam policy`, `proxy cost`, `seed export`, snapshots and `seed import --profile`. Checked on emulator 1.0.961: `CreateDeliveryStream` needs an existing bucket and a role that exists and trusts `firehose.amazonaws.com` (and, for a Kinesis source, is allowed to read the stream), ACTIVE after about 3 s; `DescribeDeliveryStream`, `ListDeliveryStreams` (paged by `Limit`, no boto3 paginator), `UpdateDestination`, `PutRecord` and `PutRecordBatch` work; `PutRecord` is refused on a Kinesis-sourced stream; HTTP endpoint and Redshift destinations are accepted (other destinations out of scope for seeds); **records never reached the S3 bucket** within 200 s with a 60 s buffer, so the emulator stores the stream but doesn't deliver.
 
-**Then: data, containers and infrastructure, by demand**
+### Then: data, containers and infrastructure, by demand
 
 - ✅ **CloudFormation**: `awsemu stack deploy TEMPLATE`, `stack events NAME --follow`, `stack outputs NAME`. Its score is low (18.9% single-service, 715 open issues, and several "stack reports completion but provisions nothing" cases), so the command must check what a stack really created and say so, and `check` should warn about resource types known to be missing. Until it's better, seeds stay the recommended way to create state. Done as: `awsemu stack deploy TEMPLATE [--name N] [--param K=V]` (a change set, so a stack that exists is updated and "no changes" says so; a rolled-back stack is deleted first; prints the events as they happen), `stack events NAME [--follow]`, `stack outputs NAME`, `stack ls` and `stack rm`, all with `--json`; `describe`, `overview`, `watch`, `ui` and shell completion know stacks. After the stack finishes, `deploy` looks for each resource in its own service (SQS, SNS, S3, DynamoDB, Lambda, IAM roles, SSM, Secrets Manager, Kinesis, EventBridge rules and archives, Step Functions, log groups, KMS, CloudTrail trails) and exits 1 with a warning if one isn't there. `check` warns about the types in `KNOWN_MISSING`. No `stacks:` seed section: seeds stay the way to create state. Findings (emulator 1.0.961, about 90 resource types deployed one by one): most work, and failures roll back with the real error; six types reach `CREATE_COMPLETE` without creating anything (`AWS::SES::Template`, `AWS::CloudTrail::Trail`, `AWS::CloudTrail::EventDataStore`, `AWS::Events::Archive`, `AWS::Kinesis::StreamConsumer`, `AWS::Lambda::Url`), `deploy` looks up the trail and the archive (reported missing) and says "known gap" for the other four (their physical ids are made up, or there is no simple lookup). Several types the emulator's issue list says are never provisioned (X-Ray groups, CodePipeline, MSK configurations, ELBv2 target groups) work on this version, which is why the list is measured, not copied from the issues.
 - ✅ **ECR** (90.4%) and **ECS** (86.2%): `awsemu ecr login` (Docker credentials for the local registry, if the emulator serves the registry API) and `ecs ls`. Done as: `awsemu ecr ls [--json]`, `ecr login [--print]` (`docker login --username AWS --password-stdin` with the token through stdin; on a certificate error it prints the one-time `certs.d` or `insecure-registries` steps) and `awsemu ecs ls [--cluster C] [--json]` (clusters with services and counts; tasks for one cluster); `repositories:` in seeds (`scan_on_push`, `tag_mutability`, `lifecycle_policy`; idempotent, never deletes, never images, also in `seed export`, snapshots and `seed import --profile`); repositories and clusters in `overview`, `ui`, `watch`, `describe`, completion and `iam policy`. No ECS seed section (services and task definitions belong in infrastructure code). Findings (emulator 1.0.961): the ECR control plane works, including lifecycle policies and the layer upload and `PutImage` calls; `GetAuthorizationToken` returns `AWS:PASSWORD` and the proxy endpoint `https://127.0.0.1:PORT`, where the emulator serves a **read-only** Docker registry (`GET`/`HEAD` on `/v2/...`, Basic auth, `405 UNSUPPORTED` for `POST` and `PUT`): `docker login` and `docker pull` of an image put through the API work, `docker push` of new layers fails with "the operation is unsupported". Docker trusts 127.0.0.0/8 without the emulator's CA, so no system change is needed on 127.0.0.1 (other hosts need the CA in `/etc/docker/certs.d/HOST:PORT/ca.crt` or an `insecure-registries` entry). `repositoryUri` is `ACCOUNT.dkr.ecr.REGION.localhost/NAME` without the port, so images are pulled from `127.0.0.1:PORT/NAME`. ECS stores and lists clusters, task definitions and services, but runs nothing: `RunTask` on an EC2 cluster fails ("No Container Instances"), Fargate tasks stay `PROVISIONING`/`PENDING` with `runningCount` 0 and no container starts.
@@ -231,13 +257,15 @@ Evidence: the emulator has 438 service models, and the public fidelity suite has
 - ✅ **ACM** (97.3%), **Route 53** (90.0%), **CloudWatch metrics and alarms** (95.8%), **X-Ray** (93.4%), **S3 Tables** (98.5%) and **S3 Vectors** (98.8%): seed sections and `overview`/`describe`, no new commands unless asked. Done as: ACM, Route 53, CloudWatch alarms (`certificates:`, `hosted_zones:` and `alarms:` in seeds, also in `seed export`, snapshots and `seed import --profile`; `overview`, `ui`, `watch`, `describe`, completion and `iam policy` know them; findings on emulator 1.0.1024 in docs/services.md: requested certificates never leave `PENDING_VALIDATION` for `ISSUED` (they turn `FAILED` after about 3 s, imported ones are `ISSUED`), Route 53 answers no DNS queries, alarms are evaluated against the metrics put and SNS delivery of their actions is unconfirmed; botocore 1.44.15 and 1.44.18 use the same protocols for these services). X-Ray, S3 Tables and S3 Vectors: `sampling_rules:` (X-Ray; groups are listed and described but not in seeds, as a service has one seed section), `table_buckets:` (namespaces and Iceberg tables, no data or columns) and `vector_buckets:` (indexes: dimension, distance, data type; a different existing index is `failed`; never vectors) in seeds, also in `seed export`, snapshots and `seed import --profile`; `overview`, `ui`, `watch`, `describe`, completion and `iam policy` know them (S3 Tables resources by the ARN in the URL, the rest `*`: their names travel in the body). Findings on emulator 1.0.1031 in docs/services.md: trace segments come back in summaries, batches and the service graph; no X-Ray daemon (no UDP socket); Athena can't query S3 tables (`CATALOG_NOT_FOUND`); S3 Vectors `QueryVectors` returns the nearest vectors first; botocore 1.44.15 and 1.44.18 use the same protocol (`rest-json`) for all three.
 - ✅ **Bedrock runtime** (64.7%) and **Bedrock Agent runtime** (94.3%): find out what the emulator answers to InvokeModel and Converse (no real model runs locally), and document what you can test with it (request shapes, errors, throttling via proxy faults) and what you can't. Done as: a Bedrock section in docs/services.md (what each API answers, what you can and can't test, the fault commands), `examples/bedrock` (Converse with a retry handler and pytest tests using `aws_faults`), a `bedrock-runtime` note in `awsemu check` and a real-emulator test; no commands, seed sections or `overview` rows. Findings (emulator 1.0.1031; botocore 1.44.15 and 1.44.18 use `rest-json` for all four Bedrock services): **responses are canned**, the same for every prompt ("No language model runs in this emulator..."), with a real shape (`Converse`: message, `stopReason`, usage about one token per word, `metrics`; `ConverseStream` and `InvokeModelWithResponseStream` are event streams boto3 reads; Claude, Nova and Llama bodies are schema-checked); `toolConfig` gets a `toolUse` for the first tool (or the `toolChoice` one) with placeholder arguments; `ApplyGuardrail` and `Converse` apply a guardrail's word policy; **embeddings are refused** (`ModelErrorException` 424), retired models are `ResourceNotFoundException`, unknown ids and malformed bodies `ValidationException`; `Retrieve` finds nothing, `RetrieveAndGenerate` is canned, and **`CreateAgent` is `AccessDeniedException`** (Maintenance Mode, as AWS says to new accounts), so agents can't be run. The emulator never throttles: inject it with the proxy. `throttle` gave Bedrock `TooManyRequestsException` (429), not `ThrottlingException`: fixed, the proxy's `throttle` now answers each rest-json service with the throttling error its botocore model defines (162 of 270 say `ThrottlingException`); boto3 retried it and `ModelNotReadyException`, 5xx and resets, not `ModelTimeoutException` or `ModelErrorException`. No listing in `overview`: agents can't exist and foundation models are static. Open: `[resource]` fault rules can't match a model id (the proxy log has no resource for Bedrock calls); `throttle` could answer `ThrottlingException` for the Bedrock services.
 
-**For every new service**
+### For every new service
 
 - ✅ `check` knows its operations' fidelity, the proxy's cost estimate has its prices, `iam policy` covers it, `seed import --profile` reads it (read-only, with the same care for secrets), and the MCP server exposes it. Checked for every service added in v0.15: `check` and the MCP server cover them generically; every one has its `iam policy` ARN template; `proxy cost` and `seed import` are hooks or say why not in the registry's `missing` (volume-based prices the calls log can't show; secrets in API definitions; personal data in user pools; infrastructure-only or listing-only services).
 - ✅ Real-emulator tests for each command in CI, like the existing services. Every v0.15 service has one in `tests/test_real.py`, run in CI against the newest emulator (on a shared emulator, so they assert only on their own resources).
 - ✅ A `docs/services.md` section per service, with what the emulator does not support yet and a link to the score. Each says what the emulator version it names does and doesn't do; the guide's introduction links to the fidelity tests and `awsemu fidelity SERVICE` for the current score.
 
-## v0.16 — More services: APIs, search, streaming and AI
+---
+
+## v0.16 — More services: APIs, search, streaming and AI ⬜
 
 Goal: the next group of services, taken from the "ideas" list, with the same treatment as v0.15 (commands, seeds, `overview`, `describe`, `watch`, the UI, completion, `check`, IAM, cost, `seed import`, MCP, real-emulator tests and docs). Scores are single-service tests passed for emulator v1.0.629.
 
@@ -249,33 +277,35 @@ Goal: the next group of services, taken from the "ideas" list, with the same tre
 - ⬜ **Lex v2** (models 84.6%, runtime 100%): `awsemu lex say BOT 'text'` to talk to a bot from the terminal.
 - ⬜ **AI services**: Polly (96.9%), Comprehend (81.0%), Rekognition (77.4%), Textract (66.7%), Translate (60.0%). No real models run locally, so first document what each answers (fixed or shaped responses, errors) and what you can test with it (request shapes, error handling, retries with proxy faults). Commands only if there's demand.
 
-## v0.17 — More services: the rest of a typical account
+---
+
+## v0.17 — More services: the rest of a typical account ⬜
 
 Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cover, mostly as seed sections and `overview`/`describe`/`check` support, with new commands only where awsemu adds something over `call`. Same evidence as above.
 
-**Cross-service views (most value first)**
+### Cross-service views (most value first)
 
 - ⬜ **Cloud Control API** (94.1%): try using it as a generic backend for `describe` and `overview`, so any resource type it knows gets listed without per-service code.
 - ⬜ **Resource Groups Tagging API** (85.2%) and **Resource Groups** (100%): `awsemu tags [KEY=VALUE]`, every resource with a tag across services, and tags checked by `seed apply`.
 - ⬜ **STS** (90.9%): `awsemu whoami`, and `awsemu assume ROLE` that exports temporary credentials, to test code that assumes roles (the emulator doesn't enforce IAM, so say what that does and doesn't prove).
 - ⬜ **CloudTrail** (95.0%): `awsemu trail` to show the management events the emulator records, next to the proxy's calls.
 
-**Networking, compute and edge**
+### Networking, compute and edge
 
 - ⬜ **EC2 networking** (EC2 70.9%): VPCs, subnets, security groups and endpoints in seeds, because Terraform and CDK projects create them before anything else. Instances only in `overview`; the low score goes into `check`.
 - ⬜ **Elastic Load Balancing v2** (90.7%), **Auto Scaling** (88.3%), **EKS** (84.3%), **Batch** (92.3%), **Elastic Beanstalk** (83.0%): `overview`/`describe` and seeds.
 - ⬜ **CloudFront** (88.8%; KeyValueStore 0%), **WAFv2** (93.1%), **Route 53 Resolver** (96.1%), **Cloud Map** (98.9%): seeds and `describe`; `awsemu dns ls` for Route 53 (v0.15) and Cloud Map together.
 
-**CI/CD**
+### CI/CD
 
 - ⬜ **CodeBuild** (95.3%), **CodePipeline** (95.1%), **CodeDeploy** (96.9%), **CodeCommit** (85.9%), **CodeArtifact** (86.0%), **CodeConnections** (98.2%; CodeStar Connections 82.8%): seeds and `describe`, and `awsemu pipeline runs NAME` with the stage status. Check first whether builds and pipeline runs actually execute.
 
-**Identity and authorization**
+### Identity and authorization
 
 - ⬜ **Verified Permissions** (100%): `awsemu avp check --principal --action --resource`, to test Cedar policies locally. Policy stores and policies in seeds.
 - ⬜ **IAM Identity Center** (SSO admin 92.1%, Identity Store 100%) **Private CA** (99.3%) and **Directory Service** (93.9%): seeds and `describe`.
 
-**Data, analytics and databases**
+### Data, analytics and databases
 
 - ⬜ **DynamoDB Streams** (93.3%): `awsemu ddb stream TABLE --follow`, to see the change records a table emits (part of the existing `ddb` group).
 - ⬜ **Redshift** (94.9%) and the **Redshift Data API** (100%): `awsemu redshift query SQL`, like Athena's in v0.15.
@@ -283,16 +313,18 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 - ⬜ **Keyspaces** (83.3%), **DocumentDB Elastic** (95.7%), **Neptune Analytics** (97.7%), **MemoryDB** (73.0%), **Amazon MQ** (77.1%): `overview`/`describe`; find out which of them run a real data plane.
 - ⬜ **SageMaker** (85.1%): `overview`/`describe` only.
 
-**Storage, governance and observability**
+### Storage, governance and observability
 
 - ⬜ **EFS** (94.9%), **EBS direct APIs** (100%), **Backup** (69.4%), **Data Lifecycle Manager** (97.1%): seeds and `describe`.
 - ⬜ **Config** (90.9%), **GuardDuty** (96.4%), **Security Hub** (82.8%), **CloudWatch Synthetics** (87.1%), **RUM** (90.8%), **Budgets** (94.4%), **Detective** (93.3%): `overview`/`describe`.
 
-**Wait until the scores improve**
+### Wait until the scores improve
 
 - ⬜ Service Quotas (25.3%), Lake Formation (31.2%), Database Migration Service (35.0%), Redshift Serverless (46.7%), CloudFront KeyValueStore (0%): no commands yet; `check` warns when a project uses them. Look again with each new scores release (`awsemu fidelity --compare`).
 
-## v0.18 — More services: recommended gaps
+---
+
+## v0.18 — More services: recommended gaps ⬜
 
 Goal: services that a review of all 438 service models in the emulator (and the 351 with fidelity tests) found commonly used, worth having, and not planned in v0.15 to v0.17. Same treatment and same evidence as above.
 
@@ -310,12 +342,14 @@ Goal: services that a review of all 438 service models in the emulator (and the 
 - ⬜ **Lambda MicroVMs** (96.2%, new in AWS): MicroVMs and their images next to functions in `overview`/`describe`; find out what the emulator runs (a MicroVM you can reach, or records only) before any command.
 - ⬜ **EventBridge V2** (87.5%, new event-bus API): find out how it relates to the event buses `awsemu events` covers (same buses through a new API, or separate ones), then add it to `events` and seeds instead of a new command.
 - ⬜ **End User Messaging** (SMS and voice, 85.5%): origination numbers and configuration sets in seeds, and `awsemu sms sent` if the emulator keeps the messages it would send (like `ses sent` in v0.15).
-- Reviewed and not planned (niche for local development; `call` and `describe` already reach them): IVS and IVS real-time, MediaPackage v1/v2, HealthLake, Medical Imaging, Outposts, AppStream, B2B Data Interchange, CodeGuru Profiler, Network Monitor, Customer Profiles, Connect Campaigns, Chatbot, Control Catalog, Marketplace (catalog, discovery, metering), Partner Central, Billing (BCM data exports, recommended actions), Backup search, Resilience Hub v2, Chime SDK meetings.
+- ⬜ Reviewed and not planned (niche for local development; `call` and `describe` already reach them): IVS and IVS real-time, MediaPackage v1/v2, HealthLake, Medical Imaging, Outposts, AppStream, B2B Data Interchange, CodeGuru Profiler, Network Monitor, Customer Profiles, Connect Campaigns, Chatbot, Control Catalog, Marketplace (catalog, discovery, metering), Partner Central, Billing (BCM data exports, recommended actions), Backup search, Resilience Hub v2, Chime SDK meetings.
 - ⬜ Report upstream: the emulator (checked up to 1.0.1024) accepts only the `json` protocol for Athena, but botocore 1.44.18 speaks `rest-json` to it, so every Athena call from current SDKs fails (`missing required header x-amz-target`). awsemu ships the `json` model for its own clients (`awsemu/models`); drop it once the emulator accepts `rest-json`.
 - ⬜ Regressions to report upstream (same tests, fewer passing in v1.0.987 than in v1.0.629): Lambda core (34/37 → 17/37) and Neptune data (17/20 → 0/34). Check whether `awsemu` features that use them are affected, and open an emulator issue if one doesn't exist.
 - ⬜ Watch list, not ready (score under 40%): S3 Control and access points (34.8%), Route 53 Global Resolver (37.5%), Storage Gateway (0%), Transcribe streaming (0%), Application Insights (27.3%). `check` warns when a project uses them.
 
-## v0.19 — Features: the local development loop
+---
+
+## v0.19 — Features: the local development loop ⬜
 
 Goal: make the daily loop (edit, run, look, fix) faster than against a real account.
 
@@ -339,7 +373,9 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
   - Examples go to standard error, never mix with `--json` output, and can be turned off (`AWSEMU_NO_HINTS=1` or `hints = false` in the settings). A test checks every error type has at least one example.
 - ⬜ **Other ways to run it**: Podman as well as Docker; a remote emulator (`awsemu connect HOST:PORT` for one running on another machine or in a cluster); a Helm chart and a `kind` guide for Kubernetes.
 
-## v0.20 — Features: testing, CI and safety
+---
+
+## v0.20 — Features: testing, CI and safety ⬜
 
 Goal: tests that catch more, CI that explains failures, and fewer surprises when moving to AWS.
 
@@ -357,7 +393,9 @@ Goal: tests that catch more, CI that explains failures, and fewer surprises when
 - ⬜ **Observability**: export proxy calls as OpenTelemetry spans, a Prometheus endpoint with per-operation counts and latencies, and `awsemu top` for live rates.
 - ⬜ **More for agents**: MCP resources (seeds, snapshots, the call log) and prompts ("why does this call fail?"), and one emulator per agent session so agents don't step on each other.
 
-## v0.21 — Coming from LocalStack
+---
+
+## v0.21 — Coming from LocalStack ⬜
 
 Goal: someone with a LocalStack setup moves to AWS Emulator in minutes, without rewriting scripts.
 
@@ -366,7 +404,9 @@ Goal: someone with a LocalStack setup moves to AWS Emulator in minutes, without 
 - ⬜ **Compatible environment**: honour `LOCALSTACK_HOST`, `AWS_ENDPOINT_URL` and `localhost.localstack.cloud`-style hostnames where it is cheap to do, with a warning that says the awsemu way.
 - ⬜ **A migration guide** in the docs: a table of services and features with their equivalent (or "not yet"), from the fidelity scores, and the differences in behaviour that matter (ports, TLS, persistence, IAM).
 
-## v1.0 — Stable distribution
+---
+
+## v1.0 — Stable distribution ⬜
 
 Goal: install and upgrade anywhere with one command.
 
