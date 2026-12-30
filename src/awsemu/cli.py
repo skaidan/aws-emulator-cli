@@ -171,6 +171,8 @@ LAZY_COMMANDS: dict[str, str] = {
     "issue": "issue:issue",
     "proxy": "proxy:proxy",
     "bundle": "bundle:bundle",
+    "shims": "shims:shims",
+    "migrate": "migrate:migrate",
     "report": "report:report",
     "explain": "explain:explain",
     "iam": "iam:iam",

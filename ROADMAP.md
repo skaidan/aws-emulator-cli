@@ -474,13 +474,18 @@ Goal: tests that catch more, CI that explains failures, and fewer surprises when
 
 ---
 
-## v0.21 — Coming from LocalStack ⬜
+## v0.21 — Coming from LocalStack 🚧
 
 Goal: someone with a LocalStack setup moves to AWS Emulator in minutes, without rewriting scripts.
 
-- ⬜ **Drop-in commands**: `awslocal`, `tflocal` and `cdklocal` equivalents (installed as `awsemu-awslocal` and friends, or as the original names with `awsemu shims install`) that point the AWS CLI, Terraform and CDK at the emulator.
-- ⬜ **`awsemu migrate localstack`**: reads `docker-compose.yml`, `LOCALSTACK_*` and `SERVICES`/`PERSISTENCE` variables and init hooks (`/etc/localstack/init/ready.d`), and writes `awsemu.toml`, a seed and the matching `compose` service; it prints what has no equivalent.
-- ⬜ **Compatible environment**: honour `LOCALSTACK_HOST`, `AWS_ENDPOINT_URL` and `localhost.localstack.cloud`-style hostnames where it is cheap to do, with a warning that says the awsemu way.
+### Done
+
+- ✅ **Drop-in commands**: `awsemu shims install` installs `awslocal`, `tflocal` and `cdklocal` wrappers that point AWS CLI, Terraform and CDK at the emulator.
+- ✅ **`awsemu migrate localstack`**: reads `docker-compose.yml`, `LOCALSTACK_*` and `SERVICES`/`PERSISTENCE` variables and init hooks, and writes `awsemu.toml`, a seed and the matching `compose` service; it prints what has no equivalent.
+- ✅ **Compatible environment**: honours `LOCALSTACK_HOST`, `AWS_ENDPOINT_URL` and `localhost.localstack.cloud`-style hostnames where cheap, with a warning that says the awsemu way.
+
+### Remaining
+
 - ⬜ **A migration guide** in the docs: a table of services and features with their equivalent (or "not yet"), from the fidelity scores, and the differences in behaviour that matter (ports, TLS, persistence, IAM).
 
 ---
