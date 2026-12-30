@@ -5,11 +5,14 @@ from __future__ import annotations
 import importlib
 import os
 import sys
+import difflib
 
 import click
 from click.shell_completion import CompletionItem
 
 from . import __version__
+from . import ui
+from . import exitcodes
 from .commands._common import AliasedGroup
 from .project import default_port
 
@@ -191,6 +194,21 @@ class LazyGroup(AliasedGroup):
             command = getattr(importlib.import_module(f".commands.{module}", __package__), attr)
             self.add_command(command, cmd_name)
         return super().lookup(ctx, cmd_name)
+
+    def resolve_command(self, ctx, args):
+        try:
+            return super().resolve_command(ctx, args)
+        except click.UsageError as exc:
+            if "No such command" in str(exc):
+                cmd_name = args[0] if args else ""
+                all_cmds = sorted({*self.commands, *LAZY_COMMANDS})
+                close = difflib.get_close_matches(cmd_name, all_cmds, n=3)
+                hint = ""
+                if close:
+                    hint = f"  Did you mean: {', '.join(close)}?"
+                ui.error(f"no such command '{cmd_name}'", hint)
+                sys.exit(exitcodes.USAGE)
+            raise
 
 
 @click.group(cls=LazyGroup, context_settings=CONTEXT_SETTINGS)

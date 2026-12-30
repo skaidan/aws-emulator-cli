@@ -99,10 +99,14 @@ def warn(message: str) -> None:
     echo(f"! {message}", "warn", err=True)
 
 
-def error(message: str, hint: str | None = None) -> None:
+def error(message: str, hint: str | None = None, examples: list[str] | None = None) -> None:
     echo(f"✗ {message}", "error", err=True)
     if hint:
         echo(f"  {hint}", "muted", err=True)
+    if examples:
+        echo("  Examples:", "muted", err=True)
+        for ex in examples:
+            echo(f"    {ex}", "muted", err=True)
 
 
 def styled(value: Any, style: str | None) -> Any:

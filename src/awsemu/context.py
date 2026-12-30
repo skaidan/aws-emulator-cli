@@ -52,14 +52,22 @@ OPTIONAL_PACKAGES = {
 
 
 def handle_errors(fn):
-    """Turn expected failures into a one-line message plus a hint, and the error's exit code."""
+    """Turn expected failures into a one-line message plus a hint, and the error's exit code.
+
+    With ``--json`` (when the wrapped command accepts it), prints a JSON object
+    with the stable error code, message, hint and examples instead.
+    """
 
     @functools.wraps(fn)
     def wrapper(*args, **kwargs):
         try:
             return fn(*args, **kwargs)
         except AwsemuError as exc:
-            ui.error(str(exc), exc.hint)
+            as_json = kwargs.get("as_json", False)
+            if as_json:
+                ui.print_json(exc.as_dict())
+            else:
+                ui.error(str(exc), exc.hint, exc.examples)
             sys.exit(exc.exit_code)
         except ImportError as exc:
             missing = (exc.name or "").split(".")[0]
@@ -67,17 +75,40 @@ def handle_errors(fn):
                 raise
             from . import _meta
 
-            ui.error(
-                f"this command needs {OPTIONAL_PACKAGES[missing]}, which isn't installed ({missing})",
+            msg = f"this command needs {OPTIONAL_PACKAGES[missing]}, which isn't installed ({missing})"
+            hint = (
                 f"pip install {'boto3' if missing in ('botocore', 's3transfer') else missing}, "
-                f"or reinstall awsemu with its dependencies: {_meta.install_hint()}",
+                f"or reinstall awsemu with its dependencies: {_meta.install_hint()}"
             )
+            if kwargs.get("as_json", False):
+                ui.print_json(
+                    {
+                        "code": "AWSEMU-E9998",
+                        "message": msg,
+                        "hint": hint,
+                        "examples": [],
+                    }
+                )
+            else:
+                ui.error(msg, hint)
             sys.exit(exitcodes.FAILED)
         except Exception as exc:  # botocore errors without importing botocore here
             if _is_botocore_error(exc):
                 from .clients import describe_error, hint_for
 
-                ui.error(describe_error(exc), hint_for(exc))
+                msg = describe_error(exc)
+                hint = hint_for(exc)
+                if kwargs.get("as_json", False):
+                    ui.print_json(
+                        {
+                            "code": "AWSEMU-E9997",
+                            "message": msg,
+                            "hint": hint,
+                            "examples": [],
+                        }
+                    )
+                else:
+                    ui.error(msg, hint)
                 sys.exit(exitcodes.FAILED)
             raise
 
