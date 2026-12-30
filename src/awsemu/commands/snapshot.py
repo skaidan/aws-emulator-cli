@@ -16,10 +16,12 @@ from __future__ import annotations
 import shutil
 import sys
 from pathlib import Path
+from typing import Any
 
 import click
 
 from .. import exitcodes, seeding, ui
+from .. import completion
 from ..context import Ctx, handle_errors, json_option, pass_ctx, yes_option
 from ..errors import UsageError
 from ..runtime import RuntimeErrorWithHint
@@ -150,3 +152,108 @@ def rm(name: str, base: Path | None, yes: bool):
         sys.exit(exitcodes.FAILED)
     shutil.rmtree(folder)
     ui.success(f"Deleted snapshot '{name}'.")
+
+
+@snapshot.command(name="diff")
+@click.argument("a", shell_complete=completion.complete("snapshot"))
+@click.argument("b", shell_complete=completion.complete("snapshot"))
+@_dir_option
+@json_option
+@pass_ctx
+@handle_errors
+def diff(c: Ctx, a: str, b: str, base: Path | None, as_json: bool):
+    """Show what changed between two snapshots.
+
+    Compares the seed sections (buckets, queues, tables, …) of snapshots A and B
+    and lists resources that were added, removed or changed.
+
+    \b
+      awsemu snapshot diff checkout-ready after-fix
+      awsemu snapshot diff a b --json
+    """
+    from .. import seed as seedlib
+
+    folder_a = _folder(base, a)
+    folder_b = _folder(base, b)
+    if not (folder_a / "seed.yaml").is_file():
+        raise RuntimeErrorWithHint(f"no snapshot '{a}' in {base or seeding.snapshots_dir()}", "List them with: awsemu snapshot ls")
+    if not (folder_b / "seed.yaml").is_file():
+        raise RuntimeErrorWithHint(f"no snapshot '{b}' in {base or seeding.snapshots_dir()}", "List them with: awsemu snapshot ls")
+
+    seed_a = seedlib.load_file(str(folder_a / "seed.yaml"))
+    seed_b = seedlib.load_file(str(folder_b / "seed.yaml"))
+
+    sections_a = seed_a.data if isinstance(seed_a.data, dict) else {}
+    sections_b = seed_b.data if isinstance(seed_b.data, dict) else {}
+
+    all_sections = sorted(set(sections_a) | set(sections_b))
+    added: list[str] = []
+    removed: list[str] = []
+    changed: list[dict[str, Any]] = []
+
+    for section in all_sections:
+        items_a = sections_a.get(section, []) or []
+        items_b = sections_b.get(section, []) or []
+        if section not in sections_a:
+            added.append(f"{section}: {len(items_b)} item(s)")
+        elif section not in sections_b:
+            removed.append(f"{section}: {len(items_a)} item(s)")
+        else:
+            # Compare item by item by name/id
+            def item_key(item):
+                if isinstance(item, dict):
+                    return item.get("name") or item.get("domain") or item.get("ClusterName") or item.get("thingName") or str(item)
+                return str(item)
+
+            keys_a = {item_key(i): i for i in items_a}
+            keys_b = {item_key(i): i for i in items_b}
+            only_a = set(keys_a) - set(keys_b)
+            only_b = set(keys_b) - set(keys_a)
+            common = set(keys_a) & set(keys_b)
+
+            for k in sorted(only_a):
+                removed.append(f"{section}/{k}")
+            for k in sorted(only_b):
+                added.append(f"{section}/{k}")
+            for k in sorted(common):
+                if keys_a[k] != keys_b[k]:
+                    changed.append({"section": section, "item": k})
+
+    if as_json:
+        from ..jsontypes import dump
+
+        ui.print_json(
+            dump(
+                {
+                    "a": a,
+                    "b": b,
+                    "added": added,
+                    "removed": removed,
+                    "changed": changed,
+                    "added_count": len(added),
+                    "removed_count": len(removed),
+                    "changed_count": len(changed),
+                }
+            )
+        )
+        return
+
+    rows: list[list[str]] = []
+    for item in added:
+        rows.append([item, "added"])
+    for item in removed:
+        rows.append([item, "removed"])
+    for item in changed:
+        rows.append([f"{item['section']}/{item['item']}", "changed"])
+
+    if not rows:
+        ui.echo(f"No differences between '{a}' and '{b}'.", "muted")
+        return
+
+    ui.table(
+        ["resource", "change"],
+        rows,
+        title=f"{len(added)} added / {len(removed)} removed / {len(changed)} changed",
+        empty="No differences.",
+    )
+
