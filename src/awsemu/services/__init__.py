@@ -130,6 +130,11 @@ ORDER = (
     "autoscaling",
     "eks",
     "batch",
+    "elasticbeanstalk",
+    "cloudfront",
+    "wafv2",
+    "route53resolver",
+    "servicediscovery",
 )
 
 _REGISTRY: dict[str, Service] | None = None
