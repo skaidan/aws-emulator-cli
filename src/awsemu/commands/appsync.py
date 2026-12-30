@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import click
 
 from .. import ui
@@ -49,7 +51,21 @@ def ls(c: Ctx, as_json: bool):
 def query(c: Ctx, api: str, query: str, variables: str | None, as_json: bool):
     """Run a GraphQL query or mutation against a local API.
 
-    Not yet implemented: the emulator has no AppSync data plane. Use
-    ``awsemu call appsync GraphQL ...`` for now.
+    Sends the query to the emulator's AppSync data plane (``GraphQL`` operation).
+    The emulator does not run a real GraphQL engine, so it answers with a shaped
+    response; use it to test request shapes, error handling and retries, not
+    real data.
     """
-    raise NotImplementedError("AppSync query needs the emulator's data plane; see v0.16.")
+    c = client("appsync", c.port)
+    params: dict = {"apiId": api, "query": query}
+    if variables:
+        params["variables"] = variables
+    resp = c.graphql(**params)
+    resp = {k: v for k, v in resp.items() if k != "ResponseMetadata"}
+    if as_json:
+        ui.print_json(dump(resp))
+        return
+    if isinstance(resp.get("errors"), list) and resp["errors"]:
+        ui.error("GraphQL errors", json.dumps(resp["errors"], indent=2))
+    else:
+        ui.print_json(dump(resp.get("data", resp)))

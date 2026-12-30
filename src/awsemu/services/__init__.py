@@ -88,6 +88,8 @@ ORDER = (
     "ses",
     "appconfig",
     "ssm",
+    "iot",
+    "opensearch",
     "kinesis",
     "firehose",
     "events",
