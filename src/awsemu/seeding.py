@@ -92,6 +92,8 @@ APPLY_ORDER = (
     "elasticbeanstalk_environments",
     "cloudfront_distributions",
     "wafv2_web_acls",
+    "route53resolver_endpoints",
+    "route53resolver_rules",
 )
 
 

@@ -1152,4 +1152,14 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["wafv2_web_acls"], path)
 
+    # route53resolver_endpoints
+    for path, t in items("route53resolver_endpoints"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["route53resolver_endpoints"], path)
+
+    # route53resolver_rules
+    for path, t in items("route53resolver_rules"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["route53resolver_rules"], path)
+
     return v.problems

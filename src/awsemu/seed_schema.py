@@ -78,6 +78,8 @@ SECTIONS = (
     "elasticbeanstalk_environments",
     "cloudfront_distributions",
     "wafv2_web_acls",
+    "route53resolver_endpoints",
+    "route53resolver_rules",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -191,6 +193,8 @@ FIELDS = {
     "elasticbeanstalk_environments": {"name", "application_name", "solution_stack_name", "version_label", "template_name", "tier", "option_settings", "tags"},
     "cloudfront_distributions": {"id", "comment", "default_root_object", "enabled", "price_class", "viewer_protocol_policy", "origins", "default_cache_behavior", "cache_behaviors", "custom_error_responses", "logging", "web_acl_id", "http_version", "is_ipv6_enabled"},
     "wafv2_web_acls": {"name", "scope", "description", "default_action", "rules", "visibility_config", "tags"},
+    "route53resolver_endpoints": {"id", "name", "direction", "ip_addresses", "security_group_ids", "tags"},
+    "route53resolver_rules": {"id", "name", "rule_type", "domain_name", "target_ips", "resolver_endpoint_id", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")
