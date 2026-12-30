@@ -63,6 +63,12 @@ APPLY_ORDER = (
     "iam_access_analyzers",
     "ecr_public_repositories",
     "signer_signing_profiles",
+    "resource_explorer_indexes",
+    "organizations_accounts",
+    "iam_roles_anywhere_profiles",
+    "imagebuilder_pipelines",
+    "lightsail_instances",
+    "amplify_apps",
 )
 
 

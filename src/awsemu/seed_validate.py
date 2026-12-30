@@ -988,5 +988,39 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
     for path, t in items("signer_signing_profiles"):
         v.name(t, path, seen)
         v.keys(t, FIELDS["signer_signing_profiles"], path)
+        if "platform" in t and not isinstance(t["platform"], str):
+            v.add(path + ("platform",), "must be a string")
+
+    # resource_explorer_indexes
+    for path, t in items("resource_explorer_indexes"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["resource_explorer_indexes"], path)
+
+    # organizations_accounts
+    for path, t in items("organizations_accounts"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["organizations_accounts"], path)
+        if "email" in t and not isinstance(t["email"], str):
+            v.add(path + ("email",), "must be an email address")
+
+    # iam_roles_anywhere_profiles
+    for path, t in items("iam_roles_anywhere_profiles"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["iam_roles_anywhere_profiles"], path)
+
+    # imagebuilder_pipelines
+    for path, t in items("imagebuilder_pipelines"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["imagebuilder_pipelines"], path)
+
+    # lightsail_instances
+    for path, t in items("lightsail_instances"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["lightsail_instances"], path)
+
+    # amplify_apps
+    for path, t in items("amplify_apps"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["amplify_apps"], path)
 
     return v.problems

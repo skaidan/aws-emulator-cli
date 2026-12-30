@@ -49,6 +49,12 @@ SECTIONS = (
     "iam_access_analyzers",
     "ecr_public_repositories",
     "signer_signing_profiles",
+    "resource_explorer_indexes",
+    "organizations_accounts",
+    "iam_roles_anywhere_profiles",
+    "imagebuilder_pipelines",
+    "lightsail_instances",
+    "amplify_apps",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -133,6 +139,12 @@ FIELDS = {
     "iam_access_analyzers": {"name", "type"},
     "ecr_public_repositories": {"name", "image_tag_mutability", "image_scanning_configuration"},
     "signer_signing_profiles": {"name", "platform", "signature_validity_period"},
+    "resource_explorer_indexes": {"name", "type", "client_token"},
+    "organizations_accounts": {"name", "email", "role_name"},
+    "iam_roles_anywhere_profiles": {"name", "role_arn", "trust_arn"},
+    "imagebuilder_pipelines": {"name", "image_recipe_arn", "infrastructure_configuration_arn", "distribution_configuration_arn", "tests", "schedule", "status", "description", "tags"},
+    "lightsail_instances": {"name", "blueprint_id", "bundle_id", "availability_zone", "user_data", "key_pair_name", "tags"},
+    "amplify_apps": {"name", "repository", "oauth_token", "access_token", "description", "environment_variables", "enable_auto_branch_creation", "build_spec", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

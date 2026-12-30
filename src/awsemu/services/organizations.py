@@ -8,6 +8,7 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
@@ -44,6 +45,57 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no Organizations account in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """Organizations accounts by name: created once, never changed or deleted."""
+    c = clients.client("organizations", port)
+    for entry in seed.section("organizations_accounts"):
+        name = entry["name"]
+        try:
+            existing = next((a for a in _accounts(c) if a.get("Name") == name), None)
+            if existing:
+                report.add("organizations account", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"Name": name}
+            if entry.get("email"):
+                args["Email"] = entry["email"]
+            if entry.get("role_name"):
+                args["RoleName"] = entry["role_name"]
+            c.create_account(**args)
+            report.add("organizations account", name, "created")
+        except Exception as exc:
+            report.add("organizations account", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``organizations_accounts`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for a in _accounts(c):
+        entry: dict[str, Any] = {"name": a.get("Name", "")}
+        if a.get("Id"):
+            entry["id"] = a["Id"]
+        if a.get("Arn"):
+            entry["arn"] = a["Arn"]
+        if a.get("Email"):
+            entry["email"] = a["Email"]
+        if a.get("Status"):
+            entry["status"] = a["Status"]
+        if a.get("JoinedMethod"):
+            entry["joined_method"] = a["JoinedMethod"]
+        if a.get("JoinedTimestamp"):
+            entry["joined_timestamp"] = str(a["JoinedTimestamp"])
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("organizations", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Organizations accounts are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="organizations",
     label="Organizations accounts",
@@ -52,11 +104,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("account", names),
     completions={"account": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="organizations_accounts",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )
