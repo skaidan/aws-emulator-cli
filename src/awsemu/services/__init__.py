@@ -180,6 +180,11 @@ ORDER = (
     "signer",
     "roles_anywhere",
     "network_firewall",
+    "imagebuilder",
+    "lightsail",
+    "amplify",
+    "serverless_app_repo",
+    "swf",
 )
 
 _REGISTRY: dict[str, Service] | None = None
