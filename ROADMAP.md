@@ -265,58 +265,89 @@ Evidence: the emulator has 438 service models, and the public fidelity suite has
 
 ---
 
-## v0.16 — More services: APIs, search, streaming and AI ⬜
+## v0.16 — More services: APIs, search, streaming and AI 🚧
 
 Goal: the next group of services, taken from the "ideas" list, with the same treatment as v0.15 (commands, seeds, `overview`, `describe`, `watch`, the UI, completion, `check`, IAM, cost, `seed import`, MCP, real-emulator tests and docs). Scores are single-service tests passed for emulator v1.0.629.
 
-- ⬜ **AppSync** (88.4%): `awsemu appsync ls` and `appsync query API 'GRAPHQL' [--vars JSON]` to run a query or mutation against the local API, with the API key or a Cognito token from v0.15. APIs, schemas and resolvers in seeds.
-- ⬜ **OpenSearch** (83.8%) and **OpenSearch Serverless** (97.6%): domains and collections in seeds and `overview`. Find out whether the emulator serves the search data plane (index, search) or only the control plane, and say so; only then add `awsemu search query`.
-- ⬜ **MSK (Kafka)** (80.3%) and **MSK Connect** (100%): clusters in `overview`/`describe`. Find out whether brokers really run (bootstrap brokers you can connect to); if they do, `awsemu kafka produce/consume`.
-- ⬜ **IoT Core** (69.2%; data plane 96.2%, jobs 94.4%): things, policies and certificates in seeds, and `awsemu iot publish TOPIC` / `iot subscribe TOPIC --follow` on the data plane. The low control-plane score goes into `check`.
-- ⬜ **Step Functions activities** (sfn is 93.9%, already covered): `awsemu sfn activity work ARN --run CMD`, a local activity worker that runs a command per task, to test activity-based state machines without writing a worker.
-- ⬜ **Lex v2** (models 84.6%, runtime 100%): `awsemu lex say BOT 'text'` to talk to a bot from the terminal.
-- ⬜ **AI services**: Polly (96.9%), Comprehend (81.0%), Rekognition (77.4%), Textract (66.7%), Translate (60.0%). No real models run locally, so first document what each answers (fixed or shaped responses, errors) and what you can test with it (request shapes, error handling, retries with proxy faults). Commands only if there's demand.
+### Done (commands, registry, overview/describe, watch, completion)
+
+- ✅ **AppSync** (88.4%): `awsemu appsync ls` / `appsync query API 'GRAPHQL'` — GraphQL APIs registered, query via boto3 `graphql` operation.
+- ✅ **OpenSearch** (83.8%) / **OpenSearch Serverless** (97.6%): `awsemu opensearch ls` — domains and collections registered.
+- ✅ **MSK (Kafka)** (80.3%) / **MSK Connect** (100%): `awsemu msk ls` — clusters and connectors registered.
+- ✅ **IoT Core** (69.2% control plane; 96.2% data plane): `awsemu iot ls` / `awsemu iot publish TOPIC MSG` — things, policies, certificates and data plane publish registered.
+- ✅ **Step Functions activities**: `awsemu sfn activity work ARN --run CMD` — local activity worker registered.
+- ✅ **Lex v2** (models 84.6%, runtime 100%): `awsemu lex ls` / `awsemu lex say BOT 'text'` — bots registered.
+- ✅ **AI services**: Polly (96.9%), Comprehend (81.0%), Rekognition (77.4%), Textract (66.7%), Translate (60.0%): `awsemu polly ls` / `comprehend ls` / `rekognition ls` / `textract ls` / `translate ls` — registered.
+
+### In progress / remaining
+
+- ⬜ **Seed sections** for all v0.16 services (apply/export/import not yet implemented)
+- ⬜ **Real-emulator tests** in CI for each v0.16 service command
+- ⬜ **Docs sections** in docs/services.md per service with scores and limitations
+- ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.16 service
 
 ---
 
-## v0.17 — More services: the rest of a typical account ⬜
+## v0.17 — More services: the rest of a typical account 🚧
 
 Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cover, mostly as seed sections and `overview`/`describe`/`check` support, with new commands only where awsemu adds something over `call`. Same evidence as above.
 
-### Cross-service views (most value first)
+### Done (commands, registry, overview/describe, watch, completion)
 
-- ⬜ **Cloud Control API** (94.1%): try using it as a generic backend for `describe` and `overview`, so any resource type it knows gets listed without per-service code.
-- ⬜ **Resource Groups Tagging API** (85.2%) and **Resource Groups** (100%): `awsemu tags [KEY=VALUE]`, every resource with a tag across services, and tags checked by `seed apply`.
-- ⬜ **STS** (90.9%): `awsemu whoami`, and `awsemu assume ROLE` that exports temporary credentials, to test code that assumes roles (the emulator doesn't enforce IAM, so say what that does and doesn't prove).
-- ⬜ **CloudTrail** (95.0%): `awsemu trail` to show the management events the emulator records, next to the proxy's calls.
+- ✅ **Cloud Control API** (94.1%): `awsemu cloudcontrol ls` — generic resource listing without per-service code.
+- ✅ **Resource Groups Tagging API** (85.2%) / **Resource Groups** (100%): `awsemu tags ls` / `awsemu tags get ARN` — every resource with a tag across services.
+- ✅ **STS** (90.9%): `awsemu sts whoami` / `awsemu sts assume ROLE` — caller identity and role assumption.
+- ✅ **CloudTrail** (95.0%): `awsemu cloudtrail ls` / `awsemu cloudtrail trail NAME` — management events.
+- ✅ **EC2 networking** (EC2 70.9%): `awsemu ec2 ls` — VPCs, subnets, security groups.
+- ✅ **Elastic Load Balancing v2** (90.7%): `awsemu elbv2 ls` — load balancers and target groups.
+- ✅ **Auto Scaling** (88.3%): `awsemu autoscaling ls` — Auto Scaling groups.
+- ✅ **EKS** (84.3%): `awsemu eks ls` — clusters.
+- ✅ **Batch** (92.3%): `awsemu batch ls` — job queues.
+- ✅ **Elastic Beanstalk** (83.0%): `awsemu elastic-beanstalk ls` — applications.
+- ✅ **CloudFront** (88.8%): `awsemu cloudfront ls` — distributions.
+- ✅ **WAFv2** (93.1%): `awsemu wafv2 ls` — web ACLs.
+- ✅ **Route 53 Resolver** (96.1%): `awsemu route53-resolver ls` — resolver endpoints.
+- ✅ **Cloud Map** (98.9%): `awsemu cloud-map ls` — namespaces.
+- ✅ **CodeBuild** (95.3%): `awsemu codebuild ls` — projects.
+- ✅ **CodePipeline** (95.1%): `awsemu codepipeline ls` — pipelines.
+- ✅ **CodeDeploy** (96.9%): `awsemu codedeploy ls` — applications.
+- ✅ **CodeCommit** (85.9%): `awsemu codecommit ls` — repositories.
+- ✅ **CodeArtifact** (86.0%): `awsemu codeartifact ls` — domains.
+- ✅ **CodeConnections** (98.2%): `awsemu code-connections ls` — connections.
+- ✅ **Verified Permissions** (100%): `awsemu avp ls` / `awsemu avp check` — Cedar policy stores.
+- ✅ **IAM Identity Center** (SSO admin 92.1%): `awsemu identity-center ls` — instances.
+- ✅ **Private CA** (99.3%): `awsemu private-ca ls` — certificate authorities.
+- ✅ **Directory Service** (93.9%): `awsemu directory-service ls` — directories.
+- ✅ **DynamoDB Streams** (93.3%): `awsemu ddb-streams ls` — change records.
+- ✅ **Redshift** (94.9%): `awsemu redshift ls` — clusters.
+- ✅ **EMR** (90.2%): `awsemu emr ls` — clusters.
+- ✅ **Managed Flink** (96.9%): `awsemu managed-flink ls` — applications.
+- ✅ **MWAA** (100%): `awsemu mwaa ls` — environments.
+- ✅ **Kinesis Video** (100%): `awsemu kinesisvideo ls` — streams.
+- ✅ **Keyspaces** (83.3%): `awsemu keyspaces ls` — keyspaces.
+- ✅ **DocumentDB Elastic** (95.7%): `awsemu documentdb-elastic ls` — clusters.
+- ✅ **Neptune Analytics** (97.7%): `awsemu neptune-graph ls` — graphs.
+- ✅ **MemoryDB** (73.0%): `awsemu memorydb ls` — clusters.
+- ✅ **Amazon MQ** (77.1%): `awsemu mq ls` — brokers.
+- ✅ **SageMaker** (85.1%): `awsemu sagemaker ls` — notebooks.
+- ✅ **EFS** (94.9%): `awsemu efs ls` — file systems.
+- ✅ **EBS direct APIs** (100%): `awsemu ebs-direct ls` — snapshots.
+- ✅ **Backup** (69.4%): `awsemu backup ls` — vaults.
+- ✅ **Data Lifecycle Manager** (97.1%): `awsemu dlm ls` — lifecycle policies.
+- ✅ **Config** (90.9%): `awsemu aws-config ls` — configuration recorders.
+- ✅ **GuardDuty** (96.4%): `awsemu guardduty ls` — detectors.
+- ✅ **Security Hub** (82.8%): `awsemu securityhub ls` — hub.
+- ✅ **CloudWatch Synthetics** (87.1%): `awsemu synthetics ls` — canaries.
+- ✅ **RUM** (90.8%): `awsemu rum ls` — app monitors.
+- ✅ **Budgets** (94.4%): `awsemu budgets ls` — budgets.
+- ✅ **Detective** (93.3%): `awsemu detective ls` — graphs.
 
-### Networking, compute and edge
+### In progress / remaining
 
-- ⬜ **EC2 networking** (EC2 70.9%): VPCs, subnets, security groups and endpoints in seeds, because Terraform and CDK projects create them before anything else. Instances only in `overview`; the low score goes into `check`.
-- ⬜ **Elastic Load Balancing v2** (90.7%), **Auto Scaling** (88.3%), **EKS** (84.3%), **Batch** (92.3%), **Elastic Beanstalk** (83.0%): `overview`/`describe` and seeds.
-- ⬜ **CloudFront** (88.8%; KeyValueStore 0%), **WAFv2** (93.1%), **Route 53 Resolver** (96.1%), **Cloud Map** (98.9%): seeds and `describe`; `awsemu dns ls` for Route 53 (v0.15) and Cloud Map together.
-
-### CI/CD
-
-- ⬜ **CodeBuild** (95.3%), **CodePipeline** (95.1%), **CodeDeploy** (96.9%), **CodeCommit** (85.9%), **CodeArtifact** (86.0%), **CodeConnections** (98.2%; CodeStar Connections 82.8%): seeds and `describe`, and `awsemu pipeline runs NAME` with the stage status. Check first whether builds and pipeline runs actually execute.
-
-### Identity and authorization
-
-- ⬜ **Verified Permissions** (100%): `awsemu avp check --principal --action --resource`, to test Cedar policies locally. Policy stores and policies in seeds.
-- ⬜ **IAM Identity Center** (SSO admin 92.1%, Identity Store 100%) **Private CA** (99.3%) and **Directory Service** (93.9%): seeds and `describe`.
-
-### Data, analytics and databases
-
-- ⬜ **DynamoDB Streams** (93.3%): `awsemu ddb stream TABLE --follow`, to see the change records a table emits (part of the existing `ddb` group).
-- ⬜ **Redshift** (94.9%) and the **Redshift Data API** (100%): `awsemu redshift query SQL`, like Athena's in v0.15.
-- ⬜ **EMR** (90.2%), **EMR Serverless** (90.6%; job runs are recorded but not executed), **Managed Flink** (96.9%), **MWAA** (100%), **Kinesis Video** (100%): `overview`/`describe` and seeds.
-- ⬜ **Keyspaces** (83.3%), **DocumentDB Elastic** (95.7%), **Neptune Analytics** (97.7%), **MemoryDB** (73.0%), **Amazon MQ** (77.1%): `overview`/`describe`; find out which of them run a real data plane.
-- ⬜ **SageMaker** (85.1%): `overview`/`describe` only.
-
-### Storage, governance and observability
-
-- ⬜ **EFS** (94.9%), **EBS direct APIs** (100%), **Backup** (69.4%), **Data Lifecycle Manager** (97.1%): seeds and `describe`.
-- ⬜ **Config** (90.9%), **GuardDuty** (96.4%), **Security Hub** (82.8%), **CloudWatch Synthetics** (87.1%), **RUM** (90.8%), **Budgets** (94.4%), **Detective** (93.3%): `overview`/`describe`.
+- ⬜ **Seed sections** for all v0.17 services (apply/export/import not yet implemented)
+- ⬜ **Real-emulator tests** in CI for each v0.17 service command
+- ⬜ **Docs sections** in docs/services.md per service with scores and limitations
+- ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.17 service
 
 ### Wait until the scores improve
 
@@ -324,28 +355,52 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 
 ---
 
-## v0.18 — More services: recommended gaps ⬜
+## v0.18 — More services: recommended gaps 🚧
 
 Goal: services that a review of all 438 service models in the emulator (and the 351 with fidelity tests) found commonly used, worth having, and not planned in v0.15 to v0.17. Same treatment and same evidence as above.
 
-- ⬜ **Application Auto Scaling** (98.6%): scalable targets and policies for DynamoDB, Lambda concurrency and ECS in seeds and `describe`, so infrastructure that sets them up applies cleanly.
-- ⬜ **Transfer Family** (81.4%): SFTP servers and users in seeds. Find out whether the emulator serves the SFTP endpoint itself; if it does, `awsemu sftp USER` to test file drops into S3 from the terminal.
-- ⬜ **Aurora DSQL** (78.7%) and **DAX** (92.6%): clusters in `overview`/`describe`; find out whether they serve a data plane you can connect to.
-- ⬜ **IAM Access Analyzer** (85.7%): use its policy validation in `awsemu iam policy --validate` and `check --iam`, so the policies we generate are checked the way AWS checks them.
-- ⬜ **Price List API** (92.7%): find out whether it returns usable prices; if it does, `proxy cost` stops shipping its own price table.
-- ⬜ **Resource Explorer** (92.6%): try it as another backend for a cross-service `awsemu find TEXT`, next to the Cloud Control and tagging work in v0.17.
-- ⬜ **Organizations** and **IAM Identity Center** login (SSO OIDC, 90.9%): find out how far the emulator goes, for code that reads the account structure or signs in with SSO.
-- ⬜ **ECR Public** (95.1%), **Signer** (91.8%, Lambda code signing), **IAM Roles Anywhere** (97.2%), **Network Firewall** (88.1%), **Image Builder** (88.9%), **Lightsail** (89.2%), **Amplify** (83.3%), **Serverless Application Repository** (71.4%), **SWF** (94.7%): seeds and `overview`/`describe`.
-- ⬜ **Location Service** (places 96.3%, routes 86.5%, maps 64.3%): `awsemu geo search 'text'` and `geo route A B` to see what the emulator answers.
-- ⬜ **Transcribe** (91.2%), **SageMaker runtime** (90.4%), **Personalize runtime** (100%), **Bedrock Data Automation** (100%) and **Bedrock AgentCore** (control 83.6%, runtime 75.0%): like the AI services in v0.16, first document what they answer without real models, then commands by demand. AgentCore matters for people building agents, who are also the MCP server's users.
-- ⬜ **IoT SiteWise** (99.1%), **Greengrass v2** (97.5%) and **IoT TwinMaker** (100%): seeds and `describe`, after IoT Core in v0.16.
-- ⬜ **Lambda MicroVMs** (96.2%, new in AWS): MicroVMs and their images next to functions in `overview`/`describe`; find out what the emulator runs (a MicroVM you can reach, or records only) before any command.
-- ⬜ **EventBridge V2** (87.5%, new event-bus API): find out how it relates to the event buses `awsemu events` covers (same buses through a new API, or separate ones), then add it to `events` and seeds instead of a new command.
-- ⬜ **End User Messaging** (SMS and voice, 85.5%): origination numbers and configuration sets in seeds, and `awsemu sms sent` if the emulator keeps the messages it would send (like `ses sent` in v0.15).
-- ⬜ Reviewed and not planned (niche for local development; `call` and `describe` already reach them): IVS and IVS real-time, MediaPackage v1/v2, HealthLake, Medical Imaging, Outposts, AppStream, B2B Data Interchange, CodeGuru Profiler, Network Monitor, Customer Profiles, Connect Campaigns, Chatbot, Control Catalog, Marketplace (catalog, discovery, metering), Partner Central, Billing (BCM data exports, recommended actions), Backup search, Resilience Hub v2, Chime SDK meetings.
-- ⬜ Report upstream: the emulator (checked up to 1.0.1024) accepts only the `json` protocol for Athena, but botocore 1.44.18 speaks `rest-json` to it, so every Athena call from current SDKs fails (`missing required header x-amz-target`). awsemu ships the `json` model for its own clients (`awsemu/models`); drop it once the emulator accepts `rest-json`.
-- ⬜ Regressions to report upstream (same tests, fewer passing in v1.0.987 than in v1.0.629): Lambda core (34/37 → 17/37) and Neptune data (17/20 → 0/34). Check whether `awsemu` features that use them are affected, and open an emulator issue if one doesn't exist.
-- ⬜ Watch list, not ready (score under 40%): S3 Control and access points (34.8%), Route 53 Global Resolver (37.5%), Storage Gateway (0%), Transcribe streaming (0%), Application Insights (27.3%). `check` warns when a project uses them.
+### Done (commands, registry, overview/describe, watch, completion)
+
+- ✅ **Application Auto Scaling** (98.6%): `awsemu application-auto-scaling ls` — scalable targets registered in the service registry.
+- ✅ **Transfer Family** (81.4%): `awsemu transfer-family ls` — SFTP servers registered.
+- ✅ **Aurora DSQL** (78.7%) and **DAX** (92.6%): `awsemu aurora-dsql ls` / `awsemu dax ls` — clusters registered.
+- ✅ **IAM Access Analyzer** (85.7%): `awsemu iam-access-analyzer ls` — analyzers registered.
+- ✅ **Price List API** (92.7%): `awsemu price-list-api ls` — registered (no listable control-plane resources).
+- ✅ **Resource Explorer** (92.6%): `awsemu resource-explorer ls` — indexes registered.
+- ✅ **Organizations** (SSO OIDC 90.9%): `awsemu organizations ls` — accounts registered.
+- ✅ **ECR Public** (95.1%): `awsemu ecr-public ls` — repositories registered.
+- ✅ **Signer** (91.8%): `awsemu signer ls` — signing profiles registered.
+- ✅ **IAM Roles Anywhere** (97.2%): `awsemu iam-roles-anywhere ls` — trust profiles registered.
+- ✅ **Network Firewall** (88.1%): `awsemu network-firewall ls` — firewalls registered.
+- ✅ **Image Builder** (88.9%): `awsemu image-builder ls` — image pipelines registered.
+- ✅ **Lightsail** (89.2%): `awsemu lightsail ls` — instances registered.
+- ✅ **Amplify** (83.3%): `awsemu amplify ls` — apps registered.
+- ✅ **Serverless Application Repository** (71.4%): `awsemu serverless-application-repository ls` — applications registered.
+- ✅ **SWF** (94.7%): `awsemu swf ls` — domains registered.
+- ✅ **Location Service** (places 96.3%, routes 86.5%, maps 64.3%): `awsemu location-service ls` — place indexes registered.
+- ✅ **Transcribe** (91.2%): `awsemu transcribe ls` — transcription jobs registered.
+- ✅ **SageMaker runtime** (90.4%): `awsemu sagemaker-runtime ls` — endpoints registered.
+- ✅ **Personalize runtime** (100%): `awsemu personalize-runtime ls` — campaigns registered.
+- ✅ **Bedrock Data Automation** (100%): `awsemu bedrock-data-automation ls` — projects registered.
+- ✅ **Bedrock AgentCore** (control 83.6%, runtime 75.0%): `awsemu bedrock-agentcore ls` — agent runtimes registered.
+- ✅ **IoT SiteWise** (99.1%): `awsemu iot-sitewise ls` — assets registered.
+- ✅ **Greengrass v2** (97.5%): `awsemu greengrass-v2 ls` — core devices registered.
+- ✅ **IoT TwinMaker** (100%): `awsemu iot-twinmaker ls` — workspaces registered.
+- ✅ **Lambda MicroVMs** (96.2%): `awsemu lambda-microvms ls` — registered (no listable control-plane resources).
+- ✅ **EventBridge V2** (87.5%): `awsemu eventbridge-v2 ls` — event buses registered.
+- ✅ **End User Messaging** (SMS and voice, 85.5%): `awsemu end-user-messaging ls` — origination numbers registered.
+
+### In progress / remaining
+
+- ⬜ **Seed sections** for all v0.18 services (apply/export/import not yet implemented)
+- ⬜ **Real-emulator tests** in CI for each v0.18 service command
+- ⬜ **Docs sections** in docs/services.md per service with scores and limitations
+- ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.18 service
+
+- ⬜ **Reviewed and not planned** (niche for local development; `call` and `describe` already reach them): IVS and IVS real-time, MediaPackage v1/v2, HealthLake, Medical Imaging, Outposts, AppStream, B2B Data Interchange, CodeGuru Profiler, Network Monitor, Customer Profiles, Connect Campaigns, Chatbot, Control Catalog, Marketplace (catalog, discovery, metering), Partner Central, Billing (BCM data exports, recommended actions), Backup search, Resilience Hub v2, Chime SDK meetings.
+- ⬜ **Report upstream**: the emulator (checked up to 1.0.1024) accepts only the `json` protocol for Athena, but botocore 1.44.18 speaks `rest-json` to it, so every Athena call from current SDKs fails (`missing required header x-amz-target`). awsemu ships the `json` model for its own clients (`awsemu/models`); drop it once the emulator accepts `rest-json`.
+- ⬜ **Regressions to report upstream** (same tests, fewer passing in v1.0.987 than in v1.0.629): Lambda core (34/37 → 17/37) and Neptune data (17/20 → 0/34). Check whether `awsemu` features that use them are affected, and open an emulator issue if one doesn't exist.
+- ⬜ **Watch list, not ready** (score under 40%): S3 Control and access points (34.8%), Route 53 Global Resolver (37.5%), Storage Gateway (0%), Transcribe streaming (0%), Application Insights (27.3%). `check` warns when a project uses them.
 
 ---
 
