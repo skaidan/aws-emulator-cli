@@ -1162,4 +1162,19 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["route53resolver_rules"], path)
 
+    # servicediscovery_namespaces
+    for path, t in items("servicediscovery_namespaces"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["servicediscovery_namespaces"], path)
+
+    # servicediscovery_services
+    for path, t in items("servicediscovery_services"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["servicediscovery_services"], path)
+
+    # servicediscovery_instances
+    for path, t in items("servicediscovery_instances"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["servicediscovery_instances"], path)
+
     return v.problems

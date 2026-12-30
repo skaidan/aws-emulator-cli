@@ -94,6 +94,9 @@ APPLY_ORDER = (
     "wafv2_web_acls",
     "route53resolver_endpoints",
     "route53resolver_rules",
+    "servicediscovery_namespaces",
+    "servicediscovery_services",
+    "servicediscovery_instances",
 )
 
 

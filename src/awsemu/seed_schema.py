@@ -80,6 +80,9 @@ SECTIONS = (
     "wafv2_web_acls",
     "route53resolver_endpoints",
     "route53resolver_rules",
+    "servicediscovery_namespaces",
+    "servicediscovery_services",
+    "servicediscovery_instances",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -195,6 +198,9 @@ FIELDS = {
     "wafv2_web_acls": {"name", "scope", "description", "default_action", "rules", "visibility_config", "tags"},
     "route53resolver_endpoints": {"id", "name", "direction", "ip_addresses", "security_group_ids", "tags"},
     "route53resolver_rules": {"id", "name", "rule_type", "domain_name", "target_ips", "resolver_endpoint_id", "tags"},
+    "servicediscovery_namespaces": {"name", "type", "description", "properties", "tags"},
+    "servicediscovery_services": {"namespace_id", "name", "description", "dns_config", "health_check_custom_config", "health_check_config", "tags"},
+    "servicediscovery_instances": {"namespace_id", "service_id", "instance_id", "attributes"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")
