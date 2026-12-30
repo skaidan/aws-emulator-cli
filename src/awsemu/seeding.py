@@ -90,6 +90,7 @@ APPLY_ORDER = (
     "autoscaling_groups",
     "elasticbeanstalk_applications",
     "elasticbeanstalk_environments",
+    "cloudfront_distributions",
 )
 
 

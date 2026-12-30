@@ -76,6 +76,7 @@ SECTIONS = (
     "autoscaling_groups",
     "elasticbeanstalk_applications",
     "elasticbeanstalk_environments",
+    "cloudfront_distributions",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -187,6 +188,7 @@ FIELDS = {
     "autoscaling_groups": {"name", "launch_configuration_name", "launch_template", "mixed_instances_policy", "min_size", "max_size", "desired_capacity", "availability_zones", "vpc_zone_identifier", "health_check_type", "health_check_grace_period", "service_linked_role_arn", "tags"},
     "elasticbeanstalk_applications": {"name", "description"},
     "elasticbeanstalk_environments": {"name", "application_name", "solution_stack_name", "version_label", "template_name", "tier", "option_settings", "tags"},
+    "cloudfront_distributions": {"id", "comment", "default_root_object", "enabled", "price_class", "viewer_protocol_policy", "origins", "default_cache_behavior", "cache_behaviors", "custom_error_responses", "logging", "web_acl_id", "http_version", "is_ipv6_enabled"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

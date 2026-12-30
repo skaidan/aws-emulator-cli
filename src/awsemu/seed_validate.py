@@ -1142,4 +1142,9 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["elasticbeanstalk_environments"], path)
 
+    # cloudfront_distributions
+    for path, t in items("cloudfront_distributions"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["cloudfront_distributions"], path)
+
     return v.problems
