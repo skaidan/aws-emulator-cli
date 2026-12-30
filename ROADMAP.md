@@ -398,35 +398,52 @@ Goal: services that a review of all 438 service models in the emulator (and the 
 - ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.18 service
 
 - ⬜ **Reviewed and not planned** (niche for local development; `call` and `describe` already reach them): IVS and IVS real-time, MediaPackage v1/v2, HealthLake, Medical Imaging, Outposts, AppStream, B2B Data Interchange, CodeGuru Profiler, Network Monitor, Customer Profiles, Connect Campaigns, Chatbot, Control Catalog, Marketplace (catalog, discovery, metering), Partner Central, Billing (BCM data exports, recommended actions), Backup search, Resilience Hub v2, Chime SDK meetings.
+
+### Under review for v0.19+ (common AWS services not yet registered)
+
+- ⬜ **AWS CloudHSM** — HSM clusters; low priority for local dev
+- ⬜ **AWS Global Accelerator** — accelerators and endpoint groups
+- ⬜ **AWS Proton** — service templates and environments
+- ⬜ **AWS App Runner** — services and VPC connectors
+- ⬜ **AWS App Mesh** — meshes, virtual nodes, routers and gateways
+- ⬜ **AWS Resource Access Manager** — resource shares and permissions
+- ⬜ **AWS Service Catalog** — portfolios and products
+- ⬜ **AWS Control Tower** — landing zones and accounts
+- ⬜ **AWS License Manager** — license configurations and reports
+- ⬜ **AWS Cost Explorer** — cost and usage data (read-only)
+- ⬜ **AWS Connect** — contact centers, queues and routing profiles
+- ⬜ **AWS WorkSpaces** — virtual desktops and bundles
+- ⬜ **AWS WorkDocs** — document sites and users
+- ⬜ **AWS WorkMail** — organizations and users
+- ⬜ **AWS OpsWorks** — stacks and layers (Classic)
 - ⬜ **Report upstream**: the emulator (checked up to 1.0.1024) accepts only the `json` protocol for Athena, but botocore 1.44.18 speaks `rest-json` to it, so every Athena call from current SDKs fails (`missing required header x-amz-target`). awsemu ships the `json` model for its own clients (`awsemu/models`); drop it once the emulator accepts `rest-json`.
 - ⬜ **Regressions to report upstream** (same tests, fewer passing in v1.0.987 than in v1.0.629): Lambda core (34/37 → 17/37) and Neptune data (17/20 → 0/34). Check whether `awsemu` features that use them are affected, and open an emulator issue if one doesn't exist.
 - ⬜ **Watch list, not ready** (score under 40%): S3 Control and access points (34.8%), Route 53 Global Resolver (37.5%), Storage Gateway (0%), Transcribe streaming (0%), Application Insights (27.3%). `check` warns when a project uses them.
 
 ---
 
-## v0.19 — Features: the local development loop ⬜
+## v0.19 — Features: the local development loop 🚧
 
 Goal: make the daily loop (edit, run, look, fix) faster than against a real account.
 
-- ⬜ **`awsemu dev`**: one command, configured in `awsemu.toml`, that starts the emulator, applies the seed, starts the proxy, watches Lambda folders and state machine and rule files, and shows calls and logs in one screen; Ctrl+C stops everything.
-- ⬜ **Partial reset**: `awsemu reset [SERVICE|RESOURCE]` empties queues, buckets or tables (and reapplies the seed for them) without restarting the emulator, in well under a second.
-- ⬜ **Sample events**: `awsemu event sample s3-put|sqs|ddb-stream|api-gw|eventbridge|sns|cognito-trigger [--set key=value]` prints a realistic event, and `lambda invoke NAME --event s3-put` uses it.
-- ⬜ **Lambda**: Node, Java and Go packaging in `lambda deploy` (today Python), layers, container-image functions, environment from `.env`, and `lambda deploy --debug` to attach a debugger (debugpy, Node inspector).
+### Done
+
+- ✅ **`awsemu dev start`**: one command that starts the emulator, applies the seed, starts the proxy, and watches for changes. Ctrl+C stops everything. Reads ``awsemu.toml`` for port, seed, proxy settings and faults.
+- ✅ **`awsemu event sample <type>`**: prints a realistic event (s3-put, sqs, ddb-stream, api-gw, eventbridge, sns, cognito-trigger) with ``--set key.path=value`` overrides and ``--json`` output.
+
+### Remaining
+
+- ⬜ **Partial reset**: `awsemu reset [SERVICE|RESOURCE]` empties queues, buckets or tables (and reapplies the seed for them) without restarting the emulator.
+- ⬜ **Lambda**: Node, Java and Go packaging in `lambda deploy` (today Python), layers, container-image functions, environment from `.env`, and `lambda deploy --debug` to attach a debugger.
 - ⬜ **Hot reload** for Step Functions definitions (`sfn deploy FILE --watch`), EventBridge rules and API Gateway OpenAPI files.
 - ⬜ **`awsemu s3 sync DIR s3://bucket --watch`**, for static sites and front ends served from S3.
-- ⬜ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline (S3 upload → event → Lambda → queue → consumer), from the "event sourcing" idea.
-- ⬜ **Fake data**: `seed generate TABLE --rows 1000 --from-schema FILE` fills tables, buckets and queues with realistic fake data, for UI work and load tests.
-- ⬜ **DynamoDB**: `ddb import/export` (CSV and JSON lines), `ddb query` with key conditions written in a simple syntax, and an item editor in the UI.
-- ⬜ **A web UI**: `awsemu ui --web` serves the same views as the terminal UI on localhost (resources, calls, logs, faults), for people who prefer a browser.
-- ⬜ **Infrastructure as code**: `awsemu tf` and `awsemu cdk` wrappers that point Terraform and CDK at the emulator (provider and endpoint overrides, bootstrap), and `seed from-terraform STATE`, `seed from-cdk cdk.out` and `seed from-sam template.yaml` to start from what your IaC describes.
-- ⬜ **Examples when something goes wrong**. Today an error is one line plus a hint, and only `call`, settings and seeds suggest close names. Built on the error hierarchy of v0.14:
-  - **Usage errors** (a missing argument, an unknown option, a bad value) print two or three examples of that command right under the error. The examples live once, in each command's docstring, and are also shown in `--help` and the generated reference; CI runs them against the real emulator so they never go stale.
-  - **Runtime errors** come with an example that fixes them: emulator not running → `awsemu start`; a missing bucket, queue or table → the `ls` that shows what exists and the command that creates it; a wrong seed section → a correct YAML snippet for that section; a bad fault rule → valid rules close to what was typed; an AWS validation error from `call` → a skeleton of the right parameters built from the service model (also as `awsemu call SERVICE OPERATION --example`).
-  - **"Did you mean"** everywhere: commands, options, service names, and the names of resources that exist in the emulator ("no queue 'order', did you mean 'orders'?").
-  - **`awsemu examples [COMMAND|TOPIC]`**: browse examples and short recipes from the terminal ("seed a table", "inject throttling", "test a Lambda").
-  - **For scripts and agents**: errors in `--json` mode carry an `examples` field (in the JSON Schema) and a stable error code (`AWSEMU-E012`) that links to its entry in `docs/troubleshooting.md`; the MCP server returns the same, so an agent can fix its own call.
-  - Examples go to standard error, never mix with `--json` output, and can be turned off (`AWSEMU_NO_HINTS=1` or `hints = false` in the settings). A test checks every error type has at least one example.
-- ⬜ **Other ways to run it**: Podman as well as Docker; a remote emulator (`awsemu connect HOST:PORT` for one running on another machine or in a cluster); a Helm chart and a `kind` guide for Kubernetes.
+- ⬜ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline.
+- ⬜ **Fake data**: `seed generate TABLE --rows 1000 --from-schema FILE` fills tables, buckets and queues with realistic fake data.
+- ⬜ **DynamoDB**: `ddb import/export` (CSV and JSON lines), `ddb query` with key conditions, and an item editor in the UI.
+- ⬜ **A web UI**: `awsemu ui --web` serves the same views as the terminal UI on localhost.
+- ⬜ **Infrastructure as code**: `awsemu tf` and `awsemu cdk` wrappers, and `seed from-terraform`, `seed from-cdk`, `seed from-sam`.
+- ⬜ **Examples when something goes wrong**: usage/runtime error examples, "Did you mean" suggestions, `awsemu examples [COMMAND|TOPIC]`, stable error codes in `--json`.
+- ⬜ **Other ways to run it**: Podman as well as Docker; a remote emulator (`awsemu connect HOST:PORT`); a Helm chart and a `kind` guide for Kubernetes.
 
 ---
 
