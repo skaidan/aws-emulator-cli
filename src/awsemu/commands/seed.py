@@ -14,6 +14,7 @@ from .. import seed as seedlib
 from .. import ui
 from ..context import Ctx, handle_errors, pass_ctx
 from ..runtime import RuntimeErrorWithHint
+from ..services import fake_data
 
 
 RESULT_STYLE = {"created": "ok", "updated": "info", "unchanged": "muted", "failed": "error"}
@@ -209,3 +210,73 @@ def import_cmd(profile: str, region, output: Path | None, sections, yes: bool):
         ui.success(f"wrote {output} ({counts})")
     else:
         click.echo(text, nl=False)
+
+
+@seed.command(name="generate")
+@click.argument("table")
+@click.option("--rows", "rows", type=int, default=10, show_default=True, help="Number of rows to generate.")
+@click.option(
+    "--from-schema", "schema_file", type=click.Path(exists=True, dir_okay=False), required=True,
+    help="JSON schema file mapping field names to types.",
+)
+@click.option("--pk", "pk", help="Partition key name for the table seed section (required for tables).")
+@click.option(
+    "--section", "section_type",
+    type=click.Choice(["tables", "buckets", "queues"]),
+    default="tables", show_default=True,
+    help="Seed section type to generate.",
+)
+@click.option(
+    "-o", "--output", type=click.Path(dir_okay=False, path_type=Path),
+    help="Write the seed section to this file (default: stdout).",
+)
+@click.option("--apply", is_flag=True, help="Apply the generated seed to the emulator right away.")
+@click.option("--port", type=int, help="Emulator port (for --apply).")
+@handle_errors
+def generate_cmd(
+    table: str,
+    rows: int,
+    schema_file: str,
+    pk: str | None,
+    section_type: str,
+    output: Path | None,
+    apply: bool,
+    port: int | None,
+):
+    """Generate realistic fake data for a table, bucket or queue.
+
+    TABLE is the name of the resource (table, bucket or queue).
+
+    Reads a schema from --from-schema (JSON: {"field": "type", ...}) and
+    generates --rows rows of fake data. Supported types: string, text, email,
+    url, phone, integer, decimal, boolean, datetime, uuid, json, list, map,
+    address.
+
+    \b
+      awsemu seed generate users --rows 100 --from-schema schema.json --pk id
+      awsemu seed generate products --rows 50 --from-schema schema.json --apply
+      awsemu seed generate orders --rows 200 --from-schema schema.json --section queues --output orders.yaml
+    """
+    schema = fake_data.load_schema(Path(schema_file))
+    rows_data = fake_data.generate_rows(schema, rows)
+    section = fake_data.generate_seed_section(section_type, table, rows_data, pk)
+    text = seedlib.dump({section_type: [section]})
+
+    if output:
+        output.write_text(text, encoding="utf-8")
+        ui.success(f"wrote {output} ({rows} {section_type[:-1]}(s))")
+    else:
+        click.echo(text, nl=False)
+
+    if apply:
+        from ..seeding import apply as seed_apply
+        from ..seed import Seed
+
+        p = port or 9297
+        seed = Seed({section_type: [section]}, Path("."))
+        report = seed_apply(seed, p, say=ui.info)
+        if report.failures:
+            ui.error(f"seed applied with {report.failures} failure(s)")
+            raise SystemExit(exitcodes.FAILED)
+        ui.success(f"applied {rows} {section_type[:-1]}(s) to the emulator on port {p}")
+
