@@ -157,6 +157,17 @@ ORDER = (
     "memorydb",
     "mq",
     "sagemaker",
+    "efs",
+    "ebs",
+    "backup",
+    "dlm",
+    "config",
+    "guardduty",
+    "securityhub",
+    "synthetics",
+    "rum",
+    "budgets",
+    "detective",
 )
 
 _REGISTRY: dict[str, Service] | None = None
