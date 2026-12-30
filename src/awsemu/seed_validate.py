@@ -1023,4 +1023,34 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["amplify_apps"], path)
 
+    # serverless_application_repository_applications
+    for path, t in items("serverless_application_repository_applications"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["serverless_application_repository_applications"], path)
+
+    # swf_domains
+    for path, t in items("swf_domains"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["swf_domains"], path)
+
+    # location_service_place_indexes
+    for path, t in items("location_service_place_indexes"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["location_service_place_indexes"], path)
+
+    # transcribe_transcription_jobs
+    for path, t in items("transcribe_transcription_jobs"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["transcribe_transcription_jobs"], path)
+
+    # sagemaker_runtime_endpoints
+    for path, t in items("sagemaker_runtime_endpoints"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["sagemaker_runtime_endpoints"], path)
+
+    # personalize_runtime_campaigns
+    for path, t in items("personalize_runtime_campaigns"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["personalize_runtime_campaigns"], path)
+
     return v.problems

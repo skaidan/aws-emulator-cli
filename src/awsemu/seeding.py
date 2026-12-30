@@ -69,6 +69,12 @@ APPLY_ORDER = (
     "imagebuilder_pipelines",
     "lightsail_instances",
     "amplify_apps",
+    "serverless_application_repository_applications",
+    "swf_domains",
+    "location_service_place_indexes",
+    "transcribe_transcription_jobs",
+    "sagemaker_runtime_endpoints",
+    "personalize_runtime_campaigns",
 )
 
 

@@ -55,6 +55,12 @@ SECTIONS = (
     "imagebuilder_pipelines",
     "lightsail_instances",
     "amplify_apps",
+    "serverless_application_repository_applications",
+    "swf_domains",
+    "location_service_place_indexes",
+    "transcribe_transcription_jobs",
+    "sagemaker_runtime_endpoints",
+    "personalize_runtime_campaigns",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -145,6 +151,12 @@ FIELDS = {
     "imagebuilder_pipelines": {"name", "image_recipe_arn", "infrastructure_configuration_arn", "distribution_configuration_arn", "tests", "schedule", "status", "description", "tags"},
     "lightsail_instances": {"name", "blueprint_id", "bundle_id", "availability_zone", "user_data", "key_pair_name", "tags"},
     "amplify_apps": {"name", "repository", "oauth_token", "access_token", "description", "environment_variables", "enable_auto_branch_creation", "build_spec", "tags"},
+    "serverless_application_repository_applications": {"name", "description", "home_page_url", "labels", "readme_body", "readme_url", "semantic_version", "source_code_url", "spdx_license_id", "template_url"},
+    "swf_domains": {"name", "workflow_execution_retention_period_in_days", "description", "arn"},
+    "location_service_place_indexes": {"name", "data_source", "pricing_plan", "description", "tags", "index_arn"},
+    "transcribe_transcription_jobs": {"name", "language_code", "media_format", "media", "output_bucket_name", "output_key", "model_name", "transcription_job_status"},
+    "sagemaker_runtime_endpoints": {"name", "endpoint_config_name", "tags", "endpoint_status", "creation_time", "last_modified_time"},
+    "personalize_runtime_campaigns": {"name", "solution_arn", "min_provisioned_tps", "campaign_config", "tags", "status"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")
