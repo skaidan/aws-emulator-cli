@@ -168,6 +168,11 @@ ORDER = (
     "rum",
     "budgets",
     "detective",
+    "application_autoscaling",
+    "transfer",
+    "aurora_dsql",
+    "dax",
+    "accessanalyzer",
 )
 
 _REGISTRY: dict[str, Service] | None = None
