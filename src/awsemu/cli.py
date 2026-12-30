@@ -159,6 +159,7 @@ LAZY_COMMANDS: dict[str, str] = {
     "compose": "compose:compose",
     "dev": "dev:dev",
     "event": "event:event",
+    "reset": "reset:reset",
     # will it work, and the proxy
     "fidelity": "fidelity:fidelity",
     "check": "check:check",

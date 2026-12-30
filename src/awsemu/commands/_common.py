@@ -34,7 +34,6 @@ class AliasedGroup(click.Group):
 
     ALIASES = {
         "ps": "status",
-        "reset": "restart",
         "ddb": "dynamodb",
         "ls": "overview",
         "fn": "lambda",
