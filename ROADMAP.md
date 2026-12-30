@@ -449,23 +449,28 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 ---
 
-## v0.20 — Features: testing, CI and safety ⬜
+## v0.20 — Features: testing, CI and safety 🚧
 
 Goal: tests that catch more, CI that explains failures, and fewer surprises when moving to AWS.
 
-- ⬜ **IAM enforcement in the proxy**: `proxy start --enforce-iam POLICY.json` denies the calls a policy wouldn't allow (`AccessDenied`, like AWS), evaluated locally (actions, resources, conditions we can evaluate), so you find missing permissions before deploying. The emulator itself doesn't enforce IAM.
-- ⬜ **API coverage**: `awsemu coverage` lists which AWS operations your test suite used (from the proxy log), and which of the operations your code calls (from `check`) no test exercises.
-- ⬜ **Parallel tests**: pytest-xdist support (one emulator per worker, or one shared emulator with a resource prefix per worker) and a guide for parallel Jest and JUnit.
-- ⬜ **Snapshots between tests**, from the ideas list: restore a snapshot instead of restarting (`aws_emulator_fresh` takes seconds), and `awsemu snapshot diff A B` to see what a test changed.
-- ⬜ **Chaos profiles**: `proxy start --chaos light|heavy` adds random throttling, timeouts and 5xx answers at a rate you choose, with a seed to replay the same run.
-- ⬜ **Latency profiles**: add the latency of a real region (or a slow network) to every call, to test timeouts.
-- ⬜ **Record on AWS, replay locally**: record a session against a real account with shadow mode, then replay it against the emulator as a regression test (`proxy calls --as-pytest`, from the ideas list).
-- ⬜ **A CI report**: the GitHub Action writes a job summary with the calls, the faults injected, the operations covered and the emulator's errors, and uploads the HAR file when a job fails.
-- ⬜ **Bug reports upstream**: `awsemu issue draft CALL` writes a minimal reproduction (the request, the emulator's answer, what AWS answers, versions) for an issue in AWS Emulator's repository.
-- ⬜ **A reproduction bundle**: `awsemu bundle` packs the seed, a snapshot, the settings and the proxy log into one file a teammate opens with `awsemu bundle open`.
-- ⬜ **Secrets in seeds**: warn when a seed, snapshot or HAR file holds what looks like a real secret or real account ID before it's committed (and a pre-commit hook).
-- ⬜ **Observability**: export proxy calls as OpenTelemetry spans, a Prometheus endpoint with per-operation counts and latencies, and `awsemu top` for live rates.
-- ⬜ **More for agents**: MCP resources (seeds, snapshots, the call log) and prompts ("why does this call fail?"), and one emulator per agent session so agents don't step on each other.
+### Done
+
+- ✅ **API coverage**: `awsemu coverage` lists which AWS operations your test suite used (from the proxy log), and which of the operations your code calls (from `check`) no test exercises.
+- ✅ **Snapshots between tests**: `awsemu snapshot diff A B` to see what changed between two snapshots.
+- ✅ **Chaos profiles**: `proxy start --chaos light|heavy` adds random throttling, timeouts and 5xx answers with a replayable seed.
+- ✅ **Latency profiles**: `proxy start --latency REGION|PROFILE` adds realistic latency to every call.
+- ✅ **Bug reports upstream**: `awsemu issue draft CALL` writes a minimal reproduction for an AWS Emulator issue.
+- ✅ **Reproduction bundle**: `awsemu bundle pack`/`awsemu bundle open` packs seed, snapshot, settings and proxy log into one file.
+
+### Remaining
+
+- ⬜ **IAM enforcement in the proxy**: `proxy start --enforce-iam POLICY.json` denies calls a policy wouldn't allow.
+- ⬜ **Parallel tests**: pytest-xdist support (one emulator per worker, or one shared emulator with a resource prefix per worker).
+- ⬜ **Record on AWS, replay locally**: record a session with shadow mode, replay it against the emulator as a regression test (`proxy calls --as-pytest`).
+- ⬜ **A CI report**: GitHub Action job summary with calls, faults, operations covered and emulator errors; uploads HAR on failure.
+- ⬜ **Secrets in seeds**: warn when a seed, snapshot or HAR file holds what looks like a real secret or account ID (plus a pre-commit hook).
+- ⬜ **Observability**: export proxy calls as OpenTelemetry spans, Prometheus endpoint, `awsemu top` for live rates.
+- ⬜ **More for agents**: MCP resources (seeds, snapshots, call log) and prompts ("why does this call fail?"), one emulator per agent session.
 
 ---
 
