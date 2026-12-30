@@ -61,6 +61,7 @@ LAZY_COMMANDS: dict[str, str] = {
     "athena": "athena:athena",
     "cwlogs": "cwlogs:cwlogs",
     "api": "apigw:api",
+    "appsync": "appsync:appsync",
     "cognito": "cognito:cognito",
     "sfn": "sfn:sfn",
     "describe": "describe:describe",
