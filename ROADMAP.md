@@ -431,21 +431,21 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 - ✅ **`awsemu dev start`**: one command that starts the emulator, applies the seed, starts the proxy, and watches for changes. Ctrl+C stops everything. Reads ``awsemu.toml`` for port, seed, proxy settings and faults.
 - ✅ **`awsemu event sample <type>`**: prints a realistic event (s3-put, sqs, ddb-stream, api-gw, eventbridge, sns, cognito-trigger) with ``--set key.path=value`` overrides and ``--json`` output.
 - ✅ **Partial reset**: `awsemu reset [SERVICE|RESOURCE]` empties queues, buckets or tables (and optionally reapplies the seed for them) without restarting the emulator.
+- ✅ **Lambda multi-language**: Node.js (package.json + npm), Java (Maven/Gradle), Go (go.mod + go build) packaging in `lambda deploy`, layers (`--layer`), container-image functions (`--package-type Image`), environment from `.env` (`--env-file`), and `lambda deploy --debug` for debugger attachment.
 - ✅ **Hot reload** for Step Functions definitions (`sfn deploy FILE --watch`).
+- ✅ **`awsemu s3 sync DIR s3://bucket --watch`**, for static sites and front ends served from S3.
+- ✅ **Fake data**: `seed generate TABLE --rows N --from-schema FILE` fills tables, buckets and queues with realistic fake data.
+- ✅ **DynamoDB**: `ddb import` (CSV and JSON lines), `ddb export` (CSV and JSON lines), `ddb query` with key conditions (`--pk`, `--sk`, `--sk-begins-with`).
+- ✅ **Better error UX**: stable error codes (`AWSEMU-E001`…), examples in `--json` output, "did you mean" suggestions for unknown commands, usage examples under errors.
+- ✅ **Other ways to run it**: Podman, remote emulator, Helm chart, kind guide — documented in `docs/running.md`.
 
-### Remaining
+### Remaining (complex, for v0.19+)
 
-- ⬜ **Partial reset**: `awsemu reset [SERVICE|RESOURCE]` empties queues, buckets or tables (and reapplies the seed for them) without restarting the emulator.
-- ⬜ **Lambda**: Node, Java and Go packaging in `lambda deploy` (today Python), layers, container-image functions, environment from `.env`, and `lambda deploy --debug` to attach a debugger.
-- ✅ **Hot reload** for Step Functions definitions (`sfn deploy FILE --watch`), EventBridge rules and API Gateway OpenAPI files.
-- ⬜ **`awsemu s3 sync DIR s3://bucket --watch`**, for static sites and front ends served from S3.
+- ⬜ **EventBridge rules and API Gateway OpenAPI hot reload** (`sfn deploy --watch` done; rules and OpenAPI watchers pending)
 - ⬜ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline.
-- ⬜ **Fake data**: `seed generate TABLE --rows 1000 --from-schema FILE` fills tables, buckets and queues with realistic fake data.
-- ⬜ **DynamoDB**: `ddb import/export` (CSV and JSON lines), `ddb query` with key conditions, and an item editor in the UI.
+- ⬜ **DynamoDB item editor in the UI**: requires Textual UI changes.
 - ⬜ **A web UI**: `awsemu ui --web` serves the same views as the terminal UI on localhost.
 - ⬜ **Infrastructure as code**: `awsemu tf` and `awsemu cdk` wrappers, and `seed from-terraform`, `seed from-cdk`, `seed from-sam`.
-- ⬜ **Examples when something goes wrong**: usage/runtime error examples, "Did you mean" suggestions, `awsemu examples [COMMAND|TOPIC]`, stable error codes in `--json`.
-- ⬜ **Other ways to run it**: Podman as well as Docker; a remote emulator (`awsemu connect HOST:PORT`); a Helm chart and a `kind` guide for Kubernetes.
 
 ---
 
