@@ -206,3 +206,68 @@ def rm(c: Ctx, name: str, yes: bool):
         click.confirm(f"Delete state machine {name}?", abort=True)
     client("stepfunctions", c.port).delete_state_machine(stateMachineArn=machine_arn(name))
     ui.success(f"deleted {name}")
+
+
+@sfn.group(name="activity")
+def activity():
+    """Step Functions activities: poll for tasks and run a local worker."""
+
+
+@activity.command(name="work")
+@click.argument("activity_arn", shell_complete=complete("activity"))
+@click.option("--run", "run_cmd", required=True, help="Command to run for each activity task.")
+@click.option("--timeout", type=float, default=60, show_default=True, metavar="SECONDS", help="How long to poll for tasks.")
+@pass_ctx
+@handle_errors
+def activity_work(c: Ctx, activity_arn: str, run_cmd: str, timeout: float):
+    """Poll an activity for tasks and run ``--run CMD`` for each one.
+
+    Each task's input is passed to the command as an argument; the command's
+    stdout is sent back as the task result (success or failure).
+    """
+    import shlex
+    import subprocess
+    import time
+
+    s = client("stepfunctions", c.port)
+    stop_at = time.monotonic() + timeout
+
+    while time.monotonic() < stop_at:
+        resp = s.get_activity_task(activityArn=activity_arn, workerName="awsemu")
+        task_token = resp.get("taskToken")
+        if not task_token:
+            break  # no more tasks
+        input_text = resp.get("input", "{}")
+        try:
+            completed = subprocess.run(
+                shlex.split(run_cmd) + [input_text],
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            if completed.returncode == 0:
+                s.send_task_success(taskToken=task_token, taskOutput=completed.stdout)
+            else:
+                s.send_task_failure(
+                    taskToken=task_token,
+                    error=f"exit-{completed.returncode}",
+                    cause=completed.stderr[:1024],
+                )
+        except subprocess.TimeoutExpired:
+            s.send_task_failure(taskToken=task_token, error="timeout", cause="worker exceeded 30 s")
+    ui.success("activity worker stopped")
+
+
+@activity.command(name="list")
+@json_option
+@pass_ctx
+@handle_errors
+def activity_list(c: Ctx, as_json: bool):
+    """List activities."""
+    resp = client("stepfunctions", c.port).list_activities()
+    activities = resp.get("activities", [])
+    if as_json:
+        ui.print_json(activities)
+        return
+    rows = [[a["name"], a.get("activityArn", "")] for a in activities]
+    ui.table(["activity", "arn"], rows, empty="No activities yet.")
