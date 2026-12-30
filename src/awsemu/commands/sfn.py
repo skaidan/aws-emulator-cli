@@ -62,40 +62,86 @@ def ls(c: Ctx, as_json: bool):
 @click.argument("definition")
 @click.option("--express", is_flag=True, help="EXPRESS type (default STANDARD).")
 @click.option("--role", metavar="ARN", help=f"Execution role (default: creates '{DEFAULT_ROLE_NAME}').")
+@click.option("--watch", is_flag=True, help="Watch the definition file for changes and redeploy on save.")
 @pass_ctx
 @handle_errors
-def deploy(c: Ctx, name: str, definition: str, express: bool, role: str | None):
+def deploy(c: Ctx, name: str, definition: str, express: bool, role: str | None, watch: bool):
     """Create or update a state machine from a file or inline JSON.
 
     \b
       awsemu sfn deploy hello flow.asl.json
       awsemu sfn deploy hello '{"StartAt": "Hi", "States": {"Hi": {"Type": "Pass", "End": true}}}'
+      awsemu sfn deploy hello flow.asl.json --watch   # redeploy on every save
     """
-    body = read_definition(definition)
-    s = client("stepfunctions", c.port)
-    target = machine_arn(name)
-    try:
-        s.describe_state_machine(stateMachineArn=target)
-        exists = True
-    except client_error() as exc:
-        if not is_error(exc, "StateMachineDoesNotExist", "ResourceNotFound"):
-            raise
-        exists = False
-    if exists:
-        kwargs = {"stateMachineArn": target, "definition": body}
-        if role:
-            kwargs["roleArn"] = role
-        s.update_state_machine(**kwargs)
-        ui.success(f"updated {name}")
+    import time
+    import os
+
+    def _deploy_once() -> None:
+        body = read_definition(definition)
+        s = client("stepfunctions", c.port)
+        target = machine_arn(name)
+        try:
+            s.describe_state_machine(stateMachineArn=target)
+            exists = True
+        except client_error() as exc:
+            if not is_error(exc, "StateMachineDoesNotExist", "ResourceNotFound"):
+                raise
+            exists = False
+        if exists:
+            kwargs = {"stateMachineArn": target, "definition": body}
+            if role:
+                kwargs["roleArn"] = role
+            s.update_state_machine(**kwargs)
+            ui.success(f"updated {name}")
+        else:
+            role_arn = role or ensure_service_role(
+                client("iam", c.port), DEFAULT_ROLE_NAME, "states.amazonaws.com", "Created by awsemu for Step Functions"
+            )
+            created = s.create_state_machine(
+                name=name, definition=body, roleArn=role_arn, type="EXPRESS" if express else "STANDARD"
+            )
+            ui.success(f"created {name}")
+            ui.echo(created["stateMachineArn"], "muted")
+
+    if not watch:
+        _deploy_once()
         return
-    role = role or ensure_service_role(
-        client("iam", c.port), DEFAULT_ROLE_NAME, "states.amazonaws.com", "Created by awsemu for Step Functions"
-    )
-    created = s.create_state_machine(
-        name=name, definition=body, roleArn=role, type="EXPRESS" if express else "STANDARD"
-    )
-    ui.success(f"created {name}")
-    ui.echo(created["stateMachineArn"], "muted")
+
+    # Hot reload mode: watch the file for changes
+    if not os.path.isfile(definition):
+        ui.error(f"definition file '{definition}' not found", "Use a file path (not inline JSON) with --watch.")
+        raise SystemExit(1)
+
+    last_mtime = os.path.getmtime(definition)
+    ui.success(f"deployed {name} (watching {definition} for changes...)", style="info")
+    ui.echo("Press Ctrl+C to stop watching.", style="muted")
+
+    import signal
+
+    stopping = False
+
+    def cleanup(signum=None, frame=None):
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGINT, cleanup)
+    signal.signal(signal.SIGTERM, cleanup)
+
+    while not stopping:
+        time.sleep(1)
+        try:
+            mtime = os.path.getmtime(definition)
+        except OSError:
+            continue
+        if mtime != last_mtime:
+            last_mtime = mtime
+            ui.echo(f"\n{definition} changed, redeploying...", style="info")
+            try:
+                _deploy_once()
+            except Exception as exc:
+                ui.error(f"redeploy failed: {exc}", "Fix the definition file and save again.")
+    ui.success("stopped watching.")
+
 
 
 def _history_error(s, execution_arn: str) -> str | None:
