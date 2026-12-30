@@ -301,7 +301,7 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 - ✅ **EC2 networking** (EC2 70.9%): `awsemu ec2 ls` — VPCs, subnets, security groups.
 - ✅ **Elastic Load Balancing v2** (90.7%): `awsemu elbv2 ls` — load balancers and target groups.
 - ✅ **Auto Scaling** (88.3%): `awsemu autoscaling ls` — Auto Scaling groups.
-- ✅ **EKS** (84.3%): `awsemu eks ls` — clusters.
+- ✅ **EKS** (84.3%): `awsemu eks ls` — clusters. Seed section `eks_clusters` (apply/export).
 - ✅ **Batch** (92.3%): `awsemu batch ls` — job queues.
 - ✅ **Elastic Beanstalk** (83.0%): `awsemu elastic-beanstalk ls` — applications.
 - ✅ **CloudFront** (88.8%): `awsemu cloudfront ls` — distributions.
@@ -319,16 +319,16 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 - ✅ **Private CA** (99.3%): `awsemu private-ca ls` — certificate authorities.
 - ✅ **Directory Service** (93.9%): `awsemu directory-service ls` — directories.
 - ✅ **DynamoDB Streams** (93.3%): `awsemu ddb-streams ls` — change records.
-- ✅ **Redshift** (94.9%): `awsemu redshift ls` — clusters.
+- ✅ **Redshift** (94.9%): `awsemu redshift ls` — clusters. Seed section `redshift_clusters` (apply/export).
 - ✅ **EMR** (90.2%): `awsemu emr ls` — clusters.
 - ✅ **Managed Flink** (96.9%): `awsemu managed-flink ls` — applications.
-- ✅ **MWAA** (100%): `awsemu mwaa ls` — environments.
-- ✅ **Kinesis Video** (100%): `awsemu kinesisvideo ls` — streams.
-- ✅ **Keyspaces** (83.3%): `awsemu keyspaces ls` — keyspaces.
+- ✅ **MWAA** (100%): `awsemu mwaa ls` — environments. Seed section `mwaa_environments` (apply/export).
+- ✅ **Kinesis Video** (100%): `awsemu kinesisvideo ls` — streams. Seed section `kinesis_video_streams` (apply/export).
+- ✅ **Keyspaces** (83.3%): `awsemu keyspaces ls` — keyspaces. Seed section `keyspaces_keyspaces` (apply/export).
 - ✅ **DocumentDB Elastic** (95.7%): `awsemu documentdb-elastic ls` — clusters.
-- ✅ **Neptune Analytics** (97.7%): `awsemu neptune-graph ls` — graphs.
-- ✅ **MemoryDB** (73.0%): `awsemu memorydb ls` — clusters.
-- ✅ **Amazon MQ** (77.1%): `awsemu mq ls` — brokers.
+- ✅ **Neptune Analytics** (97.7%): `awsemu neptune-graph ls` — graphs. Seed section `neptune_graphs` (apply/export).
+- ✅ **MemoryDB** (73.0%): `awsemu memorydb ls` — clusters. Seed section `memorydb_clusters` (apply/export).
+- ✅ **Amazon MQ** (77.1%): `awsemu mq ls` — brokers. Seed section `amazon_mq_brokers` (apply/export).
 - ✅ **SageMaker** (85.1%): `awsemu sagemaker ls` — notebooks.
 - ✅ **EFS** (94.9%): `awsemu efs ls` — file systems.
 - ✅ **EBS direct APIs** (100%): `awsemu ebs-direct ls` — snapshots.
