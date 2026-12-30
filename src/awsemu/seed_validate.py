@@ -1121,4 +1121,15 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["elbv2_target_groups"], path)
 
+    # autoscaling_groups
+    for path, t in items("autoscaling_groups"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["autoscaling_groups"], path)
+        if "min_size" in t and not isinstance(t["min_size"], int):
+            v.add(path + ("min_size",), "must be an integer")
+        if "max_size" in t and not isinstance(t["max_size"], int):
+            v.add(path + ("max_size",), "must be an integer")
+        if "desired_capacity" in t and not isinstance(t["desired_capacity"], int):
+            v.add(path + ("desired_capacity",), "must be an integer")
+
     return v.problems

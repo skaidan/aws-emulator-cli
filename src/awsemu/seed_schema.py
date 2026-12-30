@@ -73,6 +73,7 @@ SECTIONS = (
     "ec2_security_groups",
     "elbv2_load_balancers",
     "elbv2_target_groups",
+    "autoscaling_groups",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -181,6 +182,7 @@ FIELDS = {
     "ec2_security_groups": {"group_id", "description", "vpc_id", "tags"},
     "elbv2_load_balancers": {"name", "arn", "scheme", "type", "subnets", "security_groups", "ip_address_type"},
     "elbv2_target_groups": {"name", "arn", "protocol", "port", "vpc_id", "health_check_path", "healthy_threshold_count", "unhealthy_threshold_count", "matcher"},
+    "autoscaling_groups": {"name", "launch_configuration_name", "launch_template", "mixed_instances_policy", "min_size", "max_size", "desired_capacity", "availability_zones", "vpc_zone_identifier", "health_check_type", "health_check_grace_period", "service_linked_role_arn", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

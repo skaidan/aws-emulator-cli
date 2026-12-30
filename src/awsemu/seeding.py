@@ -87,6 +87,7 @@ APPLY_ORDER = (
     "ec2_security_groups",
     "elbv2_load_balancers",
     "elbv2_target_groups",
+    "autoscaling_groups",
 )
 
 
