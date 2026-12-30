@@ -401,6 +401,7 @@ class ProxyServer(ThreadingHTTPServer):
         host: str = DEFAULT_HOST,
         admin_token: str | None = "",
         shadow: Shadow | None = None,
+        latency_ms: int = 0,
     ) -> None:
         """``admin_token``: "" makes a random one; None turns the check off (tests)."""
         self.emulator_port = emulator_port
@@ -409,8 +410,9 @@ class ProxyServer(ThreadingHTTPServer):
         self.host = host
         self.admin_token = secrets.token_urlsafe(24) if admin_token == "" else admin_token
         self.faults = faults.FaultSet(rules)
+        self.latency_ms = latency_ms
         # What happens to a request, in order (awsemu.pipeline): new features append here.
-        self.steps = [pipeline.identify, pipeline.inject_faults, pipeline.forward]
+        self.steps = [pipeline.identify, pipeline.add_latency, pipeline.inject_faults, pipeline.forward]
         self.observers = [pipeline.record, pipeline.shadow]
         self.files = ProxyFiles(emulator_port)
         self.calls_file = calls_file
@@ -724,6 +726,7 @@ def serve(
         bodies=bodies,
         host=host,
         shadow=shadow_obj,
+        latency_ms=latency_ms,
     )
     state = {
         "pid": os.getpid(),
@@ -810,6 +813,8 @@ def start_detached(
         cmd += ["--shadow", shadow["profile"], "--shadow-max", str(shadow.get("max", 500)), "--yes"]
         if shadow.get("region"):
             cmd += ["--shadow-region", shadow["region"]]
+    if latency_ms:
+        cmd += ["--latency", str(latency_ms)]
     for spec in specs:
         cmd += ["--fault", spec]
     # The child runs this same awsemu, even from a source checkout that isn't installed.
