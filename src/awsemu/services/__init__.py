@@ -121,6 +121,7 @@ ORDER = (
     "xray",
     "s3tables",
     "s3vectors",
+    "sts",
 )
 
 _REGISTRY: dict[str, Service] | None = None
