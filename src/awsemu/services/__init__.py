@@ -125,6 +125,7 @@ ORDER = (
     "cloudtrail",
     "cloudcontrol",
     "resourcegroupstaggingapi",
+    "ec2",
 )
 
 _REGISTRY: dict[str, Service] | None = None
