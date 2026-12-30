@@ -75,6 +75,13 @@ APPLY_ORDER = (
     "transcribe_transcription_jobs",
     "sagemaker_runtime_endpoints",
     "personalize_runtime_campaigns",
+    "bedrock_data_automation_projects",
+    "bedrock_agentcore_agent_runtimes",
+    "iot_sitewise_assets",
+    "greengrass_v2_core_devices",
+    "iot_twinmaker_workspaces",
+    "eventbridge_v2_event_buses",
+    "end_user_messaging_origination_numbers",
 )
 
 

@@ -1053,4 +1053,39 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["personalize_runtime_campaigns"], path)
 
+    # bedrock_data_automation_projects
+    for path, t in items("bedrock_data_automation_projects"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["bedrock_data_automation_projects"], path)
+
+    # bedrock_agentcore_agent_runtimes
+    for path, t in items("bedrock_agentcore_agent_runtimes"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["bedrock_agentcore_agent_runtimes"], path)
+
+    # iot_sitewise_assets
+    for path, t in items("iot_sitewise_assets"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["iot_sitewise_assets"], path)
+
+    # greengrass_v2_core_devices
+    for path, t in items("greengrass_v2_core_devices"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["greengrass_v2_core_devices"], path)
+
+    # iot_twinmaker_workspaces
+    for path, t in items("iot_twinmaker_workspaces"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["iot_twinmaker_workspaces"], path)
+
+    # eventbridge_v2_event_buses
+    for path, t in items("eventbridge_v2_event_buses"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["eventbridge_v2_event_buses"], path)
+
+    # end_user_messaging_origination_numbers
+    for path, t in items("end_user_messaging_origination_numbers"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["end_user_messaging_origination_numbers"], path)
+
     return v.problems

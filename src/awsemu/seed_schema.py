@@ -61,6 +61,13 @@ SECTIONS = (
     "transcribe_transcription_jobs",
     "sagemaker_runtime_endpoints",
     "personalize_runtime_campaigns",
+    "bedrock_data_automation_projects",
+    "bedrock_agentcore_agent_runtimes",
+    "iot_sitewise_assets",
+    "greengrass_v2_core_devices",
+    "iot_twinmaker_workspaces",
+    "eventbridge_v2_event_buses",
+    "end_user_messaging_origination_numbers",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -157,6 +164,13 @@ FIELDS = {
     "transcribe_transcription_jobs": {"name", "language_code", "media_format", "media", "output_bucket_name", "output_key", "model_name", "transcription_job_status"},
     "sagemaker_runtime_endpoints": {"name", "endpoint_config_name", "tags", "endpoint_status", "creation_time", "last_modified_time"},
     "personalize_runtime_campaigns": {"name", "solution_arn", "min_provisioned_tps", "campaign_config", "tags", "status"},
+    "bedrock_data_automation_projects": {"name", "description", "tags"},
+    "bedrock_agentcore_agent_runtimes": {"name", "agent_runtime_arn", "status", "description"},
+    "iot_sitewise_assets": {"name", "asset_model_id", "description", "tags"},
+    "greengrass_v2_core_devices": {"name", "thing_group_name", "deployment_configuration", "tags"},
+    "iot_twinmaker_workspaces": {"name", "role", "description", "group_policy", "tags"},
+    "eventbridge_v2_event_buses": {"name", "event_source_name", "policy", "tags"},
+    "end_user_messaging_origination_numbers": {"name", "iso_country_code", "message_type", "two_channel_arn", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")
