@@ -1197,4 +1197,29 @@ def _validate(data: Any, lines: dict[tuple[Any, ...], int], seed: Seed) -> list[
         v.name(t, path, seen)
         v.keys(t, FIELDS["codedeploy_deployment_groups"], path)
 
+    # codeartifact_domains
+    for path, t in items("codeartifact_domains"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["codeartifact_domains"], path)
+
+    # codeartifact_repositories
+    for path, t in items("codeartifact_repositories"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["codeartifact_repositories"], path)
+
+    # codeconnections_connections
+    for path, t in items("codeconnections_connections"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["codeconnections_connections"], path)
+
+    # verifiedpermissions_policy_stores
+    for path, t in items("verifiedpermissions_policy_stores"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["verifiedpermissions_policy_stores"], path)
+
+    # verifiedpermissions_policies
+    for path, t in items("verifiedpermissions_policies"):
+        v.name(t, path, seen)
+        v.keys(t, FIELDS["verifiedpermissions_policies"], path)
+
     return v.problems

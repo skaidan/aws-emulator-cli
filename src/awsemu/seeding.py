@@ -101,6 +101,11 @@ APPLY_ORDER = (
     "codepipeline_pipelines",
     "codedeploy_applications",
     "codedeploy_deployment_groups",
+    "codeartifact_domains",
+    "codeartifact_repositories",
+    "codeconnections_connections",
+    "verifiedpermissions_policy_stores",
+    "verifiedpermissions_policies",
 )
 
 
