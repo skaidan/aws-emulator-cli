@@ -185,6 +185,12 @@ ORDER = (
     "amplify",
     "serverless_app_repo",
     "swf",
+    "location",
+    "transcribe",
+    "sagemaker_runtime",
+    "personalize",
+    "bedrock_data_automation",
+    "bedrock_agentcore",
 )
 
 _REGISTRY: dict[str, Service] | None = None
