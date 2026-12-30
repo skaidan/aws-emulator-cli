@@ -430,12 +430,14 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 - ✅ **`awsemu dev start`**: one command that starts the emulator, applies the seed, starts the proxy, and watches for changes. Ctrl+C stops everything. Reads ``awsemu.toml`` for port, seed, proxy settings and faults.
 - ✅ **`awsemu event sample <type>`**: prints a realistic event (s3-put, sqs, ddb-stream, api-gw, eventbridge, sns, cognito-trigger) with ``--set key.path=value`` overrides and ``--json`` output.
+- ✅ **Partial reset**: `awsemu reset [SERVICE|RESOURCE]` empties queues, buckets or tables (and optionally reapplies the seed for them) without restarting the emulator.
+- ✅ **Hot reload** for Step Functions definitions (`sfn deploy FILE --watch`).
 
 ### Remaining
 
 - ⬜ **Partial reset**: `awsemu reset [SERVICE|RESOURCE]` empties queues, buckets or tables (and reapplies the seed for them) without restarting the emulator.
 - ⬜ **Lambda**: Node, Java and Go packaging in `lambda deploy` (today Python), layers, container-image functions, environment from `.env`, and `lambda deploy --debug` to attach a debugger.
-- ⬜ **Hot reload** for Step Functions definitions (`sfn deploy FILE --watch`), EventBridge rules and API Gateway OpenAPI files.
+- ✅ **Hot reload** for Step Functions definitions (`sfn deploy FILE --watch`), EventBridge rules and API Gateway OpenAPI files.
 - ⬜ **`awsemu s3 sync DIR s3://bucket --watch`**, for static sites and front ends served from S3.
 - ⬜ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline.
 - ⬜ **Fake data**: `seed generate TABLE --rows 1000 --from-schema FILE` fills tables, buckets and queues with realistic fake data.
