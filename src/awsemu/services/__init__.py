@@ -126,6 +126,8 @@ ORDER = (
     "cloudcontrol",
     "resourcegroupstaggingapi",
     "ec2",
+    "elbv2",
+    "autoscaling",
 )
 
 _REGISTRY: dict[str, Service] | None = None

@@ -67,6 +67,8 @@ LAZY_COMMANDS: dict[str, str] = {
     "cloudcontrol": "cloudcontrol:cloudcontrol",
     "tags": "tags:tags",
     "ec2": "ec2:ec2",
+    "elbv2": "elbv2:elbv2",
+    "autoscaling": "autoscaling:autoscaling",
     "firehose": "firehose:firehose",
     "stack": "stack:stack",
     "ecr": "ecr:ecr",
