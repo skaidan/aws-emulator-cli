@@ -6,12 +6,14 @@ Intelligent automation that analyzes daily detected changes and makes automatic 
 
 Connect the **Daily Changelog** system with an **intelligent agent** that:
 
-1. **Detects** changes in the upstream repository (aws-cdk)
-2. **Analyzes** their relevance and impact
-3. **Verifies** if they are already in the roadmap
+1. **Detects** changes in the repository (commits, releases, upstream AWS Emulator updates)
+2. **Analyzes** their relevance and impact on `awsemu`
+3. **Verifies** if they are already in the roadmap (`ROADMAP.md`)
 4. **Decides** automatically whether to adopt them
 5. **Breaks down** the necessary tasks
 6. **Creates issues** automatically with subtasks
+
+The system runs on GitHub Actions and feeds the **Development Roadmap** project board.
 
 ## 🏗️ System Architecture
 
@@ -51,14 +53,14 @@ Connect the **Daily Changelog** system with an **intelligent agent** that:
 
 ### 1. **Daily Changelog** (`scripts/daily_changelog.py`)
 
-**Responsibility:** Detect upstream changes and create them
+**Responsibility:** Detect repository changes and create a daily issue
 
 ```
-Input: Upstream repository (aws-cdk)
+Input: git commits from the last 24 hours
   ↓
-Action: Analyze commits/PRs/releases from the last 24 hours
+Action: Analyze commits/PRs and changed files
   ↓
-Output: Categorized GitHub Issue
+Output: Categorized GitHub Issue + structured changelog_data
 ```
 
 **Categories:**
@@ -76,7 +78,7 @@ Output: Categorized GitHub Issue
 Input: GitHub Issue from the Changelog
   ↓
 Action 1: Read the detected change
-Action 2: Consult current roadmap (GitHub Projects)
+Action 2: Consult current roadmap (GitHub Projects + ROADMAP.md)
 Action 3: Evaluate if it's already there
   ├─ ✅ If yes → Skip (no duplication)
   └─ ❌ If no → Continue
@@ -88,7 +90,7 @@ Action 4: Impact analysis
 Action 5: Adoption decision
   ├─ Security bugs → Always adopt
   ├─ Breaking changes → Manual review
-  ├─ Features → Evaluate alignment
+  ├─ Features → Evaluate alignment with roadmap
   ├─ Docs → Generally adopt
   └─ Dependencies → Verify compatibility
 Action 6: Generate tasks
@@ -118,6 +120,8 @@ Job 2: agentic-analysis (depends: changelog)
   └─ Creates/updates issues
 ```
 
+The workflow runs daily at 09:00 UTC and can also be triggered manually (`workflow_dispatch`).
+
 ## 🤖 Agent Logic
 
 ### Decision Criteria
@@ -134,7 +138,7 @@ If: Other bugs
 #### For Features
 
 ```
-If: Aligns with current roadmap
+If: Aligns with current roadmap (ROADMAP.md / GitHub Projects)
   → Adopt (priority according to impact)
 If: Not aligned
   → Manual review
@@ -240,36 +244,31 @@ Each change type generates specific tasks:
 ### Day 1 - 09:00 UTC
 
 ```
-Workflow triggers
+Workflow triggers (schedule or manual)
   ↓
 Job 1: Daily Changelog
-  ├─ Detects 5 changes in aws-cdk
-  ├─ Categorizes: 2 features, 2 bugs, 1 doc
-  ├─ Creates issue: "Daily Changelog - 2024-12-04"
+  ├─ Detects N changes in the last 24 hours
+  ├─ Categorizes: features, bugs, docs, etc.
+  ├─ Creates issue: "Daily Changelog - YYYY-MM-DD (N commits)"
   └─ Output: changelog_data (JSON)
   ↓
 Job 2: Agentic Analysis
-  ├─ Reads the 5 changes
-  ├─ Verifies current roadmap
-  ├─ Analysis of each:
+  ├─ Reads the changes
+  ├─ Verifies current roadmap (ROADMAP.md + Projects)
+  ├─ Analysis of each change:
   │  ├─ Feature A: ✅ Adopt (aligned, HIGH)
   │  ├─ Feature B: ⏸️ Review (not aligned)
   │  ├─ Bug A: ✅ Adopt (security, HIGH)
   │  ├─ Bug B: ✅ Adopt (normal, MEDIUM)
   │  └─ Doc: ✅ Adopt (LOW)
-  ├─ Creates 4 new issues:
-  │  ├─ Issue #101: Feature A (HIGH, effort M)
-  │  ├─ Issue #102: Bug A (HIGH, effort S)
-  │  ├─ Issue #103: Bug B (MEDIUM, effort S)
-  │  └─ Issue #104: Doc (LOW, effort S)
-  ├─ Each issue with:
-  │  └─ Specific task checklist
+  ├─ Creates new issues for adopted changes
+  ├─ Each issue with a specific task checklist
   └─ All in Projects "Development Roadmap"
   ↓
 Team reviews (1-5 min)
-  ├─ 4 new issues created automatically
+  ├─ New issues created automatically
   ├─ Some already in "To Review" (auto-add)
-  ├─ 1 issue requires manual decision
+  ├─ Issues requiring manual decision flagged
   └─ Roadmap updated
 ```
 
@@ -286,7 +285,7 @@ Monday-Friday
   └─ Manual: Team works on tasks
   
 Weekend
-  └─ Prepare release based on "Done"
+  └─ Prepare release based on "Done" column
 ```
 
 ## 🧪 Verification
@@ -307,7 +306,7 @@ gh issue list --label changelog
 gh project item-list "Development Roadmap" --format json
 ```
 
-### Verify Logic
+### Verify Logic Locally
 
 ```bash
 # See what changes would be detected
@@ -315,14 +314,14 @@ git log --since="24 hours ago" --oneline
 
 # Test scripts locally
 python scripts/daily_changelog.py
-python scripts/agentic_roadmap_analyzer.py
+echo '{"changes": [...]}' | python scripts/agentic_roadmap_analyzer.py
 ```
 
 ## ⚙️ Customization
 
 ### Change Decision Criteria
 
-Edit `agentic_roadmap_analyzer.py`:
+Edit `scripts/agentic_roadmap_analyzer.py`:
 
 ```python
 def _should_adopt_heuristic(self, change: ChangeItem, roadmap_context: str) -> bool:
@@ -352,7 +351,7 @@ Edit `.github/workflows/daily-changelog.yml`:
 
 ```yaml
 schedule:
-  - cron: '0 9 * * *'   # Change here
+  - cron: '0 9 * * *'   # Change here (09:00 UTC daily)
 ```
 
 ## 🔗 Integration with Process
@@ -370,7 +369,7 @@ Agentic Roadmap Analyzer 🤖
 Daily Changelog Detector
       ↑
       │
-Upstream Changes (aws-cdk)
+Repository Changes (commits, releases, AWS Emulator updates)
 ```
 
 ## 📊 Benefits
@@ -393,15 +392,17 @@ Upstream Changes (aws-cdk)
 - [ ] Change trend dashboard
 - [ ] Auto-assignment to team members
 - [ ] Integration with CI/CD pipeline
+- [ ] Scan AWS Emulator upstream releases and propose roadmap updates
 
 ## 📚 Reference
 
 - **Daily Changelog**: `scripts/daily_changelog.py`
 - **Agentic Analyzer**: `scripts/agentic_roadmap_analyzer.py`
 - **Workflow**: `.github/workflows/daily-changelog.yml`
+- **Roadmap**: `ROADMAP.md`
 - **Roadmap Setup**: `docs/ROADMAP_SETUP.md`
 
 ---
 
 **Status:** ✅ Implemented and ready to use  
-**Last updated:** 2024-12-03
+**Last updated:** 2026-12-30
