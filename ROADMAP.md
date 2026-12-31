@@ -441,9 +441,12 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 - ✅ **Better error UX**: stable error codes (`AWSEMU-E001`…), examples in `--json` output, "did you mean" suggestions for unknown commands, usage examples under errors.
 - ✅ **Other ways to run it**: Podman, remote emulator, Helm chart, kind guide — documented in `docs/running.md`.
 
+### Done
+
+- ✅ **EventBridge rules hot reload**: seed file watcher triggers `awsemu seed apply --section rules` on change (OpenAPI and state machines already done)
+
 ### Remaining (complex, for v0.19+)
 
-- ⬜ **EventBridge rules hot reload** (OpenAPI and state machines done)
 - ⬜ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline.
 - ⬜ **DynamoDB item editor in the UI**: requires Textual UI changes.
 - ⬜ **A web UI**: `awsemu ui --web` serves the same views as the terminal UI on localhost.
