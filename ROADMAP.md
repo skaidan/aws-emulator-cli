@@ -430,7 +430,7 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 ### Done
 
-- 🚧 **`awsemu dev start`** (stub): starts the emulator, applies the seed and starts the proxy from ``awsemu.toml``. File watching is a placeholder (it only prints a message) and Ctrl+C doesn't stop the loop.
+- ✅ **`awsemu dev start`**: starts the emulator, applies the seed, starts the proxy, and watches for file changes (Lambda source folders, Step Functions definitions, OpenAPI specs, and seed file) with automatic redeploy on change. Ctrl+C cleanly stops all processes including the file watcher.
 - ✅ **`awsemu event sample <type>`**: prints a realistic event (s3-put, sqs, ddb-stream, api-gw, eventbridge, sns, cognito-trigger) with ``--set key.path=value`` overrides and ``--json`` output.
 - ✅ **Partial reset**: `awsemu reset [SERVICE|RESOURCE]` empties queues, buckets or tables (and optionally reapplies the seed for them) without restarting the emulator.
 - ✅ **Lambda multi-language**: Node.js (package.json + npm), Java (Maven/Gradle), Go (go.mod + go build) packaging in `lambda deploy`, layers (`--layer`), container-image functions (`--package-type Image`), environment from `.env` (`--env-file`), and `lambda deploy --debug` for debugger attachment.
@@ -443,8 +443,7 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 ### Remaining (complex, for v0.19+)
 
-- ⬜ **Finish `awsemu dev start`**: watch Lambda source folders, state machine files, EventBridge rules and OpenAPI specs and redeploy on change; pass faults/proxy settings from `awsemu.toml`; stop all processes cleanly on Ctrl+C (the current placeholder only prints a message, and its custom signal handler doesn't exit the loop).
-- ⬜ **EventBridge rules and API Gateway OpenAPI hot reload** (`sfn deploy --watch` done; rules and OpenAPI watchers pending)
+- ⬜ **EventBridge rules hot reload** (OpenAPI and state machines done)
 - ⬜ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline.
 - ⬜ **DynamoDB item editor in the UI**: requires Textual UI changes.
 - ⬜ **A web UI**: `awsemu ui --web` serves the same views as the terminal UI on localhost.
