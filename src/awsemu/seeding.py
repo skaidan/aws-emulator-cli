@@ -126,6 +126,7 @@ APPLY_ORDER = (
     "polly_voices",
     "comprehend_entity_recognizers",
     "rekognition_collections",
+    "translate_terminologies",
 )
 
 

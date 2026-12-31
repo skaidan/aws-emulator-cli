@@ -9,9 +9,11 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
+from ..seeding import Report
 
 if TYPE_CHECKING:
     from ..seeding import Report
@@ -38,19 +40,67 @@ def details(port: int, name: str) -> Any:
     raise RuntimeErrorWithHint(f"no Translate terminology '{name}'", "List them with 'awsemu translate ls'.")
 
 
+def describe(a: Arn, port: int, full: str) -> Any:
+    """``arn:aws:translate:REGION:ACCOUNT:terminology/NAME``."""
+    if a.kind == "terminology" and a.rest:
+        return details(port, a.rest)
+    raise UsageError(f"no Translate terminology in {full}")
+
+
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """Translate custom terminologies: created once, never changed or deleted."""
+    c = clients.client("translate", port)
+    for entry in seed.section("translate_terminologies"):
+        name = entry["name"]
+        try:
+            existing = next((t for t in _terminology(c) if t.get("Name") == name), None)
+            if existing:
+                report.add("translate terminology", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"Name": name, "MergeStrategy": "OVERWRITE"}
+            if entry.get("description"):
+                args["Description"] = entry["description"]
+            if entry.get("direction"):
+                args["Directionality"] = entry["direction"]
+            if entry.get("encryption_key"):
+                args["EncryptionKey"] = entry["encryption_key"]
+            if entry.get("tags"):
+                args["Tags"] = [{"Key": k, "Value": v} for k, v in entry["tags"].items()]
+            c.create_terminology(**args)
+            report.add("translate terminology", name, "created")
+        except Exception as exc:
+            report.add("translate terminology", name, "failed", clients.describe_error(exc))
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    c = clients.client("translate", port)
+    for t in _terminology(c):
+        entry: dict[str, Any] = {"name": t.get("Name", "")}
+        if t.get("Description"):
+            entry["description"] = t["Description"]
+        if t.get("Directionality"):
+            entry["direction"] = t["Directionality"]
+        if t.get("EncryptionKey"):
+            entry["encryption_key"] = t["EncryptionKey"]
+        out.append(entry)
+    return out
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Translate terminologies are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="translate",
     label="Translate custom terminologies",
     names=names,
     details=details,
-    seed_section="not yet",
-    missing={
-        "describe": "not yet",
-        "watch": "not yet",
-        "completions": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    describe=describe,
+    seed_section="translate_terminologies",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet", "watch": "not yet", "completions": "not yet"},
 )

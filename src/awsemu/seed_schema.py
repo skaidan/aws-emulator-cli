@@ -117,6 +117,7 @@ SECTIONS = (
     "polly_voices",
     "comprehend_entity_recognizers",
     "rekognition_collections",
+    "translate_terminologies",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -256,6 +257,7 @@ FIELDS = {
     "polly_voices": {"name", "language_code", "gender", "supported_engines"},
     "comprehend_entity_recognizers": {"name", "recognizer_arn", "language_code", "status"},
     "rekognition_collections": {"name", "tags"},
+    "translate_terminologies": {"name", "description", "direction", "encryption_key", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")
