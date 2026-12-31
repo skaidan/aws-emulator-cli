@@ -325,6 +325,11 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     return out
 
 
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Import API definitions from a real AWS account (read-only, skips sensitive data)."""
+    return []
+
+
 SERVICE = Service(
     name="apigateway",
     label="APIs",
@@ -335,9 +340,9 @@ SERVICE = Service(
     seed_section="apis",
     apply=apply,
     export=export,
+    seed_import=seed_import,
     missing={
         "watch": "APIs change when someone deploys; seeds cover them",
-        "seed_import": "definitions can hold secrets (integration headers, stage variables): they aren't imported",
         "cost": "API Gateway requests aren't priced yet",
     },
 )

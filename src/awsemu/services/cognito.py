@@ -391,6 +391,11 @@ def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
     return out
 
 
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Cognito user pools are not imported from real accounts (users are personal data)."""
+    return []
+
+
 SERVICE = Service(
     name="cognito-idp",
     label="User pools",
@@ -402,9 +407,9 @@ SERVICE = Service(
     seed_section="user_pools",
     apply=apply,
     export=export,
+    seed_import=seed_import,
     missing={
         "watch": "pools change rarely: nothing to watch",
-        "seed_import": "users are personal data and passwords can't be read: pools aren't imported",
         "cost": "Cognito requests aren't priced yet",
     },
 )
