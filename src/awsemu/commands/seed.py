@@ -280,3 +280,141 @@ def generate_cmd(
             raise SystemExit(exitcodes.FAILED)
         ui.success(f"applied {rows} {section_type[:-1]}(s) to the emulator on port {p}")
 
+
+# =========================================================================== from-terraform / from-cdk / from-sam
+
+
+@seed.command(name="from-terraform")
+@click.argument("path", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option(
+    "-o", "--output", type=click.Path(dir_okay=False, path_type=Path), help="Write seed to this file (default: stdout)."
+)
+@click.option("--module", multiple=True, help="Only include resources from this module path.")
+@click.option("--exclude", multiple=True, help="Exclude resources matching this type pattern.")
+@click.option("--yes", is_flag=True, help="Don't ask for confirmation.")
+@handle_errors
+def from_terraform_cmd(path: Path, output: Path | None, module: tuple[str, ...], exclude: tuple[str, ...], yes: bool):
+    """Generate a seed from a Terraform directory.
+
+    Parses .tf files and .tfstate to extract resources supported by the emulator
+    and writes a seed file. Reads both configuration and state for complete info.
+
+    \b
+      awsemu seed from-terraform ./infra -o seed.yaml
+      awsemu seed from-terraform ./infra --module vpc --module rds
+    """
+    from ..iac import terraform
+    import sys
+
+    if not yes:
+        click.confirm(f"Parse Terraform from {path}?", abort=True)
+
+    resources = terraform.parse_directory(path, modules=list(module) if module else None)
+    excluded = set(exclude) if exclude else set()
+    filtered = {k: v for k, v in resources.items() if k not in excluded}
+
+    text = seedlib.dump(filtered)
+    header = (
+        f"# Seed generated from Terraform: {path}\n"
+        f"# Generated on {datetime.now().strftime('%Y-%m-%d %H:%M')}\n"
+        "# Apply with: awsemu seed apply <this file>\n"
+    )
+    text = header + text
+
+    if output:
+        output.write_text(text, encoding="utf-8")
+        ui.success(f"wrote {output}")
+    else:
+        click.echo(text, nl=False)
+
+
+@seed.command(name="from-cdk")
+@click.argument("path", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option(
+    "-o", "--output", type=click.Path(dir_okay=False, path_type=Path), help="Write seed to this file (default: stdout)."
+)
+@click.option("--app", help="CDK app command (e.g., 'cdk.out' directory or 'cdk synth' command).")
+@click.option("--stack", multiple=True, help="Only include resources from this stack.")
+@click.option("--exclude", multiple=True, help="Exclude resources matching this type pattern.")
+@click.option("--yes", is_flag=True, help="Don't ask for confirmation.")
+@handle_errors
+def from_cdk_cmd(path: Path, output: Path | None, app: str | None, stack: tuple[str, ...], exclude: tuple[str, ...], yes: bool):
+    """Generate a seed from a CDK project.
+
+    Parses cdk.out or runs 'cdk synth' to extract resources supported by the emulator
+    and writes a seed file.
+
+    \b
+      awsemu seed from-cdk ./infra --app "cdk synth" -o seed.yaml
+      awsemu seed from-cdk ./infra --stack MyStack --stack OtherStack
+    """
+    from ..iac import cdk
+    import sys
+
+    if not yes:
+        click.confirm(f"Parse CDK from {path}?", abort=True)
+
+    cdk_path = path / "cdk.out" if (path / "cdk.out").exists() else None
+    resources = cdk.parse(path, app_command=app, stacks=list(stack) if stack else None, cdk_out=cdk_path)
+    excluded = set(exclude) if exclude else set()
+    filtered = {k: v for k, v in resources.items() if k not in excluded}
+
+    text = seedlib.dump(filtered)
+    header = (
+        f"# Seed generated from CDK: {path}\n"
+        f"# Generated on {datetime.now().strftime('%Y-%m-%d %H:%M')}\n"
+        "# Apply with: awsemu seed apply <this file>\n"
+    )
+    text = header + text
+
+    if output:
+        output.write_text(text, encoding="utf-8")
+        ui.success(f"wrote {output}")
+    else:
+        click.echo(text, nl=False)
+
+
+@seed.command(name="from-sam")
+@click.argument("path", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option(
+    "-o", "--output", type=click.Path(dir_okay=False, path_type=Path), help="Write seed to this file (default: stdout)."
+)
+@click.option("--template", help="SAM template file (default: template.yaml).")
+@click.option("--parameter", multiple=True, help="Parameter overrides as KEY=VALUE.")
+@click.option("--exclude", multiple=True, help="Exclude resources matching this type pattern.")
+@click.option("--yes", is_flag=True, help="Don't ask for confirmation.")
+@handle_errors
+def from_sam_cmd(path: Path, output: Path | None, template: str | None, parameter: tuple[str, ...], exclude: tuple[str, ...], yes: bool):
+    """Generate a seed from a SAM project.
+
+    Parses SAM template.yaml to extract resources supported by the emulator
+    and writes a seed file.
+
+    \b
+      awsemu seed from-sam ./infra -o seed.yaml
+      awsemu seed from-sam ./infra --template template.yaml --parameter Env=dev
+    """
+    from ..iac import sam
+    import sys
+
+    if not yes:
+        click.confirm(f"Parse SAM from {path}?", abort=True)
+
+    resources = sam.parse(path, template_file=template, parameters=dict(p.split("=", 1) for p in parameter))
+    excluded = set(exclude) if exclude else set()
+    filtered = {k: v for k, v in resources.items() if k not in excluded}
+
+    text = seedlib.dump(filtered)
+    header = (
+        f"# Seed generated from SAM: {path}\n"
+        f"# Generated on {datetime.now().strftime('%Y-%m-%d %H:%M')}\n"
+        "# Apply with: awsemu seed apply <this file>\n"
+    )
+    text = header + text
+
+    if output:
+        output.write_text(text, encoding="utf-8")
+        ui.success(f"wrote {output}")
+    else:
+        click.echo(text, nl=False)
+
