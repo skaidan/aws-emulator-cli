@@ -449,9 +449,12 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 - ✅ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline with filtering, follow mode, and JSON output.
 
+### Done
+
+- ✅ **DynamoDB item editor in the TUI**: view table items, edit attributes (key attributes read-only), create new items. Keys: e edit, n new, d delete, r refresh.
+
 ### Remaining (complex, for v0.19+)
 
-- ⬜ **DynamoDB item editor in the UI**: requires Textual UI changes.
 - ⬜ **A web UI**: `awsemu ui --web` serves the same views as the terminal UI on localhost.
 - ⬜ **Infrastructure as code**: `awsemu tf` and `awsemu cdk` wrappers, and `seed from-terraform`, `seed from-cdk`, `seed from-sam`.
 
