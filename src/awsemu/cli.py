@@ -163,6 +163,7 @@ LAZY_COMMANDS: dict[str, str] = {
     "dev": "dev:dev",
     "event": "event:event",
     "reset": "reset:reset",
+    "trace": "trace:trace_cmd",
     # will it work, and the proxy
     "fidelity": "fidelity:fidelity",
     "check": "check:check",
