@@ -113,6 +113,7 @@ SECTIONS = (
     "network_firewall_firewalls",
     "application_auto_scaling_scalable_targets",
     "transfer_family_servers",
+    "lex_bots",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -248,6 +249,7 @@ FIELDS = {
     "network_firewall_firewalls": {"name", "firewall_policy_arn", "vpc_id", "subnet_mappings", "delete_protection", "subnet_change_protection", "firewall_policy_change_protection", "tags"},
     "application_auto_scaling_scalable_targets": {"service_namespace", "resource_id", "scalable_dimension", "min_capacity", "max_capacity", "role_arn", "tags"},
     "transfer_family_servers": {"server_id", "domain", "endpoint_type", "host_key", "identity_provider_details", "logging_role", "protocols", "endpoint_details", "security_policy_name", "workflow_details", "tags"},
+    "lex_bots": {"name", "bot_id", "description", "role_arn", "data_privacy", "idle_session_ttl_in_seconds", "bot_status", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")
