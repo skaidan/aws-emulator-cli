@@ -95,6 +95,11 @@ SECTIONS = (
     "acm_pca_certificate_authorities",
     "sso_admin_instances",
     "directory_service_directories",
+    "backup_vaults",
+    "batch_job_queues",
+    "dax_clusters",
+    "detective_graphs",
+    "dlm_policies",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
