@@ -17,9 +17,10 @@ from textual.binding import Binding
 from textual.containers import Horizontal, VerticalScroll
 from textual.screen import Screen
 from textual.timer import Timer
-from textual.widgets import DataTable, Footer, Header, Static, Tree
+from textual.widgets import DataTable, Footer, Header, Static, Tree, Input, Button, Label
 
 from . import browse, health
+from .clients import client
 
 
 def _to_json(data: Any) -> str:
@@ -33,6 +34,256 @@ def _to_json(data: Any) -> str:
         return str(o)
 
     return json.dumps(data, default=default, ensure_ascii=False)
+
+
+class DynamoDBItemsScreen(Screen):
+    """View and edit items in a DynamoDB table."""
+
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "Back"),
+        Binding("e", "edit_item", "Edit"),
+        Binding("n", "new_item", "New"),
+        Binding("d", "delete_item", "Delete"),
+        Binding("r", "refresh", "Refresh"),
+        Binding("q", "app.quit", "Quit"),
+    ]
+
+    def __init__(self, port: int, table_name: str):
+        super().__init__()
+        self.port = port
+        self.table_name = table_name
+        self.items: list[dict] = []
+        self.key_names: list[str] = []
+
+    def compose(self) -> ComposeResult:
+        yield Header(show_clock=False)
+        yield Static(f"DynamoDB Table: {self.table_name}", id="table-title")
+        yield DataTable(id="items-table", zebra_stripes=True, cursor_type="row")
+        yield Footer()
+
+    def on_mount(self) -> None:
+        self.load_items()
+        table = self.query_one(DataTable)
+        table.add_columns("Key(s)", "Attributes")
+
+    def load_items(self) -> None:
+        """Load items from the DynamoDB table."""
+        from .clients import client
+        from ..services.dynamodb import from_item
+
+        d = client("dynamodb", self.port)
+        try:
+            table_desc = d.describe_table(TableName=self.table_name)["Table"]
+            self.key_names = [k["AttributeName"] for k in table_desc["KeySchema"]]
+
+            self.items = []
+            for page in d.get_paginator("scan").paginate(TableName=self.table_name):
+                for item in page.get("Items", []):
+                    self.items.append(from_item(item))
+
+            self.refresh_table()
+        except Exception as exc:
+            from ..clients import describe_error
+            self.notify(f"Error loading items: {describe_error(exc)}", severity="error")
+
+    def refresh_table(self) -> None:
+        table = self.query_one(DataTable)
+        table.clear()
+        for item in self.items[:200]:  # Limit to 200 items for performance
+            key_parts = [f"{k}={item.get(k, '')}" for k in self.key_names]
+            key_str = " / ".join(key_parts)
+            # Show first few non-key attributes
+            other_attrs = {k: v for k, v in item.items() if k not in self.key_names}
+            attr_str = ", ".join(f"{k}={v}" for k, v in list(other_attrs.items())[:5])
+            if len(item) > len(self.key_names) + 5:
+                attr_str += " …"
+            table.add_row(key_str, attr_str)
+
+    def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
+        """Handle item selection for editing."""
+        if event.row_index < len(self.items):
+            item = self.items[event.row_index]
+            self.push_screen(EditItemScreen(self.port, self.table_name, self.key_names, item))
+
+    def action_refresh(self) -> None:
+        self.load_items()
+
+    def action_new_item(self) -> None:
+        self.push_screen(NewItemScreen(self.port, self.table_name, self.key_names))
+
+    def action_delete_item(self) -> None:
+        """Delete the selected item."""
+        # TODO: implement delete confirmation
+        pass
+
+    def action_edit_item(self) -> None:
+        """Edit the currently selected item."""
+        table = self.query_one(DataTable)
+        if table.cursor_row < len(self.items):
+            item = self.items[table.cursor_row]
+            self.push_screen(EditItemScreen(self.port, self.table_name, self.key_names, self.items[table.cursor_row]))
+
+
+class EditItemScreen(Screen):
+    """Edit a DynamoDB item."""
+
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "Cancel"),
+        Binding("ctrl+s", "save", "Save"),
+        Binding("q", "app.quit", "Quit"),
+    ]
+
+    def __init__(self, port: int, table_name: str, key_names: list[str], item: dict):
+        super().__init__()
+        self.port = port
+        self.table_name = table_name
+        self.key_names = key_names
+        self.original_item = item.copy()
+        self.item = item.copy()
+        self.inputs: dict[str, Input] = {}
+
+    def compose(self) -> ComposeResult:
+        yield Header(show_clock=False)
+        yield Static(f"Editing item in {self.table_name}", id="edit-title")
+        with VerticalScroll(id="form-container"):
+            yield Label("Key attributes (cannot be changed):")
+            for key in self.key_names:
+                value = self.item.get(key, "")
+                inp = Input(value=str(value), id=f"key-{key}", disabled=True)
+                self.inputs[key] = inp
+                yield inp
+
+            yield Label("Other attributes:")
+            other_keys = [k for k in self.original_item.keys() if k not in self.key_names]
+            for key in sorted(other_keys):
+                value = self.item.get(key, "")
+                inp = Input(value=str(value), id=f"attr-{key}")
+                self.inputs[key] = inp
+                yield inp
+
+            # Add new attribute button
+            yield Button("Add attribute", id="add-attr", variant="primary")
+
+        yield Footer()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "add-attr":
+            self.action_add_attribute()
+
+    def action_add_attribute(self) -> None:
+        """Add a new attribute input field."""
+        container = self.query_one("#form-container", VerticalScroll)
+        # For simplicity, just notify - full implementation would add dynamic fields
+        self.notify("Add attribute: edit JSON directly for now", timeout=2)
+
+    def action_save(self) -> None:
+        """Save the edited item."""
+        # Collect values from inputs
+        updated_item = {}
+        for key, inp in self.inputs.items():
+            value_str = inp.value.strip()
+            if value_str == "":
+                continue
+            # Try to parse as JSON for complex types, otherwise treat as string
+            try:
+                import json
+                value = json.loads(value_str)
+            except json.JSONDecodeError:
+                value = value_str
+            updated_item[key] = value
+
+        # Ensure key attributes are present
+        for key in self.key_names:
+            if key not in updated_item:
+                updated_item[key] = self.original_item.get(key)
+
+        # Save to DynamoDB
+        from .clients import client
+        from ..services.dynamodb import to_item
+
+        try:
+            d = client("dynamodb", self.port)
+            d.put_item(TableName=self.original_table, Item=to_item(updated_item))
+            self.notify("Item saved", timeout=2)
+            self.app.pop_screen()
+        except Exception as exc:
+            from ..clients import describe_error
+            self.notify(f"Save failed: {describe_error(exc)}", severity="error")
+
+    def on_mount(self) -> None:
+        # Store original table name for save action
+        self.original_table = self.table_name
+
+
+class NewItemScreen(Screen):
+    """Create a new DynamoDB item."""
+
+    BINDINGS = [
+        Binding("escape", "app.pop_screen", "Cancel"),
+        Binding("ctrl+s", "save", "Save"),
+        Binding("q", "app.quit", "Quit"),
+    ]
+
+    def __init__(self, port: int, table_name: str, key_names: list[str]):
+        super().__init__()
+        self.port = port
+        self.table_name = table_name
+        self.key_names = key_names
+        self.inputs: dict[str, Input] = {}
+
+    def compose(self) -> ComposeResult:
+        yield Header(show_clock=False)
+        yield Static(f"New item in {self.table_name}", id="new-title")
+        with VerticalScroll(id="form-container"):
+            yield Label("Key attributes (required):")
+            for key in self.key_names:
+                inp = Input(placeholder=f"Enter {key}", id=f"key-{key}")
+                self.inputs[key] = inp
+                yield inp
+
+            yield Label("Other attributes:")
+            yield Button("Add attribute", id="add-attr", variant="primary")
+
+        yield Footer()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "add-attr":
+            self.action_add_attribute()
+
+    def action_add_attribute(self) -> None:
+        self.notify("Add attribute: edit JSON directly for now", timeout=2)
+
+    def action_save(self) -> None:
+        item = {}
+        for key, inp in self.inputs.items():
+            value_str = inp.value.strip()
+            if value_str == "":
+                continue
+            try:
+                import json
+                value = json.loads(value_str)
+            except json.JSONDecodeError:
+                value = value_str
+            item[key] = value
+
+        # Validate key attributes
+        for key in self.key_names:
+            if key not in item:
+                self.notify(f"Missing required key attribute: {key}", severity="error")
+                return
+
+        # Save to DynamoDB
+        from .clients import client
+        from ..services.dynamodb import to_item
+
+        try:
+            d = client("dynamodb", self.port)
+            d.put_item(TableName=self.table_name, Item=to_item(item))
+            self.notify("Item created", timeout=2)
+            self.app.pop_screen()
+        except Exception as exc:
+            from ..clients import describe_error
+            self.notify(f"Save failed: {describe_error(exc)}", severity="error")
 
 
 class CallsScreen(Screen):
@@ -164,6 +415,13 @@ class EmulatorApp(App):
 
     def show_details(self, service: str, name: str) -> None:
         self.selected = (service, name)
+        box = self.query_one("#details", Static)
+        
+        # Special handling for DynamoDB tables - show items screen
+        if service == "dynamodb":
+            self.push_screen(DynamoDBItemsScreen(self.port, name))
+            return
+            
         box = self.query_one("#details", Static)
         try:
             data = browse.details(self.port, service, name)
