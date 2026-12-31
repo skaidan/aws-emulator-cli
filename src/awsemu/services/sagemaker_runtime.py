@@ -90,8 +90,9 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 
 
 SERVICE = Service(
-    name="sagemaker",
+    name="sagemaker-runtime",
     alias="sagemaker-runtime",
+    arn="sagemaker",
     label="SageMaker runtime endpoints",
     names=names,
     details=details,

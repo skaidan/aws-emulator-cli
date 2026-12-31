@@ -68,12 +68,16 @@ class Service:
     """``call -> [(price key, units)]`` for a call in the proxy's log; ``[]`` when it's free."""
     missing: Mapping[str, str] = field(default_factory=dict)
     """``{hook: why}`` for each hook this service doesn't have."""
+    registry_name: str = ""
+    """Unique key for the service registry; defaults to ``name``. Used when multiple modules share the same boto3 name."""
 
     def __post_init__(self) -> None:
         if not self.arn:
             object.__setattr__(self, "arn", self.name)
         if not self.alias:
             object.__setattr__(self, "alias", self.name)
+        if not self.registry_name:
+            object.__setattr__(self, "registry_name", self.name)
 
 
 # The order of overview, watch and the UI.
@@ -203,11 +207,11 @@ _REGISTRY: dict[str, Service] | None = None
 
 
 def registry() -> dict[str, Service]:
-    """``{boto3 name: Service}``, in ``ORDER`` (loaded on first use)."""
+    """``{registry_name: Service}``, in ``ORDER`` (loaded on first use)."""
     global _REGISTRY
     if _REGISTRY is None:
         services = [importlib.import_module(f".{m}", __name__).SERVICE for m in ORDER]
-        _REGISTRY = {s.name: s for s in services}
+        _REGISTRY = {s.registry_name: s for s in services}
     return _REGISTRY
 
 

@@ -287,6 +287,7 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "dynamodbstreams": f"arn:aws:dynamodb:{r}:{a}:table/{resource}/stream/*",
         "kinesisanalyticsv2": f"arn:aws:kinesisanalytics:{r}:{a}:application/{resource}",
         "lambda-microvms": f"arn:aws:lambda:{r}:{a}:function/{resource}",
+        "sagemaker-runtime": f"arn:aws:sagemaker:{r}:{a}:endpoint/{resource}",
         "pricing": f"arn:aws:pricing:{r}:{a}:*",
         "iot": f"arn:aws:iot:{r}:{a}:thing/{resource}",
         "opensearch": f"arn:aws:es:{r}:{a}:domain/{resource}",
@@ -301,6 +302,7 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "sts": f"arn:aws:sts::{a}:*",
         "cloudtrail": f"arn:aws:cloudtrail:{r}:{a}:trail/{resource}",
         "cloudcontrol": f"arn:aws:cloudcontrolapi:{r}:{a}:*",
+        "eventbridge-v2": f"arn:aws:events:{r}:{a}:event-bus/{resource}",
     }
     if service == "events" and name == "PutEvents":
         return f"arn:aws:events:{r}:{a}:event-bus/{resource}"

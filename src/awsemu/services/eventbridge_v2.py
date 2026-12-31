@@ -91,8 +91,9 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 
 
 SERVICE = Service(
-    name="events",
+    name="eventbridge-v2",
     alias="eventbridge-v2",
+    arn="events",
     label="EventBridge V2 event buses",
     names=names,
     details=details,
