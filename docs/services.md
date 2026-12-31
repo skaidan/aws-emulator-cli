@@ -1,6 +1,6 @@
 # Services guide
 
-[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [ACM](#acm) · [Route 53](#route-53) · [CloudWatch alarms](#cloudwatch-alarms) · [X-Ray](#x-ray) · [S3 Tables](#s3-tables) · [S3 Vectors](#s3-vectors) · [AppSync](#appsync) · [OpenSearch](#opensearch) · [MSK](#msk--kafka--msk-connect) · [IoT Core](#iot-core) · [AI services](#ai-services-polly-comprehend-rekognition-textract-translate) · [Bedrock](#bedrock) · [describe](#any-resource-by-its-arn)
+[Overview](#overview) · [S3](#s3) · [SQS](#sqs) · [DynamoDB](#dynamodb) · [SNS](#sns) · [Lambda](#lambda) · [Secrets Manager](#secrets-manager) · [KMS](#kms) · [SES](#ses) · [AppConfig](#appconfig) · [SSM](#ssm-parameter-store) · [EventBridge](#eventbridge) · [Kinesis](#kinesis) · [Firehose](#firehose) · [CloudWatch Logs](#cloudwatch-logs) · [Step Functions](#step-functions) · [CloudFormation](#cloudformation) · [ECR](#ecr) · [ECS](#ecs) · [Glue](#glue) · [Athena](#athena) · [RDS](#rds-and-the-rds-data-api) · [ElastiCache](#elasticache) · [ACM](#acm) · [Route 53](#route-53) · [CloudWatch alarms](#cloudwatch-alarms) · [X-Ray](#x-ray) · [S3 Tables](#s3-tables) · [S3 Vectors](#s3-vectors) · [AppSync](#appsync) · [OpenSearch](#opensearch) · [MSK](#msk--kafka--msk-connect) · [IoT Core](#iot-core) · [AI services](#ai-services-polly-comprehend-rekognition-textract-translate) · [Bedrock](#bedrock) · [IAM Identity Center](#iam-identity-center-sso-admin) · [EMR](#emr) · [Managed Flink](#managed-flink-kinesisanalyticsv2) · [DocumentDB Elastic](#documentdb-elastic) · [SageMaker Notebooks](#sagemaker-notebooks) · [EFS](#efs-elastic-file-system) · [GuardDuty](#guardduty) · [Security Hub](#security-hub) · [CloudWatch Synthetics](#cloudwatch-synthetics) · [CloudWatch RUM](#cloudwatch-rum-real-user-monitoring) · [Budgets](#budgets) · [Network Firewall](#network-firewall) · [Application Auto Scaling](#application-auto-scaling) · [Transfer Family](#transfer-family-sftpfpts) · [DAX](#dax) · [IAM Access Analyzer](#iam-access-analyzer) · [Price List API](#price-list-api) · [Resource Explorer](#resource-explorer) · [Organizations](#organizations) · [ECR Public](#ecr-public) · [Signer](#signer) · [IAM Roles Anywhere](#iam-roles-anywhere) · [Image Builder](#image-builder) · [Lightsail](#lightsail) · [Amplify](#amplify) · [Serverless Application Repository](#serverless-application-repository) · [SWF](#swf-simple-workflow) · [Location Service](#location-service) · [Transcribe](#transcribe) · [SageMaker Runtime](#sagemaker-runtime) · [Personalize Runtime](#personalize-runtime) · [Bedrock Data Automation](#bedrock-data-automation) · [Bedrock AgentCore](#bedrock-agentcore) · [IoT SiteWise](#iot-sitewise) · [Greengrass v2](#greengrass-v2) · [IoT TwinMaker](#iot-twinmaker) · [EventBridge V2](#eventbridge-v2) · [End User Messaging](#end-user-messaging-sms-and-voice) · [describe](#any-resource-by-its-arn)
 
 Every service command talks to the emulator on the selected port (`--port`, default 9297), with its endpoint, certificate and keys set explicitly. Even if your shell has real AWS credentials, **these commands never call AWS**.
 
@@ -757,6 +757,857 @@ awsemu translate ls                        # custom terminologies
 Scores (emulator v1.0.1024): Polly 96.9%, Comprehend 81.0%, Rekognition 77.4%, Textract 66.7%, Translate 60.0%.
 
 **Not yet**: seeds, commands beyond `ls` (only if there's demand), and no real model output. Document what each answers before adding commands.
+
+---
+
+## IAM Identity Center (sso-admin)
+
+Score: SSO admin 92.1%, Identity Store 100% (emulator v1.0.1024). List instances and permission sets.
+
+```bash
+awsemu identity-center ls                              # instances
+awsemu identity-center ls --json
+```
+
+Seeds: `sso_admin_instances` creates instances by name:
+
+```yaml
+version: 1
+sso_admin_instances:
+  - name: my-instance
+```
+
+**Not yet**: permission sets, users, groups, identity store operations.
+
+---
+
+## EMR
+
+Score: EMR 90.2%, EMR Serverless 90.6% (emulator v1.0.1024). List clusters. EMR Serverless job runs are recorded but not executed.
+
+```bash
+awsemu emr ls                              # clusters
+awsemu emr ls --json
+```
+
+Seeds: `emr_clusters` creates clusters by name:
+
+```yaml
+version: 1
+emr_clusters:
+  - name: analytics-cluster
+    release_label: emr-7.0.0
+    applications:
+      - Spark
+      - Hive
+```
+
+**Not yet**: EMR Serverless job runs, step management, instance groups configuration in seeds.
+
+---
+
+## Managed Flink (kinesisanalyticsv2)
+
+Score: 96.9% (emulator v1.0.1024). List applications.
+
+```bash
+awsemu managed-flink ls                        # applications
+awsemu managed-flink ls --json
+```
+
+Seeds: `managed_flink_applications` creates applications by name:
+
+```yaml
+version: 1
+managed_flink_applications:
+  - name: stream-processor
+    runtime_environment: FLINK-1_18
+```
+
+**Not yet**: application configuration, run management, snapshots.
+
+---
+
+## DocumentDB Elastic
+
+Score: 95.7% (emulator v1.0.1024). List elastic clusters.
+
+```bash
+awsemu documentdb-elastic ls                   # clusters
+awsemu documentdb-elastic ls --json
+```
+
+Seeds: `documentdb_elastic_clusters` creates clusters by name:
+
+```yaml
+version: 1
+documentdb_elastic_clusters:
+  - name: elastic-cluster
+    auth_type: PLAIN_TEXT
+    shard_count: 2
+```
+
+**Not yet**: cluster scaling, backup/restore operations.
+
+---
+
+## SageMaker notebooks
+
+Score: 85.1% (emulator v1.0.1024). List notebook instances.
+
+```bash
+awsemu sagemaker ls                            # notebook instances
+awsemu sagemaker ls --json
+```
+
+Seeds: `sagemaker_notebooks` creates notebook instances by name:
+
+```yaml
+version: 1
+sagemaker_notebooks:
+  - name: my-notebook
+    instance_type: ml.t3.medium
+    role_arn: arn:aws:iam::000000000000:role/SageMakerRole
+```
+
+**Not yet**: models, endpoints, training jobs, processing jobs.
+
+---
+
+## EFS (Elastic File System)
+
+Score: 94.9% (emulator v1.0.1024). List file systems.
+
+```bash
+awsemu efs ls                                  # file systems
+awsemu efs ls --json
+```
+
+Seeds: `efs_file_systems` creates file systems by ID or creation token:
+
+```yaml
+version: 1
+efs_file_systems:
+  - file_system_id: fs-12345678
+    performance_mode: generalPurpose
+    encrypted: true
+```
+
+**Not yet**: mount targets, access points, replication, backup policies.
+
+---
+
+## GuardDuty
+
+Score: 96.4% (emulator v1.0.1024). List detectors.
+
+```bash
+awsemu guardduty ls                            # detectors
+awsemu guardduty ls --json
+```
+
+Seeds: `guardduty_detectors` creates detectors by ID:
+
+```yaml
+version: 1
+guardduty_detectors:
+  - detector_id: abc123
+    enable: true
+    finding_publishing_frequency: FIFTEEN_MINUTES
+```
+
+**Not yet**: findings, IP sets, threat intel sets, member accounts.
+
+---
+
+## Security Hub
+
+Score: 82.8% (emulator v1.0.1024). Enable the hub and view its status.
+
+```bash
+awsemu securityhub ls                          # hub status
+awsemu securityhub ls --json
+```
+
+Seeds: `securityhub_hub` enables the hub:
+
+```yaml
+version: 1
+securityhub_hub:
+  - enable: true
+    control_finding_generator: SECURITY_CONTROL
+    auto_enable_controls: true
+```
+
+**Not yet**: standards, findings, insights, member accounts, custom actions.
+
+---
+
+## CloudWatch Synthetics
+
+Score: 87.1% (emulator v1.0.1024). List canaries.
+
+```bash
+awsemu synthetics ls                           # canaries
+awsemu synthetics ls --json
+```
+
+Seeds: `synthetics_canaries` creates canaries by name:
+
+```yaml
+version: 1
+synthetics_canaries:
+  - name: heartbeat-check
+    code: {s3_bucket: my-bucket, s3_key: canary.zip}
+    execution_role_arn: arn:aws:iam::000000000000:role/CanaryRole
+```
+
+**Not yet**: canary runs, artifacts, runtime versions management.
+
+---
+
+## CloudWatch RUM (Real User Monitoring)
+
+Score: 90.8% (emulator v1.0.1024). List app monitors.
+
+```bash
+awsemu rum ls                                  # app monitors
+awsemu rum ls --json
+```
+
+Seeds: `rum_app_monitors` creates app monitors by name:
+
+```yaml
+version: 1
+rum_app_monitors:
+  - name: web-app-monitor
+    domain: example.com
+    app_monitor_configuration: {allow_cookies: true, enable_xray: false}
+```
+
+**Not yet**: app monitor metrics, events, custom events.
+
+---
+
+## Budgets
+
+Score: 94.4% (emulator v1.0.1024). List budgets.
+
+```bash
+awsemu budgets ls                              # budgets
+awsemu budgets ls --json
+```
+
+Seeds: `budgets_budgets` creates budgets by name:
+
+```yaml
+version: 1
+budgets_budgets:
+  - name: monthly-cost-budget
+    budget_limit: {amount: "1000", unit: USD}
+    time_unit: MONTHLY
+    budget_type: COST
+    cost_filters: {Service: [Amazon EC2, Amazon S3]}
+```
+
+**Not yet**: budget actions, notifications, subscribers.
+
+---
+
+## Network Firewall
+
+Score: 88.1% (emulator v1.0.1024). List firewalls.
+
+```bash
+awsemu network-firewall ls                     # firewalls
+awsemu network-firewall ls --json
+```
+
+Seeds: `network_firewall_firewalls` creates firewalls by name:
+
+```yaml
+version: 1
+network_firewall_firewalls:
+  - name: my-firewall
+    firewall_policy_arn: arn:aws:network-firewall:us-east-1:000000000000:firewall-policy/my-policy
+    vpc_id: vpc-12345
+```
+
+**Not yet**: firewall policies, rule groups, logging configuration, TLS inspection.
+
+---
+
+## Application Auto Scaling
+
+Score: 98.6% (emulator v1.0.1024). List scalable targets.
+
+```bash
+awsemu application-auto-scaling ls             # scalable targets
+awsemu application-auto-scaling ls --json
+```
+
+Seeds: `application_auto_scaling_scalable_targets` creates scalable targets by resource ID:
+
+```yaml
+version: 1
+application_auto_scaling_scalable_targets:
+  - service_namespace: dynamodb
+    resource_id: table/my-table
+    scalable_dimension: dynamodb:table:ReadCapacityUnits
+    min_capacity: 5
+    max_capacity: 100
+```
+
+**Not yet**: scaling policies, scheduled actions, predictive scaling.
+
+---
+
+## Transfer Family (SFTP/FTPS)
+
+Score: 81.4% (emulator v1.0.1024). List servers.
+
+```bash
+awsemu transfer-family ls                      # servers
+awsemu transfer-family ls --json
+```
+
+Seeds: `transfer_family_servers` creates servers by ID:
+
+```yaml
+version: 1
+transfer_family_servers:
+  - server_id: my-server
+    domain: S3
+    endpoint_type: PUBLIC
+    protocols: [SFTP]
+```
+
+**Not yet**: users, connectors, workflows, custom hostnames, certificates.
+
+---
+
+## DAX
+
+Score: 92.6% (emulator v1.0.1024). List clusters.
+
+```bash
+awsemu dax ls                                  # clusters
+awsemu dax ls --json
+```
+
+Seeds: `dax_clusters` creates clusters by name:
+
+```yaml
+version: 1
+dax_clusters:
+  - name: dax-cluster
+    node_type: dax.r5.large
+    replication_factor: 3
+```
+
+**Not yet**: parameter groups, subnet groups, events, tags.
+
+---
+
+## IAM Access Analyzer
+
+Score: 85.7% (emulator v1.0.1024). List analyzers.
+
+```bash
+awsemu iam-access-analyzer ls                  # analyzers
+awsemu iam-access-analyzer ls --json
+```
+
+Seeds: `iam_access_analyzers` creates analyzers by name:
+
+```yaml
+version: 1
+iam_access_analyzers:
+  - name: my-analyzer
+    type: ACCOUNT
+```
+
+**Not yet**: findings, archive rules, access preview.
+
+---
+
+## Price List API
+
+Score: 92.7% (emulator v1.0.1024). List service codes and products (no listable control-plane resources).
+
+```bash
+awsemu price-list-api ls                       # service codes
+awsemu price-list-api ls --json
+```
+
+**Not yet**: describe services, get products with filters.
+
+---
+
+## Resource Explorer
+
+Score: 92.6% (emulator v1.0.1024). List indexes.
+
+```bash
+awsemu resource-explorer ls                    # indexes
+awsemu resource-explorer ls --json
+```
+
+Seeds: `resource_explorer_indexes` creates indexes by name:
+
+```yaml
+version: 1
+resource_explorer_indexes:
+  - name: my-index
+    type: LOCAL
+```
+
+**Not yet**: views, search queries, index types.
+
+---
+
+## Organizations
+
+Score: SSO OIDC 90.9% (emulator v1.0.1024). List accounts.
+
+```bash
+awsemu organizations ls                        # accounts
+awsemu organizations ls --json
+```
+
+Seeds: `organizations_accounts` creates accounts by name:
+
+```yaml
+version: 1
+organizations_accounts:
+  - name: prod-account
+    email: prod@example.com
+    role_name: OrganizationAccountAccessRole
+```
+
+**Not yet**: OUs, policies, invitations, handshakes, trusted access.
+
+---
+
+## ECR Public
+
+Score: 95.1% (emulator v1.0.1024). List public repositories.
+
+```bash
+awsemu ecr-public ls                           # repositories
+awsemu ecr-public ls --json
+```
+
+Seeds: `ecr_public_repositories` creates repositories by name:
+
+```yaml
+version: 1
+ecr_public_repositories:
+  - name: my-public-repo
+    image_tag_mutability: MUTABLE
+```
+
+**Not yet**: catalog data, pull-through cache, replication.
+
+---
+
+## Signer
+
+Score: 91.8% (emulator v1.0.1024). List signing profiles.
+
+```bash
+awsemu signer ls                               # signing profiles
+awsemu signer ls --json
+```
+
+Seeds: `signer_signing_profiles` creates profiles by name:
+
+```yaml
+version: 1
+signer_signing_profiles:
+  - name: my-profile
+    platform: AWSLambda-SHA384-ECDSA
+```
+
+**Not yet**: signing jobs, certificates, permissions.
+
+---
+
+## IAM Roles Anywhere
+
+Score: 97.2% (emulator v1.0.1024). List trust profiles.
+
+```bash
+awsemu iam-roles-anywhere ls                   # trust profiles
+awsemu iam-roles-anywhere ls --json
+```
+
+Seeds: `iam_roles_anywhere_profiles` creates profiles by name:
+
+```yaml
+version: 1
+iam_roles_anywhere_profiles:
+  - name: my-profile
+    role_arn: arn:aws:iam::000000000000:role/MyRole
+    trust_arn: arn:aws:rolesanywhere:us-east-1:000000000000:trust-anchor/abc123
+```
+
+**Not yet**: CRLs, trust anchors, sessions.
+
+---
+
+## Image Builder
+
+Score: 88.9% (emulator v1.0.1024). List image pipelines.
+
+```bash
+awsemu image-builder ls                        # image pipelines
+awsemu image-builder ls --json
+```
+
+Seeds: `imagebuilder_pipelines` creates pipelines by name:
+
+```yaml
+version: 1
+imagebuilder_pipelines:
+  - name: my-pipeline
+    image_recipe_arn: arn:aws:imagebuilder:us-east-1:000000000000:image-recipe/my-recipe
+    infrastructure_configuration_arn: arn:aws:imagebuilder:us-east-1:000000000000:infrastructure-configuration/my-infra
+```
+
+**Not yet**: image recipes, components, distribution settings, lifecycle policies.
+
+---
+
+## Lightsail
+
+Score: 89.2% (emulator v1.0.1024). List instances.
+
+```bash
+awsemu lightsail ls                            # instances
+awsemu lightsail ls --json
+```
+
+Seeds: `lightsail_instances` creates instances by name:
+
+```yaml
+version: 1
+lightsail_instances:
+  - name: my-instance
+    blueprint_id: amazon_linux_2
+    bundle_id: nano_2_0
+    availability_zone: us-east-1a
+```
+
+**Not yet**: static IPs, disks, snapshots, load balancers, databases, containers.
+
+---
+
+## Amplify
+
+Score: 83.3% (emulator v1.0.1024). List apps.
+
+```bash
+awsemu amplify ls                              # apps
+awsemu amplify ls --json
+```
+
+Seeds: `amplify_apps` creates apps by name:
+
+```yaml
+version: 1
+amplify_apps:
+  - name: my-app
+    repository: https://github.com/user/repo
+    access_token: ghp_xxx
+    build_spec: 'version: 1\nfrontend:\n  phases:\n    build:\n      commands:\n      - npm run build'
+```
+
+**Not yet**: branches, deployments, domain associations, webhooks, environment variables.
+
+---
+
+## Serverless Application Repository
+
+Score: 71.4% (emulator v1.0.1024). List applications.
+
+```bash
+awsemu serverless-application-repository ls    # applications
+awsemu serverless-application-repository ls --json
+```
+
+Seeds: `serverless_application_repository_applications` creates apps by name:
+
+```yaml
+version: 1
+serverless_application_repository_applications:
+  - name: my-serverless-app
+```
+
+**Not yet**: application versions, deployments, policy management.
+
+---
+
+## SWF (Simple Workflow)
+
+Score: 94.7% (emulator v1.0.1024). List domains.
+
+```bash
+awsemu swf ls                                  # domains
+awsemu swf ls --json
+```
+
+Seeds: `swf_domains` creates domains by name:
+
+```yaml
+version: 1
+swf_domains:
+  - name: my-domain
+```
+
+**Not yet**: workflows, activities, tasks, execution history.
+
+---
+
+## Location Service
+
+Score: places 96.3%, routes 86.5%, maps 64.3% (emulator v1.0.1024). List place indexes.
+
+```bash
+awsemu location-service ls                     # place indexes
+awsemu location-service ls --json
+```
+
+Seeds: `location_service_place_indexes` creates place indexes by name:
+
+```yaml
+version: 1
+location_service_place_indexes:
+  - name: my-place-index
+```
+
+**Not yet**: place search, geofences, route calculation, maps.
+
+---
+
+## Transcribe
+
+Score: 91.2% (emulator v1.0.1024). List transcription jobs.
+
+```bash
+awsemu transcribe ls                           # transcription jobs
+awsemu transcribe ls --json
+```
+
+Seeds: `transcribe_transcription_jobs` creates jobs by name:
+
+```yaml
+version: 1
+transcribe_transcription_jobs:
+  - name: my-job
+    media: {MediaFileUri: s3://bucket/audio.mp3}
+    language_code: en-US
+```
+
+**Not yet**: streaming transcription, custom vocabularies, language models, call analytics.
+
+---
+
+## SageMaker Runtime
+
+Score: 90.4% (emulator v1.0.1024). List inference endpoints.
+
+```bash
+awsemu sagemaker-runtime ls                    # endpoints
+awsemu sagemaker-runtime ls --json
+```
+
+Seeds: `sagemaker_runtime_endpoints` creates endpoints by name:
+
+```yaml
+version: 1
+sagemaker_runtime_endpoints:
+  - name: my-endpoint
+    endpoint_config_name: my-config
+```
+
+**Not yet**: models, endpoint configs, batch transform, notebooks.
+
+---
+
+## Personalize Runtime
+
+Score: 100% (emulator v1.0.1024). List campaigns.
+
+```bash
+awsemu personalize-runtime ls                  # campaigns
+awsemu personalize-runtime ls --json
+```
+
+Seeds: `personalize_runtime_campaigns` creates campaigns by name:
+
+```yaml
+version: 1
+personalize_runtime_campaigns:
+  - name: my-campaign
+    solution_version_arn: arn:aws:personalize:us-east-1:000000000000:solution/my-solution/version/1
+    min_provisioned_tps: 1
+```
+
+**Not yet**: dataset groups, schemas, filters, recommenders.
+
+---
+
+## Bedrock Data Automation
+
+Score: 100% (emulator v1.0.1024). List projects.
+
+```bash
+awsemu bedrock-data-automation ls              # projects
+awsemu bedrock-data-automation ls --json
+```
+
+Seeds: `bedrock_data_automation_projects` creates projects by name:
+
+```yaml
+version: 1
+bedrock_data_automation_projects:
+  - name: my-project
+```
+
+**Not yet**: blueprints, configurations, output formats.
+
+---
+
+## Bedrock AgentCore
+
+Score: control 83.6%, runtime 75.0% (emulator v1.0.1024). List agent runtimes.
+
+```bash
+awsemu bedrock-agentcore ls                    # agent runtimes
+awsemu bedrock-agentcore ls --json
+```
+
+Seeds: `bedrock_agentcore_agent_runtimes` creates agent runtimes by name:
+
+```yaml
+version: 1
+bedrock_agentcore_agent_runtimes:
+  - name: my-agent-runtime
+```
+
+**Not yet**: agent creation, invoke, memory, tools, observability.
+
+---
+
+## IoT SiteWise
+
+Score: 99.1% (emulator v1.0.1024). List assets.
+
+```bash
+awsemu iot-sitewise ls                         # assets
+awsemu iot-sitewise ls --json
+```
+
+Seeds: `iot_sitewise_assets` creates assets by name:
+
+```yaml
+version: 1
+iot_sitewise_assets:
+  - name: wind-turbine-1
+    asset_model_id: model-123
+```
+
+**Not yet**: asset models, portals, projects, time series, gateways.
+
+---
+
+## Greengrass v2
+
+Score: 97.5% (emulator v1.0.1024). List core devices.
+
+```bash
+awsemu greengrass-v2 ls                        # core devices
+awsemu greengrass-v2 ls --json
+```
+
+Seeds: `greengrass_v2_core_devices` creates core devices by name:
+
+```yaml
+version: 1
+greengrass_v2_core_devices:
+  - name: core-device-1
+    thing_group_name: my-group
+```
+
+**Not yet**: components, deployments, logging, local secret manager.
+
+---
+
+## IoT TwinMaker
+
+Score: 100% (emulator v1.0.1024). List workspaces.
+
+```bash
+awsemu iot-twinmaker ls                        # workspaces
+awsemu iot-twinmaker ls --json
+```
+
+Seeds: `iot_twinmaker_workspaces` creates workspaces by name:
+
+```yaml
+version: 1
+iot_twinmaker_workspaces:
+  - name: my-workspace
+```
+
+**Not yet**: entities, components, scenes, sync jobs.
+
+---
+
+## EventBridge V2
+
+Score: 87.5% (emulator v1.0.1024). List event buses.
+
+```bash
+awsemu eventbridge-v2 ls                       # event buses
+awsemu eventbridge-v2 ls --json
+```
+
+Seeds: `eventbridge_v2_event_buses` creates event buses by name:
+
+```yaml
+version: 1
+eventbridge_v2_event_buses:
+  - name: my-bus
+```
+
+**Not yet**: rules, replay, archive, partner event sources.
+
+---
+
+## End User Messaging (SMS and Voice)
+
+Score: 85.5% (emulator v1.0.1024). List origination numbers.
+
+```bash
+awsemu end-user-messaging ls                   # origination numbers
+awsemu end-user-messaging ls --json
+```
+
+Seeds: `end_user_messaging_origination_numbers` creates numbers by ID:
+
+```yaml
+version: 1
+end_user_messaging_origination_numbers:
+  - origination_number: +15551234567
+    iso_country_code: US
+    number_type: LONG_CODE
+```
+
+**Not yet**: phone number pools, registration, messaging, voice, MMS.
+
+---
 
 ## Any resource by its ARN
 
