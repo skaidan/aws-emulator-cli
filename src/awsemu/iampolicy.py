@@ -26,6 +26,9 @@ PREFIX_OVERRIDES = {
     "email": "ses",
     "streams.dynamodb": "dynamodb",
     "execute-api": "execute-api",
+    "emr": "elasticmapreduce",
+    "kinesisanalyticsv2": "kinesisanalytics",
+    "sso-admin": "sso",
 }
 NO_PERMISSION = {("sts", "GetCallerIdentity")}  # always allowed
 
@@ -202,6 +205,19 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "appconfig": f"arn:aws:appconfig:{r}:{a}:application/{resource}",
         "ses": f"arn:aws:ses:{r}:{a}:identity/{resource}",
         "sesv2": f"arn:aws:ses:{r}:{a}:identity/{resource}",
+        "sso-admin": f"arn:aws:sso:{r}:{a}:instance/{resource}",
+        "emr": f"arn:aws:elasticmapreduce:{r}:{a}:cluster/{resource}",
+        "kinesisanalyticsv2": f"arn:aws:kinesisanalytics:{r}:{a}:application/{resource}",
+        "docdb-elastic": f"arn:aws:docdb-elastic:{r}:{a}:cluster/{resource}",
+        "efs": f"arn:aws:elasticfilesystem:{r}:{a}:file-system/{resource}",
+        "guardduty": f"arn:aws:guardduty:{r}:{a}:detector/{resource}",
+        "securityhub": f"arn:aws:securityhub:{r}:{a}:hub/{resource}",
+        "synthetics": f"arn:aws:synthetics:{r}:{a}:canary/{resource}",
+        "rum": f"arn:aws:rum:{r}:{a}:appmonitor/{resource}",
+        "budgets": f"arn:aws:budgets:{r}:{a}:budget/{resource}",
+        "application-autoscaling": f"arn:aws:application-autoscaling:{r}:{a}:scalable-target/{resource}",
+        "transfer": f"arn:aws:transfer:{r}:{a}:server/{resource}",
+        "network-firewall": f"arn:aws:network-firewall:{r}:{a}:firewall/{resource}",
     }
     if service == "events" and name == "PutEvents":
         return f"arn:aws:events:{r}:{a}:event-bus/{resource}"
