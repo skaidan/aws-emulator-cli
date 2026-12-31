@@ -1,4 +1,4 @@
-"""AWS Rekognition (v0.16, placeholder).
+"""AWS Rekognition (v0.17).
 
 Score 77.4%. No real CV model runs locally; the emulator answers with shaped
 responses. Use it to test request shapes, error handling and retries.
@@ -9,7 +9,8 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
-from ..errors import RuntimeErrorWithHint
+from ..arns import Arn
+from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
 
 if TYPE_CHECKING:
@@ -41,8 +42,6 @@ SERVICE = Service(
     label="Rekognition collections",
     names=names,
     details=details,
-    watch=names_snapshot("collection", names),
-    completions={"collection": lambda c, i: names(c)[:COMPLETE_MAX]},
     missing={
         "describe": "not yet",
         "seed_section": "not yet",

@@ -32,7 +32,7 @@ def details(port: int, name: str) -> Any:
     for q in _job_queues(c):
         if q.get("jobQueueName") == name:
             return q
-    raise RuntimeErrorWithHint(f"no Batch job queue '{name}'", "List them with 'awsemu batch ls'.")
+    raise RuntimeErrorWithHint(f"no Batch job queue '{name}'")
 
 
 def describe(a: Arn, port: int, full: str) -> Any:
@@ -42,19 +42,64 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no Batch resource in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """Batch job queues by name: created once, never changed or deleted."""
+    c = clients.client("batch", port)
+    for entry in seed.section("batch_job_queues"):
+        name = entry["name"]
+        try:
+            existing = next((q for q in _job_queues(c) if q.get("jobQueueName") == name), None)
+            if existing:
+                report.add("batch job queue", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"jobQueueName": name}
+            if entry.get("priority") is not None:
+                args["priority"] = entry["priority"]
+            if entry.get("compute_environment_order"):
+                args["computeEnvironmentOrder"] = entry["compute_environment_order"]
+            if entry.get("state"):
+                args["state"] = entry["state"]
+            c.create_job_queue(**args)
+            report.add("batch job queue", name, "created")
+        except Exception as exc:
+            report.add("batch job queue", name, "failed", clients.describe_error(exc))
+
+
+def _entries(c: Any, notes: list[str]) -> list[dict[str, Any]]:
+    """``batch_job_queues`` from the emulator."""
+    out: list[dict[str, Any]] = []
+    for q in _job_queues(c):
+        entry: dict[str, Any] = {"name": q.get("jobQueueName", "")}
+        if q.get("jobQueueArn"):
+            entry["arn"] = q["jobQueueArn"]
+        if q.get("priority") is not None:
+            entry["priority"] = q["priority"]
+        if q.get("status"):
+            entry["status"] = q["status"]
+        out.append(entry)
+    return out
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    return _entries(clients.client("batch", port), opts.notes)
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Batch job queues are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="batch",
     label="Batch job queues",
     names=names,
     details=details,
     describe=describe,
-    watch=names_snapshot("jobQueue", names),
-    completions={"jobQueue": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    watch=names_snapshot("job-queue", names),
+    completions={"job-queue": lambda c, i: names(c)[:COMPLETE_MAX]},
+    seed_section="batch_job_queues",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

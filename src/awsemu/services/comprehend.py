@@ -1,7 +1,8 @@
-"""AWS Comprehend (v0.16, placeholder).
+"""AWS Comprehend (v0.17).
 
 Score 81.0%. No real NLP model runs locally; the emulator answers with shaped
-responses. Use it to test request shapes, error handling and retries.
+responses. Use it to test request shapes, error handling and retries, not real
+conversation understanding.
 """
 
 from __future__ import annotations
@@ -9,7 +10,8 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
-from ..errors import RuntimeErrorWithHint
+from ..arns import Arn
+from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
 
 if TYPE_CHECKING:
@@ -42,8 +44,6 @@ SERVICE = Service(
     label="Comprehend entity recognizers",
     names=names,
     details=details,
-    watch=names_snapshot("recognizer", names),
-    completions={"recognizer": lambda c, i: names(c)[:COMPLETE_MAX]},
     missing={
         "describe": "not yet",
         "seed_section": "not yet",

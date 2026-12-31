@@ -1,4 +1,4 @@
-"""AWS Translate (v0.16, placeholder).
+"""AWS Translate (v0.17).
 
 Score 60.0%. No real translation model runs locally; the emulator answers with
 shaped responses. Use it to test request shapes, error handling and retries.
@@ -9,7 +9,8 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
-from ..errors import RuntimeErrorWithHint
+from ..arns import Arn
+from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
 
 if TYPE_CHECKING:
@@ -42,8 +43,6 @@ SERVICE = Service(
     label="Translate custom terminologies",
     names=names,
     details=details,
-    watch=names_snapshot("terminology", names),
-    completions={"terminology": lambda c, i: names(c)[:COMPLETE_MAX]},
     missing={
         "describe": "not yet",
         "seed_section": "not yet",
