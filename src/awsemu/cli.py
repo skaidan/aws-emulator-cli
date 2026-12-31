@@ -164,6 +164,9 @@ LAZY_COMMANDS: dict[str, str] = {
     "event": "event:event",
     "reset": "reset:reset",
     "trace": "trace:trace_cmd",
+    # infra as code
+    "tf": "terraform:tf",
+    "cdk": "cdk:cdk",
     # will it work, and the proxy
     "fidelity": "fidelity:fidelity",
     "check": "check:check",
