@@ -45,11 +45,6 @@ APPLY_ORDER = (
     "sampling_rules",
     "table_buckets",
     "vector_buckets",
-    "appsync_apis",
-    "opensearch_domains",
-    "msk_clusters",
-    "iot_things",
-    "trails",
     "codecommit_repositories",
     "eks_clusters",
     "redshift_clusters",
@@ -109,6 +104,11 @@ APPLY_ORDER = (
     "acm_pca_certificate_authorities",
     "sso_admin_instances",
     "directory_service_directories",
+    "backup_vaults",
+    "batch_job_queues",
+    "dax_clusters",
+    "detective_graphs",
+    "dlm_policies",
 )
 
 
