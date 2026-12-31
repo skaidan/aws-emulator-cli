@@ -445,9 +445,12 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 - ✅ **EventBridge rules hot reload**: seed file watcher triggers `awsemu seed apply --section rules` on change (OpenAPI and state machines already done)
 
+### Done
+
+- ✅ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline with filtering, follow mode, and JSON output.
+
 ### Remaining (complex, for v0.19+)
 
-- ⬜ **Follow a request across services**: `awsemu trace` joins the proxy's calls, CloudWatch Logs and Step Functions history into one timeline.
 - ⬜ **DynamoDB item editor in the UI**: requires Textual UI changes.
 - ⬜ **A web UI**: `awsemu ui --web` serves the same views as the terminal UI on localhost.
 - ⬜ **Infrastructure as code**: `awsemu tf` and `awsemu cdk` wrappers, and `seed from-terraform`, `seed from-cdk`, `seed from-sam`.
