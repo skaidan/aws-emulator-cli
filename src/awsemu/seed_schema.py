@@ -118,6 +118,11 @@ SECTIONS = (
     "comprehend_entity_recognizers",
     "rekognition_collections",
     "translate_terminologies",
+    "appsync_apis",
+    "iot_things",
+    "private_ca_certificate_authorities",
+    "ebs_snapshots",
+    "config_configuration_recorders",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -258,6 +263,11 @@ FIELDS = {
     "comprehend_entity_recognizers": {"name", "recognizer_arn", "language_code", "status"},
     "rekognition_collections": {"name", "tags"},
     "translate_terminologies": {"name", "description", "direction", "encryption_key", "tags"},
+    "appsync_apis": {"name", "authentication_type", "schemas", "resolvers", "datasources"},
+    "iot_things": {"name", "thing_type", "attributes"},
+    "private_ca_certificate_authorities": {"name", "type", "certificate_authority_configuration", "tags"},
+    "ebs_snapshots": {"snapshot_id", "volume_id", "description", "tags"},
+    "config_configuration_recorders": {"name", "role_arn", "recording_group", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

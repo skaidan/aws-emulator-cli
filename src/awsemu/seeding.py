@@ -127,6 +127,11 @@ APPLY_ORDER = (
     "comprehend_entity_recognizers",
     "rekognition_collections",
     "translate_terminologies",
+    "appsync_apis",
+    "iot_things",
+    "private_ca_certificate_authorities",
+    "ebs_snapshots",
+    "config_configuration_recorders",
 )
 
 
