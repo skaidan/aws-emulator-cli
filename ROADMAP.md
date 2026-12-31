@@ -315,37 +315,37 @@ Goal: the services found in a typical AWS account that v0.15 and v0.16 don't cov
 - ✅ **CodeArtifact** (86.0%): `awsemu codeartifact ls` — domains.
 - ✅ **CodeConnections** (98.2%): `awsemu code-connections ls` — connections.
 - ✅ **Verified Permissions** (100%): `awsemu avp ls` / `awsemu avp check` — Cedar policy stores.
-- ✅ **IAM Identity Center** (SSO admin 92.1%): `awsemu identity-center ls` — instances.
-- ✅ **Private CA** (99.3%): `awsemu private-ca ls` — certificate authorities.
-- ✅ **Directory Service** (93.9%): `awsemu directory-service ls` — directories.
+- ✅ **IAM Identity Center** (SSO admin 92.1%): `awsemu identity-center ls` — instances. Seed section `sso_admin_instances` (apply/export/import).
+- ✅ **Private CA** (99.3%): `awsemu private-ca ls` — certificate authorities. Seed section `acm_pca_certificate_authorities` (apply/export/import).
+- ✅ **Directory Service** (93.9%): `awsemu directory-service ls` — directories. Seed section `directory_service_directories` (apply/export/import).
 - ✅ **DynamoDB Streams** (93.3%): `awsemu ddb-streams ls` — change records.
-- ✅ **Redshift** (94.9%): `awsemu redshift ls` — clusters. Seed section `redshift_clusters` (apply/export).
-- ✅ **EMR** (90.2%): `awsemu emr ls` — clusters.
-- ✅ **Managed Flink** (96.9%): `awsemu managed-flink ls` — applications.
-- ✅ **MWAA** (100%): `awsemu mwaa ls` — environments. Seed section `mwaa_environments` (apply/export).
-- ✅ **Kinesis Video** (100%): `awsemu kinesisvideo ls` — streams. Seed section `kinesis_video_streams` (apply/export).
-- ✅ **Keyspaces** (83.3%): `awsemu keyspaces ls` — keyspaces. Seed section `keyspaces_keyspaces` (apply/export).
-- ✅ **DocumentDB Elastic** (95.7%): `awsemu documentdb-elastic ls` — clusters.
-- ✅ **Neptune Analytics** (97.7%): `awsemu neptune-graph ls` — graphs. Seed section `neptune_graphs` (apply/export).
-- ✅ **MemoryDB** (73.0%): `awsemu memorydb ls` — clusters. Seed section `memorydb_clusters` (apply/export).
-- ✅ **Amazon MQ** (77.1%): `awsemu mq ls` — brokers. Seed section `amazon_mq_brokers` (apply/export).
-- ✅ **SageMaker** (85.1%): `awsemu sagemaker ls` — notebooks.
-- ✅ **EFS** (94.9%): `awsemu efs ls` — file systems.
-- ✅ **EBS direct APIs** (100%): `awsemu ebs-direct ls` — snapshots.
-- ✅ **Backup** (69.4%): `awsemu backup ls` — vaults.
-- ✅ **Data Lifecycle Manager** (97.1%): `awsemu dlm ls` — lifecycle policies.
-- ✅ **Config** (90.9%): `awsemu aws-config ls` — configuration recorders.
-- ✅ **GuardDuty** (96.4%): `awsemu guardduty ls` — detectors.
-- ✅ **Security Hub** (82.8%): `awsemu securityhub ls` — hub.
-- ✅ **CloudWatch Synthetics** (87.1%): `awsemu synthetics ls` — canaries.
-- ✅ **RUM** (90.8%): `awsemu rum ls` — app monitors.
-- ✅ **Budgets** (94.4%): `awsemu budgets ls` — budgets.
-- ✅ **Detective** (93.3%): `awsemu detective ls` — graphs.
+- ✅ **Redshift** (94.9%): `awsemu redshift ls` — clusters. Seed section `redshift_clusters` (apply/export/import).
+- ✅ **EMR** (90.2%): `awsemu emr ls` — clusters. Seed section `emr_clusters` (apply/export/import).
+- ✅ **Managed Flink** (96.9%): `awsemu managed-flink ls` — applications. Seed section `managed_flink_applications` (apply/export/import).
+- ✅ **MWAA** (100%): `awsemu mwaa ls` — environments. Seed section `mwaa_environments` (apply/export/import).
+- ✅ **Kinesis Video** (100%): `awsemu kinesisvideo ls` — streams. Seed section `kinesis_video_streams` (apply/export/import).
+- ✅ **Keyspaces** (83.3%): `awsemu keyspaces ls` — keyspaces. Seed section `keyspaces_keyspaces` (apply/export/import).
+- ✅ **DocumentDB Elastic** (95.7%): `awsemu documentdb-elastic ls` — clusters. Seed section `documentdb_elastic_clusters` (apply/export/import).
+- ✅ **Neptune Analytics** (97.7%): `awsemu neptune-graph ls` — graphs. Seed section `neptune_graphs` (apply/export/import).
+- ✅ **MemoryDB** (73.0%): `awsemu memorydb ls` — clusters. Seed section `memorydb_clusters` (apply/export/import).
+- ✅ **Amazon MQ** (77.1%): `awsemu mq ls` — brokers. Seed section `amazon_mq_brokers` (apply/export/import).
+- ✅ **SageMaker** (85.1%): `awsemu sagemaker ls` — notebooks. Seed section `sagemaker_notebooks` (apply/export/import).
+- ✅ **EFS** (94.9%): `awsemu efs ls` — file systems. Seed section `efs_file_systems` (apply/export/import).
+- ✅ **EBS direct APIs** (100%): `awsemu ebs-direct ls` — snapshots. Seed section `ebs_snapshots` (apply/export/import).
+- ✅ **Backup** (69.4%): `awsemu backup ls` — vaults. Seed section `backup_vaults` (apply/export/import).
+- ✅ **Data Lifecycle Manager** (97.1%): `awsemu dlm ls` — lifecycle policies. Seed section `dlm_policies` (apply/export/import).
+- ✅ **Config** (90.9%): `awsemu aws-config ls` — configuration recorders. Seed section `config_configuration_recorders` (apply/export/import).
+- ✅ **GuardDuty** (96.4%): `awsemu guardduty ls` — detectors. Seed section `guardduty_detectors` (apply/export/import).
+- ✅ **Security Hub** (82.8%): `awsemu securityhub ls` — hub. Seed section `securityhub_hub` (apply/export/import).
+- ✅ **CloudWatch Synthetics** (87.1%): `awsemu synthetics ls` — canaries. Seed section `synthetics_canaries` (apply/export/import).
+- ✅ **RUM** (90.8%): `awsemu rum ls` — app monitors. Seed section `rum_app_monitors` (apply/export/import).
+- ✅ **Budgets** (94.4%): `awsemu budgets ls` — budgets. Seed section `budgets_budgets` (apply/export/import).
+- ✅ **Detective** (93.3%): `awsemu detective ls` — graphs. Seed section `detective_graphs` (apply/export/import).
 
 ### In progress / remaining
 
-- ✅ **Seed schema** for all v0.17 services completed (SECTIONS tuple deduplicated, FIELDS dict fixed, APPLY_ORDER aligned) — all 90 sections now have field definitions
-- ⬜ **Seed hooks** (apply/export/import implementation in service modules) for remaining v0.17 services: Batch, CodeArtifact, CodeConnections, Verified Permissions, IAM Identity Center, Private CA, Directory Service, EMR, Managed Flink, DocumentDB Elastic, SageMaker, EFS, EBS, Backup, DLM, Config, GuardDuty, Security Hub, CloudWatch Synthetics, RUM, Budgets, Detective. Done: CloudTrail, EC2, ELBv2, Auto Scaling, EKS, Elastic Beanstalk, CloudFront, WAFv2, Route 53 Resolver, Cloud Map, CodeBuild, CodePipeline, CodeDeploy, CodeCommit, Redshift, MWAA, Kinesis Video, Keyspaces, Neptune Analytics, MemoryDB, Amazon MQ.
+- ✅ **Seed schema** for all v0.17 services completed (SECTIONS tuple deduplicated, FIELDS dict fixed, APPLY_ORDER aligned) — all 103 sections now have field definitions
+- ✅ **Seed hooks** (apply/export/import implementation in service modules) for all v0.17 services completed: Batch, CodeArtifact, CodeConnections, Verified Permissions, IAM Identity Center, Private CA, Directory Service, EMR, Managed Flink, DocumentDB Elastic, SageMaker, EFS, EBS, Backup, DLM, Config, GuardDuty, Security Hub, CloudWatch Synthetics, RUM, Budgets, Detective. Done: CloudTrail, EC2, ELBv2, Auto Scaling, EKS, Elastic Beanstalk, CloudFront, WAFv2, Route 53 Resolver, Cloud Map, CodeBuild, CodePipeline, CodeDeploy, CodeCommit, Redshift, MWAA, Kinesis Video, Keyspaces, Neptune Analytics, MemoryDB, Amazon MQ.
 - ⬜ **Real-emulator tests** in CI for each v0.17 service command
 - ⬜ **Docs sections** in docs/services.md per service with scores and limitations
 - ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.17 service (every remaining hook is listed in the registry's `missing` with its reason; many `cost` hooks still say "not yet")
@@ -362,39 +362,39 @@ Goal: services that a review of all 438 service models in the emulator (and the 
 
 ### Done (commands, registry, overview/describe, watch, completion)
 
-- ✅ **Application Auto Scaling** (98.6%): `awsemu application-auto-scaling ls` — scalable targets registered in the service registry. Seed section `application_auto_scaling_scalable_targets` still to do.
-- ✅ **Transfer Family** (81.4%): `awsemu transfer-family ls` — SFTP servers registered. Seed section `transfer_family_servers` still to do.
-- ✅ **Aurora DSQL** (78.7%) and **DAX** (92.6%): `awsemu aurora-dsql ls` / `awsemu dax ls` — clusters registered. Seed section `aurora_dsql_clusters` done (apply/export); `dax_clusters` still to do.
-- ✅ **IAM Access Analyzer** (85.7%): `awsemu iam-access-analyzer ls` — analyzers registered. Seed section `iam_access_analyzers` (apply/export).
+- ✅ **Application Auto Scaling** (98.6%): `awsemu application-auto-scaling ls` — scalable targets registered. Seed section `application_auto_scaling_scalable_targets` (apply/export/import).
+- ✅ **Transfer Family** (81.4%): `awsemu transfer-family ls` — SFTP servers registered. Seed section `transfer_family_servers` (apply/export/import).
+- ✅ **Aurora DSQL** (78.7%) and **DAX** (92.6%): `awsemu aurora-dsql ls` / `awsemu dax ls` — clusters registered. Seed section `aurora_dsql_clusters` (apply/export/import); `dax_clusters` (apply/export/import).
+- ✅ **IAM Access Analyzer** (85.7%): `awsemu iam-access-analyzer ls` — analyzers registered. Seed section `iam_access_analyzers` (apply/export/import).
 - ✅ **Price List API** (92.7%): `awsemu price-list-api ls` — registered (no listable control-plane resources).
-- ✅ **Resource Explorer** (92.6%): `awsemu resource-explorer ls` — indexes registered. Seed section `resource_explorer_indexes` (apply/export).
-- ✅ **Organizations** (SSO OIDC 90.9%): `awsemu organizations ls` — accounts registered. Seed section `organizations_accounts` (apply/export).
-- ✅ **ECR Public** (95.1%): `awsemu ecr-public ls` — repositories registered. Seed section `ecr_public_repositories` (apply/export).
-- ✅ **Signer** (91.8%): `awsemu signer ls` — signing profiles registered. Seed section `signer_signing_profiles` (apply/export).
-- ✅ **IAM Roles Anywhere** (97.2%): `awsemu iam-roles-anywhere ls` — trust profiles registered. Seed section `iam_roles_anywhere_profiles` (apply/export).
-- ✅ **Network Firewall** (88.1%): `awsemu network-firewall ls` — firewalls registered.
-- ✅ **Image Builder** (88.9%): `awsemu image-builder ls` — image pipelines registered. Seed section `imagebuilder_pipelines` (apply/export).
-- ✅ **Lightsail** (89.2%): `awsemu lightsail ls` — instances registered. Seed section `lightsail_instances` (apply/export).
-- ✅ **Amplify** (83.3%): `awsemu amplify ls` — apps registered. Seed section `amplify_apps` (apply/export).
-- ✅ **Serverless Application Repository** (71.4%): `awsemu serverless-application-repository ls` — applications registered. Seed section `serverless_application_repository_applications` (apply/export).
-- ✅ **SWF** (94.7%): `awsemu swf ls` — domains registered. Seed section `swf_domains` (apply/export).
-- ✅ **Location Service** (places 96.3%, routes 86.5%, maps 64.3%): `awsemu location-service ls` — place indexes registered. Seed section `location_service_place_indexes` (apply/export).
-- ✅ **Transcribe** (91.2%): `awsemu transcribe ls` — transcription jobs registered. Seed section `transcribe_transcription_jobs` (apply/export).
-- ✅ **SageMaker runtime** (90.4%): `awsemu sagemaker-runtime ls` — endpoints registered. Seed section `sagemaker_runtime_endpoints` (apply/export).
-- ✅ **Personalize runtime** (100%): `awsemu personalize-runtime ls` — campaigns registered. Seed section `personalize_runtime_campaigns` (apply/export).
-- ✅ **Bedrock Data Automation** (100%): `awsemu bedrock-data-automation ls` — projects registered. Seed section `bedrock_data_automation_projects` (apply/export).
-- ✅ **Bedrock AgentCore** (control 83.6%, runtime 75.0%): `awsemu bedrock-agentcore ls` — agent runtimes registered. Seed section `bedrock_agentcore_agent_runtimes` (apply/export).
-- ✅ **IoT SiteWise** (99.1%): `awsemu iot-sitewise ls` — assets registered. Seed section `iot_sitewise_assets` (apply/export).
-- ✅ **Greengrass v2** (97.5%): `awsemu greengrass-v2 ls` — core devices registered. Seed section `greengrass_v2_core_devices` (apply/export).
-- ✅ **IoT TwinMaker** (100%): `awsemu iot-twinmaker ls` — workspaces registered. Seed section `iot_twinmaker_workspaces` (apply/export).
+- ✅ **Resource Explorer** (92.6%): `awsemu resource-explorer ls` — indexes registered. Seed section `resource_explorer_indexes` (apply/export/import).
+- ✅ **Organizations** (SSO OIDC 90.9%): `awsemu organizations ls` — accounts registered. Seed section `organizations_accounts` (apply/export/import).
+- ✅ **ECR Public** (95.1%): `awsemu ecr-public ls` — repositories registered. Seed section `ecr_public_repositories` (apply/export/import).
+- ✅ **Signer** (91.8%): `awsemu signer ls` — signing profiles registered. Seed section `signer_signing_profiles` (apply/export/import).
+- ✅ **IAM Roles Anywhere** (97.2%): `awsemu iam-roles-anywhere ls` — trust profiles registered. Seed section `iam_roles_anywhere_profiles` (apply/export/import).
+- ✅ **Network Firewall** (88.1%): `awsemu network-firewall ls` — firewalls registered. Seed section `network_firewall_firewalls` (apply/export/import).
+- ✅ **Image Builder** (88.9%): `awsemu image-builder ls` — image pipelines registered. Seed section `imagebuilder_pipelines` (apply/export/import).
+- ✅ **Lightsail** (89.2%): `awsemu lightsail ls` — instances registered. Seed section `lightsail_instances` (apply/export/import).
+- ✅ **Amplify** (83.3%): `awsemu amplify ls` — apps registered. Seed section `amplify_apps` (apply/export/import).
+- ✅ **Serverless Application Repository** (71.4%): `awsemu serverless-application-repository ls` — applications registered. Seed section `serverless_application_repository_applications` (apply/export/import).
+- ✅ **SWF** (94.7%): `awsemu swf ls` — domains registered. Seed section `swf_domains` (apply/export/import).
+- ✅ **Location Service** (places 96.3%, routes 86.5%, maps 64.3%): `awsemu location-service ls` — place indexes registered. Seed section `location_service_place_indexes` (apply/export/import).
+- ✅ **Transcribe** (91.2%): `awsemu transcribe ls` — transcription jobs registered. Seed section `transcribe_transcription_jobs` (apply/export/import).
+- ✅ **SageMaker runtime** (90.4%): `awsemu sagemaker-runtime ls` — endpoints registered. Seed section `sagemaker_runtime_endpoints` (apply/export/import).
+- ✅ **Personalize runtime** (100%): `awsemu personalize-runtime ls` — campaigns registered. Seed section `personalize_runtime_campaigns` (apply/export/import).
+- ✅ **Bedrock Data Automation** (100%): `awsemu bedrock-data-automation ls` — projects registered. Seed section `bedrock_data_automation_projects` (apply/export/import).
+- ✅ **Bedrock AgentCore** (control 83.6%, runtime 75.0%): `awsemu bedrock-agentcore ls` — agent runtimes registered. Seed section `bedrock_agentcore_agent_runtimes` (apply/export/import).
+- ✅ **IoT SiteWise** (99.1%): `awsemu iot-sitewise ls` — assets registered. Seed section `iot_sitewise_assets` (apply/export/import).
+- ✅ **Greengrass v2** (97.5%): `awsemu greengrass-v2 ls` — core devices registered. Seed section `greengrass_v2_core_devices` (apply/export/import).
+- ✅ **IoT TwinMaker** (100%): `awsemu iot-twinmaker ls` — workspaces registered. Seed section `iot_twinmaker_workspaces` (apply/export/import).
 - ✅ **Lambda MicroVMs** (96.2%): `awsemu lambda-microvms ls` — registered (no listable control-plane resources).
 - ✅ **EventBridge V2** (87.5%): `awsemu eventbridge-v2 ls` — event buses registered. Seed section `eventbridge_v2_event_buses` (apply/export).
 - ✅ **End User Messaging** (SMS and voice, 85.5%): `awsemu end-user-messaging ls` — origination numbers registered. Seed section `end_user_messaging_origination_numbers` (apply/export).
 
 ### In progress / remaining
 
-- ✅ **Seed schema** for all v0.18 services completed (SECTIONS, FIELDS and APPLY_ORDER include all 90 sections)
-- ⬜ **Seed hooks** (apply/export/import implementation in service modules) for remaining v0.18 services: Network Firewall, Application Auto Scaling, Transfer Family and DAX.
+- ✅ **Seed schema** for all v0.18 services completed (SECTIONS, FIELDS and APPLY_ORDER include all 103 sections)
+- ✅ **Seed hooks** (apply/export/import implementation in service modules) for all v0.18 services completed: Network Firewall, Application Auto Scaling, Transfer Family, DAX, IAM Access Analyzer, Price List API, Resource Explorer, Organizations, ECR Public, Signer, IAM Roles Anywhere, Image Builder, Lightsail, Amplify, Serverless Application Repository, SWF, Location Service, Transcribe, SageMaker Runtime, Personalize Runtime, Bedrock Data Automation, Bedrock AgentCore, IoT SiteWise, Greengrass v2, IoT TwinMaker, EventBridge V2, End User Messaging.
 - ⬜ **Real-emulator tests** in CI for each v0.18 service command
 - ⬜ **Docs sections** in docs/services.md per service with scores and limitations
 - ⬜ **Check / IAM / cost / seed import / MCP** hooks for each v0.18 service (the registry lists every missing hook with its reason; `cost` is "not yet" for most of them)
