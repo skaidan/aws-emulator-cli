@@ -457,9 +457,14 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 - ✅ **Web UI**: `awsemu ui --web` serves the same TUI views on http://127.0.0.1:8080 (configurable host/port) via textual-web.
 
+### Done
+
+- ✅ **Infrastructure as code (wrappers)**: `awsemu tf` and `awsemu cdk` drop-in wrappers for Terraform and CDK.
+- ✅ **Infrastructure as code (seed generation)**: `seed from-terraform`, `seed from-cdk`, `seed from-sam` for generating seeds from IaC.
+
 ### Remaining (complex, for v0.19+)
 
-- ⬜ **Infrastructure as code**: `awsemu tf` and `awsemu cdk` wrappers, and `seed from-terraform`, `seed from-cdk`, `seed from-sam`.
+- (none remaining for v0.19)
 
 ---
 
