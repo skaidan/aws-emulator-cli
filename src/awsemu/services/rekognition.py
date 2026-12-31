@@ -84,15 +84,39 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     return []
 
 
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
+    """Cost for Rekognition operations."""
+    op = call.get("operation", "")
+    # Image analysis operations (billed per image)
+    if op in ("DetectFaces", "DetectLabels", "DetectModerationLabels", "DetectProtectiveEquipment",
+              "DetectText", "CompareFaces", "RecognizeCelebrities", "SearchFaces", "SearchFacesByImage",
+              "IndexFaces", "GetCelebrityInfo", "GetFaceDetection", "GetFaceSearch", "GetLabelDetection",
+              "GetPersonTracking", "GetSegmentDetection", "GetTextDetection", "StartFaceDetection",
+              "StartFaceSearch", "StartLabelDetection", "StartPersonTracking", "StartSegmentDetection",
+              "StartStreamProcessor", "StopStreamProcessor", "DescribeStreamProcessor"):
+        return [("rekognition.image", 1)]
+    # Collection operations
+    if op in ("CreateCollection", "DescribeCollection", "ListCollections", "DeleteCollection"):
+        return [("rekognition.image", 1)]
+    return []
+
+
+def watch(c: Any) -> dict[tuple[str, str], int | None]:
+    """Snapshot of Rekognition collections."""
+    return {("collection", n): None for n in names(c)}
+
+
 SERVICE = Service(
     name="rekognition",
     label="Rekognition collections",
     names=names,
     details=details,
     describe=describe,
+    watch=watch,
+    completions={"collection": lambda c, i: names(c)[:COMPLETE_MAX]},
     seed_section="rekognition_collections",
     apply=apply,
     export=export,
     seed_import=seed_import,
-    missing={"cost": "not yet", "watch": "not yet", "completions": "not yet"},
+    cost=cost,
 )

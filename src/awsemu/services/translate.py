@@ -92,15 +92,37 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     return []
 
 
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
+    """Cost for Translate operations."""
+    op = call.get("operation", "")
+    # Text translation (billed per character)
+    if op in ("TranslateText", "TranslateDocument", "CreateParallelData", "GetParallelData",
+              "ListParallelData", "DeleteParallelData", "StartTextTranslationJob",
+              "DescribeTextTranslationJob", "ListTextTranslationJobs", "StopTextTranslationJob"):
+        return [("translate.request", 1)]
+    # Terminology operations
+    if op in ("CreateTerminology", "GetTerminology", "ListTerminologies", "DeleteTerminology",
+              "UpdateTerminology", "ImportTerminology"):
+        return [("translate.request", 1)]
+    return []
+
+
+def watch(c: Any) -> dict[tuple[str, str], int | None]:
+    """Snapshot of Translate terminologies."""
+    return {("terminology", n): None for n in names(c)}
+
+
 SERVICE = Service(
     name="translate",
     label="Translate custom terminologies",
     names=names,
     details=details,
     describe=describe,
+    watch=watch,
+    completions={"terminology": lambda c, i: names(c)[:COMPLETE_MAX]},
     seed_section="translate_terminologies",
     apply=apply,
     export=export,
     seed_import=seed_import,
-    missing={"cost": "not yet", "watch": "not yet", "completions": "not yet"},
+    cost=cost,
 )

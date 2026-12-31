@@ -51,6 +51,12 @@ PRICES: dict[str, tuple[float, str]] = {
     "cloudwatch.put_metric": (0.01 / 1e3, "PutMetricData request"),
     "kinesis.put_unit": (0.014 / 1e6, "PUT payload unit (provisioned)"),
     "ssm.standard": (0.0, "standard parameter call"),
+    # AI services (v0.16) - request-based pricing since no real models run
+    "lex.request": (0.004, "text request"),
+    "polly.request": (0.000004, "character (standard voice)"),
+    "comprehend.request": (0.0001 / 300 * 100, "100 characters (min 300)"),
+    "rekognition.image": (0.001, "image analyzed"),
+    "translate.request": (15.0 / 1e6, "character translated"),
 }
 # Priced services awsemu has no registry module for (the others: each service's ``cost`` hook).
 OTHER: dict[str, Callable[[dict[str, Any]], list[tuple[str, float]]]] = {

@@ -20,6 +20,29 @@ if TYPE_CHECKING:
     from ..seeding import Report
 
 
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
+    """Cost for Lex v2 models and runtime operations."""
+    op = call.get("operation", "")
+    # Model operations (bot management)
+    if op in ("CreateBot", "DescribeBot", "ListBots", "UpdateBot", "DeleteBot",
+              "CreateBotVersion", "DescribeBotVersion", "ListBotVersions",
+              "CreateBotAlias", "DescribeBotAlias", "ListBotAliases", "UpdateBotAlias", "DeleteBotAlias",
+              "CreateIntent", "DescribeIntent", "ListIntents", "UpdateIntent", "DeleteIntent",
+              "CreateSlot", "DescribeSlot", "ListSlots", "UpdateSlot", "DeleteSlot",
+              "CreateSlotType", "DescribeSlotType", "ListSlotTypes", "UpdateSlotType", "DeleteSlotType",
+              "BuildBotLocale", "DescribeBotLocale", "ListBotLocales", "UpdateBotLocale", "DeleteBotLocale",
+              "CreateTestSetDiscrepancyReport", "GetTestSetDiscrepancyReport", "ListTestSetDiscrepancyReports",
+              "StartTestExecution", "GetTestExecution", "ListTestExecutions",
+              "CreateExport", "DescribeExport", "ListExports", "CreateImport", "DescribeImport", "ListImports",
+              "CreateResourcePolicy", "DescribeResourcePolicy", "ListResourcePolicies", "DeleteResourcePolicy",
+              "TagResource", "UntagResource", "ListTagsForResource"):
+        return [("lex.request", 1)]
+    # Runtime operations (conversations)
+    if op in ("RecognizeText", "RecognizeUtterance", "StartConversation", "GetSession", "PutSession", "DeleteSession"):
+        return [("lex.request", 1)]
+    return []
+
+
 def _bots(c: Any) -> list[dict[str, Any]]:
     return pages(c, "list_bots", "botSummaries")
 
@@ -110,5 +133,5 @@ SERVICE = Service(
     apply=apply,
     export=export,
     seed_import=seed_import,
-    missing={"cost": "not yet"},
+    cost=cost,
 )

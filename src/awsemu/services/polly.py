@@ -12,7 +12,7 @@ from typing import Any, TYPE_CHECKING
 from .. import clients
 from .. import seed as seedlib
 from ..arns import Arn
-from ..errors import RuntimeErrorWithHint
+from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
 from ..seeding import Report
 
@@ -36,6 +36,13 @@ def details(port: int, name: str) -> Any:
         if v.get("Name") == name:
             return c.describe_voice(VoiceId=name)["Voice"]
     raise RuntimeErrorWithHint(f"no Polly voice '{name}'", "List them with 'awsemu polly ls'.")
+
+
+def describe(a: Arn, port: int, full: str) -> Any:
+    """``arn:aws:polly:REGION:ACCOUNT:voice/NAME``."""
+    if a.kind == "voice" and a.rest:
+        return details(port, a.rest)
+    raise UsageError(f"no Polly voice in {full}", "Use arn:aws:polly:REGION:ACCOUNT:voice/NAME.")
 
 
 def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
@@ -64,14 +71,31 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     return []
 
 
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
+    """Cost for Polly operations."""
+    op = call.get("operation", "")
+    # SynthesizeSpeech is the main billed operation
+    if op in ("SynthesizeSpeech", "StartSpeechSynthesisTask", "DescribeVoices", "DescribeVoice"):
+        return [("polly.request", 1)]
+    return []
+
+
+def watch(c: Any) -> dict[tuple[str, str], int | None]:
+    """Snapshot of Polly voices."""
+    return {("voice", n): None for n in names(c)}
+
+
 SERVICE = Service(
     name="polly",
     label="Polly voices",
     names=names,
     details=details,
+    describe=describe,
+    watch=watch,
+    completions={"voice": lambda c, i: names(c)[:COMPLETE_MAX]},
     seed_section="polly_voices",
     apply=apply,
     export=export,
     seed_import=seed_import,
-    missing={"describe": "not yet", "watch": "not yet", "completions": "not yet", "cost": "not yet"},
+    cost=cost,
 )

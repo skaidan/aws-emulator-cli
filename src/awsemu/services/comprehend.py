@@ -41,6 +41,13 @@ def details(port: int, name: str) -> Any:
     raise RuntimeErrorWithHint(f"no Comprehend recognizer '{name}'", "List them with 'awsemu comprehend ls'.")
 
 
+def describe(a: Arn, port: int, full: str) -> Any:
+    """``arn:aws:comprehend:REGION:ACCOUNT:entity-recognizer/NAME``."""
+    if a.kind == "entity-recognizer" and a.rest:
+        return details(port, a.rest)
+    raise UsageError(f"no Comprehend recognizer in {full}", "Use arn:aws:comprehend:REGION:ACCOUNT:entity-recognizer/NAME.")
+
+
 def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
     """Comprehend entity recognizers are not created; they are built-in. This is a no-op."""
     for entry in seed.section("comprehend_entity_recognizers"):
@@ -67,14 +74,40 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
     return []
 
 
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
+    """Cost for Comprehend operations."""
+    op = call.get("operation", "")
+    # Analysis operations (billed per 100 chars, min 300 chars)
+    if op in ("DetectEntities", "DetectKeyPhrases", "DetectSentiment", "DetectSyntax",
+              "DetectDominantLanguage", "DetectTargetedSentiment", "DetectPiiEntities"):
+        return [("comprehend.request", 1)]
+    # Custom classifier/recognizer operations
+    if op in ("CreateEntityRecognizer", "DescribeEntityRecognizer", "ListEntityRecognizers",
+              "DeleteEntityRecognizer", "StartEntityRecognizerTrainingJob",
+              "CreateDocumentClassifier", "DescribeDocumentClassifier", "ListDocumentClassifiers",
+              "DeleteDocumentClassifier", "StartDocumentClassifierTrainingJob",
+              "ClassifyDocument", "StartEntitiesDetectionJob", "StartKeyPhrasesDetectionJob",
+              "StartSentimentDetectionJob", "StartPiiEntitiesDetectionJob", "StartTargetedSentimentDetectionJob"):
+        return [("comprehend.request", 1)]
+    return []
+
+
+def watch(c: Any) -> dict[tuple[str, str], int | None]:
+    """Snapshot of Comprehend entity recognizers."""
+    return {("entity-recognizer", n): None for n in names(c)}
+
+
 SERVICE = Service(
     name="comprehend",
     label="Comprehend entity recognizers",
     names=names,
     details=details,
+    describe=describe,
+    watch=watch,
+    completions={"entity-recognizer": lambda c, i: names(c)[:COMPLETE_MAX]},
     seed_section="comprehend_entity_recognizers",
     apply=apply,
     export=export,
     seed_import=seed_import,
-    missing={"describe": "not yet", "watch": "not yet", "completions": "not yet", "cost": "not yet"},
+    cost=cost,
 )
