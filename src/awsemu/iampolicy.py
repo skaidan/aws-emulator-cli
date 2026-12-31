@@ -286,6 +286,7 @@ def resource_arn(service: str, act: str, resource: str, region: str, account: st
         "codepipeline": f"arn:aws:codepipeline:{r}:{a}:pipeline/{resource}",
         "dynamodbstreams": f"arn:aws:dynamodb:{r}:{a}:table/{resource}/stream/*",
         "kinesisanalyticsv2": f"arn:aws:kinesisanalytics:{r}:{a}:application/{resource}",
+        "lambda-microvms": f"arn:aws:lambda:{r}:{a}:function/{resource}",
         "pricing": f"arn:aws:pricing:{r}:{a}:*",
         "iot": f"arn:aws:iot:{r}:{a}:thing/{resource}",
         "opensearch": f"arn:aws:es:{r}:{a}:domain/{resource}",

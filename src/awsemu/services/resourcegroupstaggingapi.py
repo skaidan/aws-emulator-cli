@@ -47,9 +47,10 @@ SERVICE = Service(
     names=names,
     details=details,
     describe=describe,
+    seed_section="not yet",
     missing={
         "watch": "not yet",
-        "seed_section": "not yet",
+        "completions": "not yet",
         "apply": "not yet",
         "export": "not yet",
         "seed_import": "not yet",

@@ -44,9 +44,11 @@ SERVICE = Service(
     label="Comprehend entity recognizers",
     names=names,
     details=details,
+    seed_section="not yet",
     missing={
         "describe": "not yet",
-        "seed_section": "not yet",
+        "watch": "not yet",
+        "completions": "not yet",
         "apply": "not yet",
         "export": "not yet",
         "seed_import": "not yet",

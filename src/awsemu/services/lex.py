@@ -53,8 +53,8 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("bot", names),
     completions={"bot": lambda c, i: names(c)[:COMPLETE_MAX]},
+    seed_section="not yet",
     missing={
-        "seed_section": "not yet: Lex bots planned for v0.16 seeds",
         "apply": "not yet",
         "export": "not yet",
         "seed_import": "not yet",

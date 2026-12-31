@@ -45,9 +45,10 @@ SERVICE = Service(
     names=names,
     details=details,
     describe=describe,
+    seed_section="not yet",
     missing={
         "watch": "STS is a single caller identity, not a listable resource",
-        "seed_section": "not yet",
+        "completions": "not yet",
         "apply": "not yet",
         "export": "not yet",
         "seed_import": "not yet",

@@ -32,7 +32,7 @@ from typing import Any
 # A snapshot maps (kind, name) -> a number to compare (messages, items, objects) or None.
 Snapshot = dict[tuple[str, str], "int | None"]
 
-HOOKS = ("names", "details", "describe", "watch", "completions", "apply", "export", "seed_import", "cost")
+HOOKS = ("names", "details", "describe", "watch", "completions", "apply", "export", "seed_import", "cost", "seed_section")
 COMPLETE_MAX = 200  # names offered by shell completion
 
 

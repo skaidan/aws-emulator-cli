@@ -38,15 +38,17 @@ def describe(a: Arn, port: int, full: str) -> Any:
 
 
 SERVICE = Service(
-    name="lambda",
+    name="lambda-microvms",
     alias="lambda-microvms",
+    arn="lambda",
     label="Lambda MicroVMs",
     names=names,
     details=details,
     describe=describe,
+    seed_section="not yet",
     missing={
         "watch": "not yet",
-        "seed_section": "not yet",
+        "completions": "not yet",
         "apply": "not yet",
         "export": "not yet",
         "seed_import": "not yet",

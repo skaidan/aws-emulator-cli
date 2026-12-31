@@ -26,10 +26,12 @@ SERVICE = Service(
     name="textract",
     label="Textract document analysis",
     names=names,
+    seed_section="not yet",
     missing={
         "details": "no listable control-plane resources",
         "describe": "not yet",
-        "seed_section": "not yet",
+        "watch": "not yet",
+        "completions": "not yet",
         "apply": "not yet",
         "export": "not yet",
         "seed_import": "not yet",
