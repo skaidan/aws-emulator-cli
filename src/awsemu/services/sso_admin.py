@@ -79,6 +79,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 SERVICE = Service(
     name="sso-admin",
     alias="identity-center",
+    arn="sso",
     label="IAM Identity Center instances",
     names=names,
     details=details,

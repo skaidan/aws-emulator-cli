@@ -95,6 +95,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 SERVICE = Service(
     name="greengrassv2",
     alias="greengrass-v2",
+    arn="greengrass",
     label="Greengrass v2 core devices",
     names=names,
     details=details,

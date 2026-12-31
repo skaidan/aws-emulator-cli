@@ -54,6 +54,7 @@ def describe(a: Arn, port: int, full: str) -> Any:
 
 SERVICE = Service(
     name="cloudcontrol",
+    arn="cloudcontrolapi",
     label="Cloud Control API resources",
     names=names,
     details=details,

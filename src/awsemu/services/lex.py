@@ -46,6 +46,7 @@ def describe(a: Arn, port: int, full: str) -> Any:
 SERVICE = Service(
     name="lexv2-models",
     alias="lex",
+    arn="lex",
     label="Lex v2 bots",
     names=names,
     details=details,

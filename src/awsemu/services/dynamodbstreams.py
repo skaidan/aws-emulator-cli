@@ -41,6 +41,7 @@ def describe(a: Arn, port: int, full: str) -> Any:
 SERVICE = Service(
     name="dynamodbstreams",
     alias="ddb-streams",
+    arn="dynamodb",
     label="DynamoDB Streams",
     names=names,
     details=details,

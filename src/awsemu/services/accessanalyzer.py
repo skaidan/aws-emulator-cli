@@ -84,6 +84,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 SERVICE = Service(
     name="accessanalyzer",
     alias="iam-access-analyzer",
+    arn="access-analyzer",
     label="IAM Access Analyzer analyzers",
     names=names,
     details=details,

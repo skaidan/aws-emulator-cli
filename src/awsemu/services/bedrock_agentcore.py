@@ -95,6 +95,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 SERVICE = Service(
     name="bedrock-agentcore-control",
     alias="bedrock-agentcore",
+    arn="bedrock-agentcore",
     label="Bedrock AgentCore agent runtimes",
     names=names,
     details=details,

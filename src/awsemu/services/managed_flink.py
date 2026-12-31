@@ -88,6 +88,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 SERVICE = Service(
     name="kinesisanalyticsv2",
     alias="managed-flink",
+    arn="kinesisanalytics",
     label="Managed Flink applications",
     names=names,
     details=details,

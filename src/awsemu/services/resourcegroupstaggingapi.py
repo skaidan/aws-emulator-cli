@@ -42,6 +42,7 @@ def describe(a: Arn, port: int, full: str) -> Any:
 SERVICE = Service(
     name="resourcegroupstaggingapi",
     alias="tags",
+    arn="resource-groups",
     label="Resource Groups Tagging API",
     names=names,
     details=details,

@@ -92,6 +92,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 SERVICE = Service(
     name="ebs",
     alias="ebs-direct",
+    arn="ec2",
     label="EBS snapshots",
     names=names,
     details=details,

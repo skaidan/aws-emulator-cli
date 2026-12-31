@@ -81,6 +81,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 
 SERVICE = Service(
     name="keyspaces",
+    arn="cassandra",
     label="Keyspaces keyspaces",
     names=names,
     details=details,

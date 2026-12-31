@@ -91,6 +91,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 
 SERVICE = Service(
     name="emr",
+    arn="elasticmapreduce",
     label="EMR clusters",
     names=names,
     details=details,

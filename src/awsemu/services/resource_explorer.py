@@ -89,6 +89,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 SERVICE = Service(
     name="resource-explorer-2",
     alias="resource-explorer",
+    arn="resource-explorer",
     label="Resource Explorer indexes",
     names=names,
     details=details,

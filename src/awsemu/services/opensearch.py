@@ -107,6 +107,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 
 SERVICE = Service(
     name="opensearch",
+    arn="es",
     label="OpenSearch domains and collections",
     names=names,
     details=details,

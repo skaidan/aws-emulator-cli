@@ -91,6 +91,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 
 SERVICE = Service(
     name="mwaa",
+    arn="airflow",
     label="MWAA environments",
     names=names,
     details=details,

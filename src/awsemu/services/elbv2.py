@@ -144,6 +144,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 SERVICE = Service(
     name="elasticloadbalancingv2",
     alias="elbv2",
+    arn="elasticloadbalancing",
     label="ELBv2 load balancers and target groups",
     names=names,
     details=details,

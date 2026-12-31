@@ -101,6 +101,7 @@ def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
 
 SERVICE = Service(
     name="efs",
+    arn="elasticfilesystem",
     label="EFS file systems",
     names=names,
     details=details,
