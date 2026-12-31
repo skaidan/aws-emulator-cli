@@ -123,6 +123,7 @@ APPLY_ORDER = (
     "application_auto_scaling_scalable_targets",
     "transfer_family_servers",
     "lex_bots",
+    "polly_voices",
 )
 
 
