@@ -125,6 +125,7 @@ APPLY_ORDER = (
     "lex_bots",
     "polly_voices",
     "comprehend_entity_recognizers",
+    "rekognition_collections",
 )
 
 

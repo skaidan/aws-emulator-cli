@@ -9,9 +9,11 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
+from ..seeding import Report
 
 if TYPE_CHECKING:
     from ..seeding import Report
@@ -37,19 +39,60 @@ def details(port: int, name: str) -> Any:
     raise RuntimeErrorWithHint(f"no Rekognition collection '{name}'", "List them with 'awsemu rekognition ls'.")
 
 
+def describe(a: Arn, port: int, full: str) -> Any:
+    """``arn:aws:rekognition:REGION:ACCOUNT:collection/ID``."""
+    if a.kind == "collection" and a.rest:
+        return details(port, a.rest)
+    raise UsageError(f"no Rekognition collection in {full}")
+
+
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """Rekognition collections: created once, never changed or deleted."""
+    c = clients.client("rekognition", port)
+    for entry in seed.section("rekognition_collections"):
+        name = entry["name"]
+        try:
+            existing = next((c for c in _collections(c) if c == name), None)
+            if existing:
+                report.add("rekognition collection", name, "unchanged")
+                continue
+            c.create_collection(CollectionId=name)
+            if entry.get("tags"):
+                c.tag_resource(ResourceArn=f"arn:aws:rekognition:us-east-1:000000000000:collection/{name}", Tags=entry["tags"])
+            report.add("rekognition collection", name, "created")
+        except Exception as exc:
+            report.add("rekognition collection", name, "failed", clients.describe_error(exc))
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    c = clients.client("rekognition", port)
+    for name in _collections(c):
+        try:
+            desc = c.describe_collection(CollectionId=name)
+            entry: dict[str, Any] = {"name": name}
+            if desc.get("Tags"):
+                entry["tags"] = desc["Tags"]
+            out.append(entry)
+        except Exception:
+            pass
+    return out
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """Rekognition collections are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="rekognition",
     label="Rekognition collections",
     names=names,
     details=details,
-    seed_section="not yet",
-    missing={
-        "describe": "not yet",
-        "watch": "not yet",
-        "completions": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    describe=describe,
+    seed_section="rekognition_collections",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet", "watch": "not yet", "completions": "not yet"},
 )
