@@ -453,9 +453,12 @@ Goal: make the daily loop (edit, run, look, fix) faster than against a real acco
 
 - ✅ **DynamoDB item editor in the TUI**: view table items, edit attributes (key attributes read-only), create new items. Keys: e edit, n new, d delete, r refresh.
 
+### Done
+
+- ✅ **Web UI**: `awsemu ui --web` serves the same TUI views on http://127.0.0.1:8080 (configurable host/port) via textual-web.
+
 ### Remaining (complex, for v0.19+)
 
-- ⬜ **A web UI**: `awsemu ui --web` serves the same views as the terminal UI on localhost.
 - ⬜ **Infrastructure as code**: `awsemu tf` and `awsemu cdk` wrappers, and `seed from-terraform`, `seed from-cdk`, `seed from-sam`.
 
 ---
