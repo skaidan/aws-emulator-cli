@@ -256,27 +256,130 @@ def dev_start(c: Ctx, port: int | None, seed_file: str | None, no_proxy: bool, w
         except Exception as e:
             ui.error(f"Error redeploying: {e}")
 
-    # Set up watchers from seed
-    if watch and effective_seed:
-        add_lambda_watchers()
-        add_statemachine_watchers()
-        add_openapi_watchers()
-        # Watch the seed file itself for rule changes
-        watcher.watch(Path(effective_seed).resolve(), lambda: ui.echo("Seed file changed - reload with Ctrl+C and restart", style="warning"))
-
-    # Start the file watcher
+    # --- File watcher setup ---
     watcher = FileWatcher(poll_interval=1.0)
 
-    # Set up watchers from seed
-    if watch and effective_seed:
-        add_lambda_watchers()
-        add_statemachine_watchers()
-        add_openapi_watchers()
-        # Watch the seed file itself for rule changes
-        watcher.watch(Path(effective_seed).resolve(), lambda: ui.echo("Seed file changed - reload with Ctrl+C and restart", style="warning"))
+    def add_lambda_watchers():
+        """Add watchers for Lambda source folders from the seed."""
+        if not effective_seed:
+            return
+        try:
+            import yaml
+            seed_data = yaml.safe_load(Path(effective_seed).read_text(encoding="utf-8"))
+            for entry in seed_data.get("functions", []):
+                code_path = entry.get("code")
+                if code_path and not code_path.startswith(("s3://", "http://", "https://")):
+                    path = Path(code_path).resolve()
+                    if path.exists():
+                        watcher.watch(path, lambda e=entry: redeploy_function(e, effective_port))
+        except Exception:
+            pass
 
-    # Start the file watcher
-    watcher.start()
+    def add_statemachine_watchers():
+        """Add watchers for Step Functions definition files from the seed."""
+        if not effective_seed:
+            return
+        try:
+            import yaml
+            seed_data = yaml.safe_load(Path(effective_seed).read_text(encoding="utf-8"))
+            for entry in seed_data.get("state_machines", []):
+                def_path = entry.get("definition")
+                if def_path and isinstance(def_path, str) and not def_path.startswith(("s3://", "http://", "https://")):
+                    path = Path(def_path).resolve()
+                    if path.exists():
+                        watcher.watch(path, lambda e=entry: redeploy_statemachine(e, effective_port))
+        except Exception:
+            pass
+
+    def add_openapi_watchers():
+        """Add watchers for OpenAPI spec files from the seed."""
+        if not effective_seed:
+            return
+        try:
+            import yaml
+            seed_data = yaml.safe_load(Path(effective_seed).read_text(encoding="utf-8"))
+            for entry in seed_data.get("apis", []):
+                openapi_path = entry.get("openapi")
+                if openapi_path and isinstance(openapi_path, str) and not openapi_path.startswith(("s3://", "http://", "https://")):
+                    path = Path(openapi_path).resolve()
+                    if path.exists():
+                        watcher.watch(path, lambda e=entry: redeploy_api(e, effective_port))
+        except Exception:
+            pass
+
+    def redeploy_function(entry: dict, port: int) -> None:
+        """Redeploy a Lambda function on change."""
+        ui.echo(f"Lambda code changed, redeploying {entry.get('name', 'function')}...", style="info")
+        try:
+            deploy_cmd = [
+                sys.executable, "-m", "awsemu.cli",
+                "--port", str(port),
+                "lambda", "deploy", entry.get("name", "")
+            ]
+            if entry.get("code"):
+                deploy_cmd.extend([entry["code"]])
+            if entry.get("handler"):
+                deploy_cmd.extend(["--handler", entry["handler"]])
+            if entry.get("runtime"):
+                deploy_cmd.extend(["--runtime", entry["runtime"]])
+            subprocess.run(deploy_cmd, check=True, capture_output=True, text=True, timeout=60)
+            ui.success(f"Redeployed {entry.get('name', 'function')}")
+        except subprocess.CalledProcessError as e:
+            ui.error(f"Failed to redeploy: {e.stderr}")
+        except Exception as e:
+            ui.error(f"Error redeploying: {e}")
+
+    def redeploy_statemachine(entry: dict, port: int) -> None:
+        """Redeploy a Step Functions state machine on change."""
+        ui.echo(f"State machine definition changed, redeploying {entry.get('name', 'state machine')}...", style="info")
+        try:
+            deploy_cmd = [
+                sys.executable, "-m", "awsemu.cli",
+                "--port", str(port),
+                "sfn", "deploy", entry.get("name", "")
+            ]
+            if entry.get("definition"):
+                deploy_cmd.extend([entry["definition"]])
+            subprocess.run(deploy_cmd, check=True, capture_output=True, text=True, timeout=60)
+            ui.success(f"Redeployed {entry.get('name', 'state machine')}")
+        except subprocess.CalledProcessError as e:
+            ui.error(f"Failed to redeploy: {e.stderr}")
+        except Exception as e:
+            ui.error(f"Error redeploying: {e}")
+
+    def redeploy_api(entry: dict, port: int) -> None:
+        """Redeploy an API Gateway on OpenAPI spec change."""
+        ui.echo(f"OpenAPI spec changed, redeploying API {entry.get('name', 'API')}...", style="info")
+        try:
+            deploy_cmd = [
+                sys.executable, "-m", "awsemu.cli",
+                "--port", str(port),
+                "api", "deploy", entry.get("name", "")
+            ]
+            if entry.get("openapi"):
+                deploy_cmd.extend(["--openapi", entry["openapi"]])
+            subprocess.run(deploy_cmd, check=True, capture_output=True, text=True, timeout=60)
+            ui.success(f"Redeployed API {entry.get('name', 'API')}")
+        except subprocess.CalledProcessError as e:
+            ui.error(f"Failed to redeploy: {e.stderr}")
+        except Exception as e:
+            ui.error(f"Error redeploying: {e}")
+
+    def redeploy_rules(port: int) -> None:
+        """Redeploy EventBridge rules on seed file change."""
+        ui.echo("Seed file changed, redeploying EventBridge rules...", style="info")
+        try:
+            deploy_cmd = [
+                sys.executable, "-m", "awsemu.cli",
+                "--port", str(port),
+                "seed", "apply", "--section", "rules"
+            ]
+            subprocess.run(deploy_cmd, check=True, capture_output=True, text=True, timeout=60)
+            ui.success("Redeployed EventBridge rules")
+        except subprocess.CalledProcessError as e:
+            ui.error(f"Failed to redeploy rules: {e.stderr}")
+        except Exception as e:
+            ui.error(f"Error redeploying rules: {e}")
 
     ui.echo("Development loop running. Press Ctrl+C to stop everything.", style="info")
 
