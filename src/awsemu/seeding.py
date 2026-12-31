@@ -124,6 +124,7 @@ APPLY_ORDER = (
     "transfer_family_servers",
     "lex_bots",
     "polly_voices",
+    "comprehend_entity_recognizers",
 )
 
 
