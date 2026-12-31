@@ -12,6 +12,7 @@ from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
+from ..seeding import Report
 
 if TYPE_CHECKING:
     from ..seeding import Report
@@ -45,6 +46,36 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no IAM Identity Center instance in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """IAM Identity Center instances: created once, never changed or deleted."""
+    c = clients.client("sso-admin", port)
+    for entry in seed.section("sso_admin_instances"):
+        name = entry["name"]
+        try:
+            existing = next((i for i in _instances(c) if i.get("Name") == name), None)
+            if existing:
+                report.add("sso-admin instance", name, "unchanged")
+                continue
+            c.create_instance(Name=name)
+            report.add("sso-admin instance", name, "created")
+        except Exception as exc:
+            report.add("sso-admin instance", name, "failed", clients.describe_error(exc))
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    c = clients.client("sso-admin", port)
+    for i in _instances(c):
+        entry: dict[str, Any] = {"name": i.get("Name", "")}
+        out.append(entry)
+    return out
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """IAM Identity Center instances are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="sso-admin",
     alias="identity-center",
@@ -54,11 +85,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("instance", names),
     completions={"instance": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="sso_admin_instances",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

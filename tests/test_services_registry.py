@@ -14,6 +14,8 @@ SERVICES = all_services()
 
 def test_every_module_is_registered_once():
     modules = {m.name for m in pkgutil.iter_modules(services_pkg.__path__)}
+    # fake_data is a utility module, not a service
+    modules.discard("fake_data")
     assert modules == set(ORDER)
     names = [s.name for s in SERVICES]
     assert len(names) == len(set(names))

@@ -100,6 +100,19 @@ SECTIONS = (
     "dax_clusters",
     "detective_graphs",
     "dlm_policies",
+    "emr_clusters",
+    "managed_flink_applications",
+    "documentdb_elastic_clusters",
+    "sagemaker_notebooks",
+    "efs_file_systems",
+    "guardduty_detectors",
+    "securityhub_hub",
+    "synthetics_canaries",
+    "rum_app_monitors",
+    "budgets_budgets",
+    "network_firewall_firewalls",
+    "application_auto_scaling_scalable_targets",
+    "transfer_family_servers",
 )
 PARAM_TYPES = ("String", "SecureString", "StringList")
 KEY_TYPES = {"S", "N", "B"}
@@ -222,6 +235,19 @@ FIELDS = {
     "dax_clusters": {"name", "node_type", "replication_factor", "availability_zones", "subnet_group", "security_group_ids", "tags"},
     "detective_graphs": {"graph_arn", "tags"},
     "dlm_policies": {"name", "description", "state", "policy_details", "tags"},
+    "emr_clusters": {"name", "release_label", "applications", "service_role", "instance_groups", "configurations", "bootstrap_actions", "tags"},
+    "managed_flink_applications": {"name", "runtime_environment", "service_execution_role", "application_configuration", "tags"},
+    "documentdb_elastic_clusters": {"name", "auth_type", "admin_user_name", "admin_user_password", "shard_count", "shard_instance_count", "subnet_ids", "vpc_security_group_ids", "tags"},
+    "sagemaker_notebooks": {"name", "instance_type", "role_arn", "lifecycle_config_name", "subnet_id", "security_group_ids", "direct_internet_access", "tags"},
+    "efs_file_systems": {"file_system_id", "creation_token", "performance_mode", "encrypted", "throughput_mode", "provisioned_throughput", "tags"},
+    "guardduty_detectors": {"detector_id", "enable", "finding_publishing_frequency", "data_sources", "tags"},
+    "securityhub_hub": {"enable", "control_finding_generator", "auto_enable_controls", "tags"},
+    "synthetics_canaries": {"name", "code", "execution_role_arn", "schedule", "run_config", "success_retention_period", "failure_retention_period", "tags"},
+    "rum_app_monitors": {"name", "domain", "app_monitor_configuration", "custom_events", "tags"},
+    "budgets_budgets": {"name", "budget_limit", "time_unit", "budget_type", "cost_filters", "notifications", "tags"},
+    "network_firewall_firewalls": {"name", "firewall_policy_arn", "vpc_id", "subnet_mappings", "delete_protection", "subnet_change_protection", "firewall_policy_change_protection", "tags"},
+    "application_auto_scaling_scalable_targets": {"service_namespace", "resource_id", "scalable_dimension", "min_capacity", "max_capacity", "role_arn", "tags"},
+    "transfer_family_servers": {"server_id", "domain", "endpoint_type", "host_key", "identity_provider_details", "logging_role", "protocols", "endpoint_details", "security_policy_name", "workflow_details", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")

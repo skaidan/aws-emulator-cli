@@ -9,9 +9,11 @@ from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 
 from .. import clients
+from .. import seed as seedlib
 from ..arns import Arn
 from ..errors import RuntimeErrorWithHint, UsageError
 from . import COMPLETE_MAX, Service, names_snapshot, pages
+from ..seeding import Report
 
 if TYPE_CHECKING:
     from ..seeding import Report
@@ -42,6 +44,51 @@ def describe(a: Arn, port: int, full: str) -> Any:
     raise UsageError(f"no EMR cluster in {full}")
 
 
+def apply(seed: seedlib.Seed, port: int, report: Report) -> None:
+    """EMR clusters: created once, never changed or deleted."""
+    c = clients.client("emr", port)
+    for entry in seed.section("emr_clusters"):
+        name = entry["name"]
+        try:
+            existing = next((cl for cl in _clusters(c) if cl.get("Name") == name), None)
+            if existing:
+                report.add("emr cluster", name, "unchanged")
+                continue
+            args: dict[str, Any] = {"Name": name, "ReleaseLabel": entry.get("release_label", "emr-6.15.0")}
+            if entry.get("applications"):
+                args["Applications"] = [{"Name": app} for app in entry["applications"]]
+            if entry.get("service_role"):
+                args["ServiceRole"] = entry["service_role"]
+            if entry.get("instance_groups"):
+                args["Instances"] = {"InstanceGroups": entry["instance_groups"]}
+            if entry.get("configurations"):
+                args["Configurations"] = entry["configurations"]
+            if entry.get("bootstrap_actions"):
+                args["BootstrapActions"] = entry["bootstrap_actions"]
+            if entry.get("tags"):
+                args["Tags"] = [{"Key": k, "Value": v} for k, v in entry["tags"].items()]
+            c.run_job_flow(**args)
+            report.add("emr cluster", name, "created")
+        except Exception as exc:
+            report.add("emr cluster", name, "failed", clients.describe_error(exc))
+
+
+def export(port: int, opts: seedlib.ExportOptions) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    c = clients.client("emr", port)
+    for cl in _clusters(c):
+        entry: dict[str, Any] = {"name": cl.get("Name", "")}
+        if cl.get("ReleaseLabel"):
+            entry["release_label"] = cl["ReleaseLabel"]
+        out.append(entry)
+    return out
+
+
+def seed_import(sess: Any, opts: seedlib.ImportOptions) -> list[dict[str, Any]]:
+    """EMR clusters are not imported from real accounts."""
+    return []
+
+
 SERVICE = Service(
     name="emr",
     label="EMR clusters",
@@ -50,11 +97,9 @@ SERVICE = Service(
     describe=describe,
     watch=names_snapshot("cluster", names),
     completions={"cluster": lambda c, i: names(c)[:COMPLETE_MAX]},
-    missing={
-        "seed_section": "not yet",
-        "apply": "not yet",
-        "export": "not yet",
-        "seed_import": "not yet",
-        "cost": "not yet",
-    },
+    seed_section="emr_clusters",
+    apply=apply,
+    export=export,
+    seed_import=seed_import,
+    missing={"cost": "not yet"},
 )

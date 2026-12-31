@@ -109,6 +109,19 @@ APPLY_ORDER = (
     "dax_clusters",
     "detective_graphs",
     "dlm_policies",
+    "emr_clusters",
+    "managed_flink_applications",
+    "documentdb_elastic_clusters",
+    "sagemaker_notebooks",
+    "efs_file_systems",
+    "guardduty_detectors",
+    "securityhub_hub",
+    "synthetics_canaries",
+    "rum_app_monitors",
+    "budgets_budgets",
+    "network_firewall_firewalls",
+    "application_auto_scaling_scalable_targets",
+    "transfer_family_servers",
 )
 
 
