@@ -217,6 +217,11 @@ FIELDS = {
     "servicediscovery_namespaces": {"name", "type", "description", "properties", "tags"},
     "servicediscovery_services": {"namespace_id", "name", "description", "dns_config", "health_check_custom_config", "health_check_config", "tags"},
     "servicediscovery_instances": {"namespace_id", "service_id", "instance_id", "attributes"},
+    "backup_vaults": {"name", "encryption_key_arn", "tags"},
+    "batch_job_queues": {"name", "state", "priority", "compute_environment_order", "tags"},
+    "dax_clusters": {"name", "node_type", "replication_factor", "availability_zones", "subnet_group", "security_group_ids", "tags"},
+    "detective_graphs": {"graph_arn", "tags"},
+    "dlm_policies": {"name", "description", "state", "policy_details", "tags"},
 }
 APPCONFIG_TYPES = ("AWS.Freeform", "AWS.AppConfig.FeatureFlags")
 API_TYPES = ("rest", "http")
