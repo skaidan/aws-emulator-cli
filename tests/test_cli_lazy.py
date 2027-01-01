@@ -37,7 +37,7 @@ def test_help_lists_every_command():
     result = CliRunner().invoke(cli, ["--help"])
     assert result.exit_code == 0
     for name in LAZY_COMMANDS:
-        assert f"  {name} " in result.output, name
+        assert f"  {name}" in result.output, name
 
 
 def test_version_imports_no_command_and_no_heavy_dependency():

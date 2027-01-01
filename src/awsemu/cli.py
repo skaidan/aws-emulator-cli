@@ -11,8 +11,6 @@ import click
 from click.shell_completion import CompletionItem
 
 from . import __version__
-from . import ui
-from . import exitcodes
 from .commands._common import AliasedGroup
 from .project import default_port
 
@@ -39,7 +37,7 @@ LAZY_COMMANDS: dict[str, str] = {
     # setup & diagnostics
     "doctor": "doctor:doctor",
     "image": "image:image",
-    "config": "config:config",
+    "config": "mcp:config",
     "install": "install:install",
     "completion": "completion_:completion",
     # services
@@ -84,12 +82,12 @@ LAZY_COMMANDS: dict[str, str] = {
     "codedeploy": "codedeploy:codedeploy",
     "codecommit": "codecommit:codecommit",
     "codeartifact": "codeartifact:codeartifact",
-    "codeconnections": "code_connections:code_connections",
-    "verifiedpermissions": "avp:avp",
+    "codeconnections": "codeconnections:code_connections",
+    "verifiedpermissions": "verifiedpermissions:avp",
     "sso-admin": "identity_center:identity_center",
     "acm-pca": "private_ca:private_ca",
     "ds": "directory_service:directory_service",
-    "ddb-streams": "dynamodbstreams:dynamodbstreams",
+    "ddb-streams": "dynamodbstreams:ddb_streams",
     "redshift": "redshift:redshift",
     "emr": "emr:emr",
     "managed-flink": "managed_flink:managed_flink",
@@ -112,7 +110,7 @@ LAZY_COMMANDS: dict[str, str] = {
     "rum": "rum:rum",
     "budgets": "budgets:budgets",
     "detective": "detective:detective",
-    "application-auto-scaling": "application_auto_scaling:application_auto_scaling",
+    "application-auto-scaling": "application_autoscaling:application_auto_scaling",
     "transfer-family": "transfer_family:transfer_family",
     "aurora-dsql": "aurora_dsql:aurora_dsql",
     "dax": "dax:dax",
@@ -201,6 +199,7 @@ class LazyGroup(AliasedGroup):
         if cmd_name not in self.commands and cmd_name in LAZY_COMMANDS:
             module, _, attr = LAZY_COMMANDS[cmd_name].partition(":")
             command = getattr(importlib.import_module(f".commands.{module}", __package__), attr)
+            command.name = cmd_name  # override click's default name (from function)
             self.add_command(command, cmd_name)
         return super().lookup(ctx, cmd_name)
 
@@ -230,9 +229,9 @@ class LazyGroup(AliasedGroup):
     help="Port of the emulator instance to work with.",
 )
 @click.option("--plain", is_flag=True, envvar="AWSEMU_PLAIN", help="Plain text output (no colours or boxes).")
-@click.version_option(__version__, "-V", "--version", prog_name="awsemu")
+@click.version_option(__version__, "-V", "--version", prog_name="awsemu", is_flag=False, flag_value=True)
 @click.pass_context
-def cli(ctx: click.Context, port: int, plain: bool):
+def cli(ctx: click.Context, port: int, plain: bool, version: bool | None = None):
     """A friendly CLI for AWS Emulator (https://github.com/aws/aws-emulator).
 
     \b
@@ -242,6 +241,13 @@ def cli(ctx: click.Context, port: int, plain: bool):
       awsemu overview              # see what's inside
       awsemu stop
     """
+    # Handle --version/--help before importing heavy modules.
+    # Click's version_option invokes the group callback, so we check for version flags here.
+    if version or (ctx.resilient_parsing and any(arg in ("-V", "--version") for arg in sys.argv)):
+        from . import __version__
+        click.echo(f"awsemu, version {__version__}")
+        ctx.exit(0)
+    
     # Imported here, not at the top, so `awsemu --version` and `--help` stay fast.
     from . import exitcodes, project, ui
     from .context import Ctx
