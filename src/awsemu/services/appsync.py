@@ -14,6 +14,29 @@ if TYPE_CHECKING:
     from ..seeding import Report
 
 
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
+    """Cost for AppSync operations."""
+    op = call.get("operation", "")
+    # GraphQL operations (query, mutation, subscription) - $4.00 per million requests
+    if op in ("GraphQL", "StartSchemaCreation", "GetSchemaCreationStatus"):
+        return [("appsync.request", 1)]
+    # Control plane operations (API management) - free
+    if op in ("CreateGraphqlApi", "GetGraphqlApi", "ListGraphqlApis", "UpdateGraphqlApi", "DeleteGraphqlApi",
+              "CreateApiKey", "GetApiKey", "ListApiKeys", "DeleteApiKey", "UpdateApiKey",
+              "CreateDataSource", "GetDataSource", "ListDataSources", "UpdateDataSource", "DeleteDataSource",
+              "CreateResolver", "GetResolver", "ListResolvers", "UpdateResolver", "DeleteResolver",
+              "CreateFunctionConfiguration", "GetFunctionConfiguration", "ListFunctionConfigurations",
+              "UpdateFunctionConfiguration", "DeleteFunctionConfiguration",
+              "CreateType", "GetType", "ListTypes", "UpdateType", "DeleteType",
+              "CreateApiCache", "GetApiCache", "ListApiCaches", "UpdateApiCache", "DeleteApiCache",
+              "FlushApiCache", "StartSchemaMerge", "GetSchemaMergeStatus",
+              "AssociateApi", "DisassociateApi", "ListAssociatedApis",
+              "CreateDomainName", "GetDomainName", "ListDomainNames", "DeleteDomainName",
+              "TagResource", "UntagResource", "ListTagsForResource"):
+        return []
+    return []
+
+
 def _summaries(c: Any) -> list[dict[str, Any]]:
     return pages(c, "list_graphql_apis", "graphqlApis")
 
@@ -94,5 +117,5 @@ SERVICE = Service(
     apply=apply,
     export=export,
     seed_import=seed_import,
-    missing={"cost": "not yet"},
+    cost=cost,
 )

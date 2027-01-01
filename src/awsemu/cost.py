@@ -57,6 +57,10 @@ PRICES: dict[str, tuple[float, str]] = {
     "comprehend.request": (0.0001 / 300 * 100, "100 characters (min 300)"),
     "rekognition.image": (0.001, "image analyzed"),
     "translate.request": (15.0 / 1e6, "character translated"),
+    # IoT Core (v0.16) - $1.00 per million messages
+    "iot.message": (1.00 / 1e6, "message (Connect, Publish, Subscribe, Receive)"),
+    # AppSync (v0.16) - $4.00 per million GraphQL requests
+    "appsync.request": (4.00 / 1e6, "GraphQL request"),
 }
 # Priced services awsemu has no registry module for (the others: each service's ``cost`` hook).
 OTHER: dict[str, Callable[[dict[str, Any]], list[tuple[str, float]]]] = {

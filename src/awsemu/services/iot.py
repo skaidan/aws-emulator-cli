@@ -19,6 +19,26 @@ if TYPE_CHECKING:
     from ..seeding import Report
 
 
+def cost(call: dict[str, Any]) -> list[tuple[str, float]]:
+    """Cost for IoT Core operations."""
+    op = call.get("operation", "")
+    # Data plane: Connect, Publish, Subscribe, Receive
+    if op in ("Connect", "Publish", "Subscribe", "Unsubscribe", "Receive"):
+        return [("iot.message", 1)]
+    # Control plane (thing management, certificates, policies) - free
+    if op in ("CreateThing", "DescribeThing", "ListThings", "UpdateThing", "DeleteThing",
+              "CreateThingType", "DescribeThingType", "ListThingTypes", "DeleteThingType",
+              "CreatePolicy", "GetPolicy", "ListPolicies", "DeletePolicy", "CreatePolicyVersion",
+              "DeletePolicyVersion", "ListPolicyVersions", "SetDefaultPolicyVersion",
+              "AttachPolicy", "DetachPolicy", "ListAttachedPolicies", "ListPrincipalPolicies",
+              "CreateCertificateFromCsr", "DescribeCertificate", "ListCertificates",
+              "UpdateCertificate", "DeleteCertificate", "RegisterCertificate",
+              "RegisterCertificateWithoutCA", "AttachThingPrincipal", "DetachThingPrincipal",
+              "ListThingPrincipals", "ListPrincipalThings"):
+        return []
+    return []
+
+
 def _things(c: Any) -> list[dict[str, Any]]:
     return pages(c, "list_things", "things")
 
@@ -115,5 +135,5 @@ SERVICE = Service(
     apply=apply,
     export=export,
     seed_import=seed_import,
-    missing={"cost": "not yet"},
+    cost=cost,
 )
